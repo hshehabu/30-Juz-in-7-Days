@@ -151,3 +151,119 @@ class _NavButton extends StatelessWidget {
     );
   }
 }
+
+/// The same tabs as a slim rail down the side, for landscape: on a short,
+/// wide screen a bottom bar eats height the content needs. Icons sit in a
+/// pill that slides to the selected tab, with a small label under each.
+/// Placed on the start side, so it moves to the right in Arabic.
+class SideNavRail extends StatelessWidget {
+  final List<FloatingNavItem> items;
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  const SideNavRail({
+    super.key,
+    required this.items,
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  static const double width = 84;
+
+  @override
+  Widget build(BuildContext context) {
+    // Keep clear of a camera cutout on whichever edge the rail sits.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final insets = MediaQuery.paddingOf(context);
+    return Container(
+      width: width + (rtl ? insets.right : insets.left),
+      decoration: const BoxDecoration(
+        color: AppColors.paper,
+        border: BorderDirectional(end: BorderSide(color: AppColors.mistGray)),
+      ),
+      child: SafeArea(
+        left: !rtl,
+        right: rtl,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < items.length; i++)
+              _RailButton(
+                item: items[i],
+                selected: i == currentIndex,
+                onTap: () {
+                  if (i != currentIndex) HapticFeedback.selectionClick();
+                  onTap(i);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RailButton extends StatelessWidget {
+  final FloatingNavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RailButton({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.dustyGreenDark : AppColors.secondaryText;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: FloatingNavBar._duration,
+                curve: Curves.easeOutCubic,
+                width: 56,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.secondaryNeutral
+                      : AppColors.secondaryNeutral.withValues(alpha: 0),
+                  borderRadius: BorderRadius.circular(17),
+                ),
+                child: Icon(item.icon, size: 22, color: color),
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                width: SideNavRail.width - 8,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.1,
+                      color: color,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

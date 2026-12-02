@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import '../../core/localization/locale_keys.g.dart';
 import 'floating_nav_bar.dart';
 import '../challenge/presentation/pages/home_page.dart';
@@ -16,6 +16,7 @@ class MainNavigationShell extends StatefulWidget {
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int _currentIndex = 0;
+  final GlobalKey _pagesKey = GlobalKey();
   final GlobalKey<ProgressPageState> _progressPageKey =
       GlobalKey<ProgressPageState>();
 
@@ -84,6 +85,34 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       ),
     ];
 
+    final items = [
+      FloatingNavItem(
+        icon: Icons.menu_book_rounded,
+        label: LocaleKeys.navigation.today.tr(context: context),
+      ),
+      FloatingNavItem(
+        icon: Icons.timeline_rounded,
+        label: LocaleKeys.navigation.journey.tr(context: context),
+      ),
+      FloatingNavItem(
+        icon: Icons.tune_rounded,
+        label: LocaleKeys.navigation.settings.tr(context: context),
+      ),
+    ];
+
+    // Landscape: tabs move to a rail on the side and the pages keep a
+    // readable width instead of stretching across the whole screen.
+    final size = MediaQuery.sizeOf(context);
+    final landscape = size.width > size.height;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    // Keyed so rotating moves the pages instead of rebuilding them: scroll
+    // position and open steps survive.
+    final stack = IndexedStack(
+      key: _pagesKey,
+      index: _currentIndex,
+      children: pages,
+    );
+
     // Back handling: Home lets the system pop (exit). Journey handles its own
     // steps via its PopScope while visible. Settings returns to Home.
     return PopScope(
@@ -91,33 +120,44 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _currentIndex == 2) _navigateToTab(0);
       },
-      child: Scaffold(
-      // Content scrolls behind the floating pill; only the pill is opaque.
-      extendBody: true,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: FloatingNavBar(
-        key: ValueKey('bottom_nav_${currentLocale.languageCode}'),
-        currentIndex: _currentIndex,
-        onTap: _navigateToTab,
-        items: [
-          FloatingNavItem(
-            icon: Icons.menu_book_rounded,
-            label: LocaleKeys.navigation.today.tr(context: context),
-          ),
-          FloatingNavItem(
-            icon: Icons.timeline_rounded,
-            label: LocaleKeys.navigation.journey.tr(context: context),
-          ),
-          FloatingNavItem(
-            icon: Icons.tune_rounded,
-            label: LocaleKeys.navigation.settings.tr(context: context),
-          ),
-        ],
-      ),
-    ),
+      child: landscape
+          ? Scaffold(
+              key: const Key('landscape_shell'),
+              body: Row(
+                children: [
+                  SideNavRail(
+                    key: ValueKey('side_nav_${currentLocale.languageCode}'),
+                    currentIndex: _currentIndex,
+                    onTap: _navigateToTab,
+                    items: items,
+                  ),
+                  Expanded(
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeLeft: !rtl,
+                      removeRight: rtl,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 720),
+                          child: stack,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : Scaffold(
+              // Content scrolls behind the floating pill; only the pill is opaque.
+              extendBody: true,
+              body: stack,
+              bottomNavigationBar: FloatingNavBar(
+                key: ValueKey('bottom_nav_${currentLocale.languageCode}'),
+                currentIndex: _currentIndex,
+                onTap: _navigateToTab,
+                items: items,
+              ),
+            ),
     );
   }
 }

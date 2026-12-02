@@ -3,7 +3,7 @@ import 'package:thirty_juz_in_7_days/core/constants/khatmah_plan.dart';
 import 'package:thirty_juz_in_7_days/core/utils/date_utils.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/challenge.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/day_portion.dart';
-import 'package:thirty_juz_in_7_days/features/challenge/presentation/widgets/adjust_plan_dialog.dart';
+import 'package:thirty_juz_in_7_days/features/challenge/presentation/widgets/adjust_plan_sheet.dart';
 
 Challenge _challenge({required int totalDays, required int today, Set<int> done = const {}}) {
   final now = DateTime.now();
@@ -49,10 +49,10 @@ void main() {
 
   group('catch-up wording helpers', () {
     test('folds consecutive missed days into ranges', () {
-      expect(AdjustPlanDialog.dayRanges([1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], isAr: false),
+      expect(AdjustPlanSheet.dayRanges([1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], isAr: false),
           '1–2, 4–13');
-      expect(AdjustPlanDialog.dayRanges([2], isAr: false), '2');
-      expect(AdjustPlanDialog.dayRanges([3, 1], isAr: true), '1، 3');
+      expect(AdjustPlanSheet.dayRanges([2], isAr: false), '2');
+      expect(AdjustPlanSheet.dayRanges([3, 1], isAr: true), '1، 3');
     });
 
     test('missed pages are the unread pages of missed days', () {

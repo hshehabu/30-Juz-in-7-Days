@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/constants/khatmah_constants.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/services/notification_service.dart';
@@ -258,7 +257,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final storage = ref.watch(storageServiceProvider);
     final challenge = state.challenge;
     final theme = Theme.of(context);
-    final isAr = AppLanguage.isArabic(context);
     final locale = context.locale.languageCode;
 
     final isReminderOn = storage.isReminderEnabled;
@@ -723,36 +721,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                   Text(
                     LocaleKeys.settings.app_desc.tr(),
                     style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-                  ),
-                  const Divider(height: 20),
-                  Text(
-                    KhatmahConstants.getHadithQuote(isAr),
-                    style: AppTypography.scholarlyQuote(
-                      AppColors.signalBlack,
-                      isAr,
-                    ).copyWith(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    LocaleKeys.settings.hadith_text.tr(context: context),
-                    style: isAr
-                        ? AppTypography.scholarlyQuote(
-                            AppColors.bodyGray,
-                            true,
-                          ).copyWith(fontSize: 14, height: 1.6)
-                        : theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.bodyGray,
-                            height: 1.45,
-                          ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    LocaleKeys.settings.hadith_source.tr(context: context),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 11,
-                    ),
                   ),
                 ],
               ),

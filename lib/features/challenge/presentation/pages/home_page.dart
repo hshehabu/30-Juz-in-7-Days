@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/constants/khatmah_constants.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -13,13 +12,15 @@ import '../../../../core/widgets/countdown_undo_toast.dart';
 import '../../../backup/backup_actions.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
+import '../../domain/entities/reading_activity.dart';
 import '../notifiers/challenge_providers.dart';
 import '../notifiers/challenge_state.dart';
-import '../widgets/adjust_plan_dialog.dart';
+import '../widgets/adjust_plan_sheet.dart';
 import '../widgets/behind_schedule_banner.dart';
 import '../widgets/challenge_completed_dialog.dart';
 import '../widgets/portion_actions.dart';
 import '../widgets/portion_card.dart';
+import '../widgets/reading_heatmap.dart';
 import '../widgets/reading_plan_picker.dart';
 import '../widgets/schedule_preview_strip.dart';
 import '../widgets/share_actions.dart';
@@ -96,7 +97,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _openAdjustPlan(Challenge challenge) {
     final notifier = ref.read(challengeStateProvider.notifier);
-    AdjustPlanDialog.show(
+    AdjustPlanSheet.show(
       context,
       challenge: challenge,
       onConfirm: (newPortions) {
@@ -337,7 +338,9 @@ class _HomePageState extends ConsumerState<HomePage> {
               ),
               const SizedBox(height: 20),
 
-              _buildHadithCard(context, isAr),
+              ReadingHeatmap(
+                activity: ReadingActivity.from([challenge, ...state.history]),
+              ),
               const SizedBox(height: 28),
             ],
           ),
@@ -591,54 +594,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                 _isBehindScheduleBannerDismissed = false;
               });
             },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHadithCard(BuildContext context, bool isAr) {
-    final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.controlSurface,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        border: Border.all(color: AppColors.mistGray),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            KhatmahConstants.getHadithQuote(isAr),
-            style: AppTypography.scholarlyQuote(AppColors.signalBlack, isAr).copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            LocaleKeys.settings.hadith_text.tr(context: context),
-            style: isAr
-                ? AppTypography.scholarlyQuote(AppColors.bodyGray, true).copyWith(
-                    fontSize: 14.5,
-                    height: 1.6,
-                  )
-                : theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.bodyGray,
-                    height: 1.45,
-                  ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            LocaleKeys.settings.hadith_source.tr(context: context),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.textMuted,
-              fontWeight: FontWeight.w600,
-              fontSize: 11,
-            ),
           ),
         ],
       ),

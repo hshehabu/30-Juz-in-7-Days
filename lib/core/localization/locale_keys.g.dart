@@ -17,6 +17,7 @@ abstract class LocaleKeys {
   static const errors = _ErrorsKeys();
   static const a11y = _A11yKeys();
   static const share = _ShareKeys();
+  static const activity = _ActivityKeys();
 }
 
 class _CommonKeys {
@@ -252,6 +253,9 @@ class _AdjustPlanKeys {
   final String how_it_works = 'adjust_plan.how_it_works';
   final String show_days = 'adjust_plan.show_days';
   final String hide_days = 'adjust_plan.hide_days';
+  final String all_set = 'adjust_plan.all_set';
+  final String left_to_place = 'adjust_plan.left_to_place';
+  final String even_out = 'adjust_plan.even_out';
 }
 
 class _CompletionDialogKeys {
@@ -398,4 +402,22 @@ class _ShareKeys {
   final String button = 'share.button';
   final String completion_message = 'share.completion_message';
   final String subject = 'share.subject';
+}
+
+class _ActivityKeys {
+  const _ActivityKeys();
+  final String title = 'activity.title';
+  final String week = 'activity.week';
+  final String month = 'activity.month';
+  final String quarter = 'activity.quarter';
+  final String year = 'activity.year';
+  final String all = 'activity.all';
+  final String quarter_label = 'activity.quarter_label';
+  final String summary = 'activity.summary';
+  final String empty = 'activity.empty';
+  final String no_reading = 'activity.no_reading';
+  final String less = 'activity.less';
+  final String more = 'activity.more';
+  final String previous = 'activity.previous';
+  final String next = 'activity.next';
 }

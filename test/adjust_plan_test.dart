@@ -10,7 +10,7 @@ import 'package:thirty_juz_in_7_days/features/challenge/presentation/notifiers/c
 import 'package:thirty_juz_in_7_days/features/challenge/presentation/notifiers/challenge_providers.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/presentation/notifiers/challenge_state.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/presentation/pages/home_page.dart';
-import 'package:thirty_juz_in_7_days/features/challenge/presentation/widgets/adjust_plan_dialog.dart';
+import 'package:thirty_juz_in_7_days/features/challenge/presentation/widgets/adjust_plan_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:thirty_juz_in_7_days/core/services/storage_service.dart';
 import 'package:thirty_juz_in_7_days/features/settings/presentation/pages/settings_page.dart';
@@ -49,13 +49,21 @@ void main() {
     );
   }
 
-  Future<void> pumpDialog(WidgetTester tester, Challenge challenge,
+  Future<void> pumpSheet(WidgetTester tester, Challenge challenge,
       void Function(List<DayPortion>) onConfirm) async {
     await tester.pumpWidget(
       wrapWithLocalization(
-        AdjustPlanDialog(challenge: challenge, onConfirm: onConfirm),
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => AdjustPlanSheet.show(context,
+                challenge: challenge, onConfirm: onConfirm),
+            child: const Text("open"),
+          ),
+        ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("open"));
     await tester.pumpAndSettle();
   }
 
@@ -132,61 +140,171 @@ void main() {
       expect(adjusted.isBehindSchedule, isFalse);
     });
 
+    test('custom sizes cut the unread pages in order', () {
+      final c = challengeOnDay(3, day1Completed: true);
+      final even = PlanAdjuster.propose(c)!;
+      expect(even.canCustomize, isTrue);
+      expect(even.unreadPages, 499);
+
+      final custom = PlanAdjuster.withSizes(c, [50, 149, 100, 100, 100])!;
+      final days = custom.days.map((d) => d.after).toList();
+      expect(days.map((d) => d.pageCount), [50, 149, 100, 100, 100]);
+      expect(days.first.startPage, 106);
+      for (var i = 1; i < days.length; i++) {
+        expect(days[i].startPage, days[i - 1].endPage + 1);
+      }
+      expect(days.last.endPage, 604);
+      expect(c.copyWith(portions: custom.portions).isBehindSchedule, isFalse);
+
+      // Sizes that leave pages out, or a day with none, are refused.
+      expect(PlanAdjuster.withSizes(c, [50, 100, 100, 100, 100]), isNull);
+      expect(PlanAdjuster.withSizes(c, [0, 199, 100, 100, 100]), isNull);
+      expect(PlanAdjuster.withSizes(c, [499]), isNull);
+    });
+
+    test('pages a missed day already read are skipped, not read again', () {
+      // Day 1 stopped at page 72, day 2 untouched, today is day 3.
+      final base = challengeOnDay(3);
+      final c = base.copyWith(portions: [
+        for (final p in base.portions)
+          p.dayNumber == 1 ? p.copyWith(bookmarkPage: 72) : p,
+      ]);
+      final day1 = c.portions.first;
+      final proposal = PlanAdjuster.propose(c)!;
+
+      // Same number the home banner shows.
+      expect(proposal.pagesToSpread, c.missedPagesCount);
+      expect(proposal.missedDays, [1, 2]);
+      expect(proposal.days.first.after.startPage, 73);
+      expect(proposal.days.last.after.endPage, 604);
+      expect(proposal.canCustomize, isTrue);
+
+      // Day 1 keeps what it read and is closed with it.
+      final byDay = {for (final p in proposal.portions) p.dayNumber: p};
+      expect(byDay[1]!.isCompleted, isTrue);
+      expect(byDay[1]!.startPage, day1.startPage);
+      expect(byDay[1]!.endPage, 72);
+
+      final adjusted = c.copyWith(portions: proposal.portions);
+      expect(adjusted.isBehindSchedule, isFalse);
+      expect(adjusted.pagesRead, c.pagesRead);
+      // Reading every remaining day still finishes the khatmah.
+      final done = adjusted.copyWith(portions: [
+        for (final p in adjusted.portions) p.copyWith(isCompleted: true),
+      ]);
+      expect(done.isAllPortionsCompleted, isTrue);
+
+      // Hand-picked sizes skip the same pages.
+      final custom = PlanAdjuster.withSizes(
+          c, [proposal.unreadPages - 4, 1, 1, 1, 1])!;
+      expect(custom.days.first.after.startPage, 73);
+    });
+
+    test('a sitting ticked out of order is not skipped', () {
+      final base = challengeOnDay(3);
+      final c = base.copyWith(portions: [
+        for (final p in base.portions)
+          p.dayNumber == 1 ? p.copyWith(readParts: [2]) : p,
+      ]);
+      final proposal = PlanAdjuster.propose(c)!;
+      expect(proposal.days.first.after.startPage, c.portions.first.startPage);
+      final byDay = {for (final p in proposal.portions) p.dayNumber: p};
+      expect(byDay[1]!.isCompleted, isFalse);
+    });
+
+    test('no hand sizing when a later day was already read', () {
+      // Day 1 missed, today is day 2, day 4 read ahead: two separate runs.
+      final base = challengeOnDay(2);
+      final c = base.copyWith(portions: [
+        for (final p in base.portions)
+          p.dayNumber == 4 ? p.copyWith(isCompleted: true) : p,
+      ]);
+      expect(PlanAdjuster.propose(c)!.canCustomize, isFalse);
+    });
+
     test('nothing to propose once the period has ended', () {
       expect(PlanAdjuster.propose(challengeOnDay(10)), isNull);
     });
   });
 
-  group('Adjust plan dialog', () {
-    testWidgets('shows pages a day and the days ahead, applies in one tap',
+  group('Catch-up sheet', () {
+    Finder sliderOf(int day) => find.descendant(
+        of: find.byKey(Key('adjust_day_$day')), matching: find.byType(Slider));
+    String status(WidgetTester tester) => tester
+        .widgetList<Text>(find.descendant(
+            of: find.byKey(const Key('adjust_status')),
+            matching: find.byType(Text)))
+        .first
+        .data!;
+    bool applyEnabled(WidgetTester tester) => tester
+        .widget<ElevatedButton>(find.byKey(const Key('adjust_apply')))
+        .enabled;
+
+    testWidgets('opens prefilled and evenly shared, applies in one tap',
         (tester) async {
       List<DayPortion>? result;
-      await pumpDialog(tester, challengeOnDay(3, day1Completed: true),
+      await pumpSheet(tester, challengeOnDay(3, day1Completed: true),
           (p) => result = p);
 
       expect(find.text('Catch up'), findsOneWidget);
-      // One clear answer: 499 pages over 5 days, next to the usual amount.
-      expect(
-          tester.widget<Text>(find.byKey(const Key('adjust_headline'))).data,
-          endsWith('pages a day'));
-      expect(find.textContaining('Usually '), findsOneWidget);
       expect(find.text('You are 102 pages behind (day 2).'), findsOneWidget);
-      // What to read today, then the days folded away until asked for.
-      expect(find.byKey(const Key('adjust_today')), findsOneWidget);
-      expect(find.byKey(const Key('adjust_day_3')), findsNothing);
-      await tester.tap(find.byKey(const Key('adjust_toggle_days')));
-      await tester.pumpAndSettle();
+      expect(status(tester), 'All set');
       for (final d in [3, 4, 5, 6, 7]) {
-        expect(find.byKey(Key('adjust_day_$d')), findsOneWidget);
+        expect(sliderOf(d), findsOneWidget);
       }
+      expect(applyEnabled(tester), isTrue);
 
       await tester.tap(find.byKey(const Key('adjust_apply')));
       await tester.pumpAndSettle();
-      // No second confirmation step.
       expect(result, isNotNull);
       expect(find.text('Catch up'), findsNothing);
     });
 
-    testWidgets('Keep my plan closes without changes', (tester) async {
-      var confirmed = false;
-      await pumpDialog(tester, challengeOnDay(3), (_) => confirmed = true);
+    testWidgets('sliding a day down frees pages; Even out puts them back',
+        (tester) async {
+      List<DayPortion>? result;
+      await pumpSheet(tester, challengeOnDay(3, day1Completed: true),
+          (p) => result = p);
 
-      final keep = find.text('Not now');
-      final apply = find.text('Spread it');
-      expect(keep, findsOneWidget);
-      expect(apply, findsOneWidget);
-      // Side by side.
-      expect(tester.getCenter(keep).dy, tester.getCenter(apply).dy);
-
-      await tester.tap(keep);
+      await tester.drag(sliderOf(3), const Offset(-120, 0));
       await tester.pumpAndSettle();
-      expect(confirmed, isFalse);
-      expect(find.text('Catch up'), findsNothing);
+      expect(status(tester), endsWith(' left'));
+      expect(applyEnabled(tester), isFalse);
+
+      // A full day can only take pages that are free.
+      final before = status(tester);
+      await tester.drag(sliderOf(4), const Offset(400, 0));
+      await tester.pumpAndSettle();
+      expect(status(tester), 'All set');
+      expect(before, isNot('All set'));
+      expect(applyEnabled(tester), isTrue);
+
+      await tester.tap(find.byKey(const Key('adjust_apply')));
+      await tester.pumpAndSettle();
+      final byDay = {for (final p in result!) p.dayNumber: p};
+      // Day 3 got lighter, day 4 took the difference, nothing was lost.
+      expect(byDay[3]!.pageCount, lessThan(byDay[5]!.pageCount));
+      expect(byDay[4]!.pageCount, greaterThan(byDay[5]!.pageCount));
+      expect(byDay[3]!.startPage, 106);
+      expect(byDay[4]!.startPage, byDay[3]!.endPage + 1);
+      expect(byDay[7]!.endPage, 604);
+    });
+
+    testWidgets('Even out restores the even split', (tester) async {
+      await pumpSheet(tester, challengeOnDay(3), (_) {});
+      await tester.drag(sliderOf(4), const Offset(-120, 0));
+      await tester.pumpAndSettle();
+      expect(status(tester), endsWith(' left'));
+
+      await tester.tap(find.byKey(const Key('adjust_even_out')));
+      await tester.pumpAndSettle();
+      expect(status(tester), 'All set');
+      expect(applyEnabled(tester), isTrue);
     });
 
     testWidgets('after the period ends there is nothing to adjust',
         (tester) async {
-      await pumpDialog(tester, challengeOnDay(10), (_) {});
+      await pumpSheet(tester, challengeOnDay(10), (_) {});
       expect(find.text('Nothing to adjust'), findsOneWidget);
       expect(find.text('Spread it'), findsNothing);
       expect(find.text('Close'), findsOneWidget);

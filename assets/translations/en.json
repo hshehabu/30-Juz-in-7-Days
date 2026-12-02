@@ -218,7 +218,10 @@
     "pages_short": "p. {}–{}",
     "how_it_works": "Reading picks up at the first page you have not read and goes on in mushaf order. Pages you already read are skipped.",
     "show_days": "See all {}",
-    "hide_days": "Hide the days"
+    "hide_days": "Hide the days",
+    "all_set": "All set",
+    "left_to_place": "{} left",
+    "even_out": "Even out"
   },
   "completion_dialog": {
     "title": "Alhamdulillah",
@@ -349,5 +352,21 @@
     "button": "Share",
     "completion_message": "Alhamdulillah, I completed a khatmah of the Qur'an in {} ({} – {}).",
     "subject": "Khatmah completed"
+  },
+  "activity": {
+    "title": "READING ACTIVITY",
+    "week": "Week",
+    "month": "Month",
+    "quarter": "Qtr",
+    "year": "Year",
+    "all": "All",
+    "quarter_label": "Q{} {}",
+    "summary": "{} over {}",
+    "empty": "Nothing read in this period",
+    "no_reading": "No reading",
+    "less": "Less",
+    "more": "More",
+    "previous": "Previous",
+    "next": "Next"
   }
 }
