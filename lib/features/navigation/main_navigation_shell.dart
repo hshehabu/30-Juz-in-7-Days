@@ -46,6 +46,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (navContext) => OnboardingFlowPage(
+          returning: true,
           onCompleted: () {
             Navigator.of(navContext).pop();
             if (mounted) {

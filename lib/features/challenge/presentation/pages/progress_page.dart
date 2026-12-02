@@ -395,8 +395,8 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     required bool isAr,
     required String locale,
   }) {
-    final daysRemaining =
-        (challenge.totalDays - currentDay + 1).clamp(0, challenge.totalDays);
+    // Same count as the Today header: days after today.
+    final daysRemaining = challenge.daysRemaining;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -709,7 +709,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
           separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (context, index) {
             final portion = challenge.portions[index];
-            final portionDate = challenge.startDate.add(Duration(days: index));
+            final portionDate = challenge.dateForDay(index + 1);
 
             DayStatus status;
             if (portion.isCompleted) {
@@ -753,7 +753,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
       children: List.generate(window.length, (i) {
         final index = window.first + i;
         final portion = challenge.portions[index];
-        final portionDate = challenge.startDate.add(Duration(days: index));
+        final portionDate = challenge.dateForDay(index + 1);
         final isToday = challenge.isActive && portion.dayNumber == currentDay;
         final isCompleted = portion.isCompleted;
 
@@ -1024,7 +1024,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${LocaleKeys.common.surah_count.tr(args: [portion.surahCount.toString()])} • ${ReadingFormat.pagesAndTime(portion.pageCount, portion.estimatedMinutes)}',
+                    '${ReadingFormat.surahs(portion.surahCount)} • ${ReadingFormat.pagesAndTime(portion.pageCount, portion.estimatedMinutes)}',
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w400,
@@ -1075,19 +1075,27 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     final isCurrentMonth =
         _selectedMonth.year == now.year && _selectedMonth.month == now.month;
 
-    // Filter all challenges/cycles that intersect or start in _selectedMonth
-    final monthChallenges = allChallenges.where((c) {
-      final start = c.startDate;
-      final end = c.endDate;
-      final isStartInMonth =
-          start.year == _selectedMonth.year &&
-          start.month == _selectedMonth.month;
-      final isEndInMonth =
-          end.year == _selectedMonth.year && end.month == _selectedMonth.month;
-      return isStartInMonth || isEndInMonth;
-    }).toList();
+    // Number every khatmah once, oldest first, so a khatmah keeps the same
+    // number whichever month is shown.
+    final chronological = [...allChallenges]
+      ..sort((a, b) {
+        final byStart = a.startDate.compareTo(b.startDate);
+        return byStart != 0 ? byStart : a.createdAt.compareTo(b.createdAt);
+      });
+    final numberOf = {
+      for (var i = 0; i < chronological.length; i++) chronological[i].id: i + 1,
+    };
 
-    monthChallenges.sort((a, b) => a.startDate.compareTo(b.startDate));
+    // Khatmahs whose days overlap the shown month (a long khatmah spanning
+    // the whole month counts too), newest first.
+    final monthStart = DateTime(_selectedMonth.year, _selectedMonth.month, 1);
+    final nextMonth =
+        DateTime(_selectedMonth.year, _selectedMonth.month + 1, 1);
+    final monthChallenges = chronological.reversed.where((c) {
+      final start = AppDateUtils.dateOnly(c.startDate);
+      final end = AppDateUtils.dateOnly(c.endDate);
+      return start.isBefore(nextMonth) && !end.isBefore(monthStart);
+    }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1255,11 +1263,13 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             itemBuilder: (context, index) {
               final cycle = monthChallenges[index];
               final isExpanded = _expandedCycleIds.contains(cycle.id);
-              final cycleNumber = index + 1;
+              final cycleNumber = numberOf[cycle.id] ?? index + 1;
               return _buildExpandableCycleCard(
                 context: context,
                 cycle: cycle,
                 cycleNumber: cycleNumber,
+                isCurrent: cycle.id ==
+                    ref.read(challengeStateProvider).challenge?.id,
                 isExpanded: isExpanded,
                 onToggle: () => _toggleCycleExpansion(cycle.id),
                 notifier: notifier,
@@ -1279,6 +1289,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     required BuildContext context,
     required Challenge cycle,
     required int cycleNumber,
+    required bool isCurrent,
     required bool isExpanded,
     required VoidCallback onToggle,
     required ChallengeNotifier notifier,
@@ -1288,12 +1299,23 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     final int cycleCompletedCount = cycle.completedPortionsCount;
     final int cycleCurrentDay = cycle.currentDayNumber;
 
-    // Human-readable completion fraction
+    // An archived khatmah was set aside: it is never "today" or "in progress",
+    // even while its original dates are still running.
+    final bool cycleRunning = isCurrent && cycle.isActive;
+
     final String completionText = cycle.isAllPortionsCompleted
         ? LocaleKeys.common.completed.tr()
-        : cycle.isActive
+        : cycleRunning
         ? LocaleKeys.progress.in_progress.tr()
-        : '$cycleCompletedCount / ${cycle.totalDays} ${LocaleKeys.common.completed.tr()}';
+        : isCurrent && cycle.isUpcoming
+        ? LocaleKeys.progress.not_started.tr()
+        : (isCurrent
+                  ? LocaleKeys.progress.cycle_concluded
+                  : LocaleKeys.progress.cycle_stopped)
+              .tr(args: [
+                '$cycleCompletedCount',
+                ReadingFormat.days(cycle.totalDays),
+              ]);
 
     return Container(
       width: double.infinity,
@@ -1426,17 +1448,16 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                           ),
                           itemBuilder: (context, idx) {
                             final portion = cycle.portions[idx];
-                            final portionDate = cycle.startDate.add(
-                              Duration(days: portion.dayNumber - 1),
-                            );
+                            final portionDate = cycle.dateForDay(portion.dayNumber);
 
                             DayStatus status;
                             if (portion.isCompleted) {
                               status = DayStatus.completed;
                             } else if (portion.dayNumber == cycleCurrentDay &&
-                                cycle.isActive) {
+                                cycleRunning) {
                               status = DayStatus.today;
-                            } else if (portion.dayNumber < cycleCurrentDay) {
+                            } else if (portion.dayNumber < cycleCurrentDay ||
+                                !isCurrent) {
                               status = DayStatus.missed;
                             } else {
                               status = DayStatus.upcoming;

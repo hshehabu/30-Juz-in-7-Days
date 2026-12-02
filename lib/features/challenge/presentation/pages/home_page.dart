@@ -63,12 +63,23 @@ class _HomePageState extends ConsumerState<HomePage> {
     super.dispose();
   }
 
+  /// With continuous khatmah on, says when the next one begins on its own.
+  String? _nextKhatmahNote() {
+    final state = ref.read(challengeStateProvider);
+    if (!state.autoContinue) return null;
+    final challenge = state.challenge;
+    if (challenge == null) return null;
+    return LocaleKeys.home.next_starts_tomorrow
+        .tr(args: [ReadingFormat.days(challenge.totalDays)]);
+  }
+
   void _showCelebration() {
     if (_celebrationOpen) return;
     _celebrationOpen = true;
     final notifier = ref.read(challengeStateProvider.notifier);
     ChallengeCompletedDialog.show(
       context,
+      nextNote: _nextKhatmahNote(),
       onStartAnother: () {
         notifier.dismissCelebration();
         widget.onStartNewKhatmah();
@@ -222,7 +233,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               ]
               // 2. Period ended without completing all portions
               else if (isExpired) ...[
-                _buildExpiredCard(context, isAr),
+                _buildExpiredCard(context, challenge, isAr),
                 const SizedBox(height: 20),
               ]
               // 3. Scheduled to start on a future date
@@ -244,6 +255,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 if (isBehindSchedule) ...[
                   BehindScheduleBanner(
                     missedCount: challenge.missedPortionsCount,
+                    missedPages: challenge.missedPagesCount,
                     daysRemaining: challenge.daysRemaining,
                     onContinueToday: () async {
                       final confirmed = await AppConfirmationSheet.show(
@@ -441,6 +453,18 @@ class _HomePageState extends ConsumerState<HomePage> {
             '${AppDateUtils.formatDate(challenge.startDate, locale)} • ${AppDateUtils.formatDate(challenge.endDate, locale)}',
             style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
           ),
+          if (_nextKhatmahNote() case final note?) ...[
+            const SizedBox(height: 12),
+            Text(
+              note,
+              key: const Key('home_next_khatmah_note'),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.dustyGreenDark,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
           const SizedBox(height: 18),
           ElevatedButton.icon(
             onPressed: widget.onStartNewKhatmah,
@@ -479,7 +503,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildExpiredCard(BuildContext context, bool isAr) {
+  Widget _buildExpiredCard(
+      BuildContext context, Challenge challenge, bool isAr) {
     final theme = Theme.of(context);
     return Container(
       width: double.infinity,
@@ -506,10 +531,13 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           const SizedBox(height: 8),
           Text(
-            LocaleKeys.completion_dialog.dua.tr(),
+            LocaleKeys.home.pages_read_total.tr(args: [
+              challenge.pagesRead.toString(),
+              challenge.totalPages.toString(),
+            ]),
+            key: const Key('home_expired_pages_read'),
             style: theme.textTheme.bodySmall?.copyWith(
               color: AppColors.textMuted,
-              fontStyle: FontStyle.italic,
             ),
             textAlign: TextAlign.center,
           ),

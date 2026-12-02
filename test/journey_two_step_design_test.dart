@@ -71,13 +71,13 @@ void main() {
     expect(find.text('May Allah make it easy for you.'), findsOneWidget);
 
     // Current Cycle Hero Card
-    expect(find.text('Current Cycle'), findsOneWidget);
+    expect(find.text('This khatmah'), findsOneWidget);
     expect(find.text('In Progress'), findsOneWidget);
     expect(find.text('2/7'), findsOneWidget); // 2 of 7 completed
 
     // Today's Journey Section Header
-    expect(find.text("Today's reading"), findsOneWidget);
-    expect(find.text('In mushaf order'), findsOneWidget);
+    expect(find.text('Day by day'), findsOneWidget);
+    expect(find.text('Every day of this khatmah, in mushaf order'), findsOneWidget);
 
     // Verify Surah ranges are visible
     expect(find.text('Al-Baqarah → An-Nisa'), findsOneWidget);
@@ -123,7 +123,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap on Current Cycle card
-    await tester.tap(find.text('Current Cycle'));
+    await tester.tap(find.text('This khatmah'));
     await tester.pumpAndSettle();
 
     // Step 2 view is now active:
@@ -132,7 +132,7 @@ void main() {
     expect(find.byIcon(Icons.chevron_left_rounded), findsWidgets);
 
     // Cycle card is visible (new minimal design — just cycle label + completion text)
-    expect(find.text('Cycle 1'), findsOneWidget);
+    expect(find.text('Khatmah 1'), findsOneWidget);
     // Completion summary shows "In Progress" (since cycle is active)
     expect(find.text('In Progress'), findsOneWidget);
 
@@ -143,7 +143,7 @@ void main() {
     // Back to Step 1!
     expect(find.text('Your Journey'), findsOneWidget);
     expect(find.text('Assalamu Alaikum'), findsOneWidget);
-    expect(find.text("Today's reading"), findsOneWidget);
+    expect(find.text('Day by day'), findsOneWidget);
   });
 
   testWidgets(
@@ -187,7 +187,7 @@ void main() {
 
     // Now in Step 2:
     expect(find.text('Journey'), findsOneWidget);
-    expect(find.text('Cycle 1'), findsOneWidget);
+    expect(find.text('Khatmah 1'), findsOneWidget);
 
     // Tap previous month button (no Khatmahs exist in that past month)
     await tester.tap(find.byKey(const Key('journey_prev_month_button')));
@@ -202,7 +202,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Current month cycle is displayed again!
-    expect(find.text('Cycle 1'), findsOneWidget);
+    expect(find.text('Khatmah 1'), findsOneWidget);
     expect(find.textContaining('No Khatmahs recorded in'), findsNothing);
   });
 }

@@ -12,11 +12,15 @@ class ChallengeCompletedDialog extends StatelessWidget {
   /// Opens the system share sheet; the Share button is hidden when null.
   final VoidCallback? onShare;
 
+  /// Shown under the dua, e.g. when the next khatmah begins on its own.
+  final String? nextNote;
+
   const ChallengeCompletedDialog({
     super.key,
     required this.onStartAnother,
     required this.onDismiss,
     this.onShare,
+    this.nextNote,
   });
 
   static Future<void> show(
@@ -24,6 +28,7 @@ class ChallengeCompletedDialog extends StatelessWidget {
     required VoidCallback onStartAnother,
     required VoidCallback onDismiss,
     VoidCallback? onShare,
+    String? nextNote,
   }) {
     return showDialog(
       context: context,
@@ -32,6 +37,7 @@ class ChallengeCompletedDialog extends StatelessWidget {
         onStartAnother: onStartAnother,
         onDismiss: onDismiss,
         onShare: onShare,
+        nextNote: nextNote,
       ),
     );
   }
@@ -109,6 +115,18 @@ class ChallengeCompletedDialog extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
+          if (nextNote != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              nextNote!,
+              key: const Key('completion_next_note'),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.dustyGreenDark,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ],
       ),
       actionsAlignment: MainAxisAlignment.center,

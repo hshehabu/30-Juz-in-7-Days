@@ -238,6 +238,17 @@ class Challenge {
     return portions.where((p) => _isMissed(p, lastPast, covered)).length;
   }
 
+  /// Unread pages of the past portions counted in [missedPortionsCount].
+  int get missedPagesCount {
+    final day = currentDayNumber;
+    if (day <= 1) return 0;
+    final lastPast = day > totalDays ? totalDays : day - 1;
+    final covered = _coveredOrScheduled;
+    return portions
+        .where((p) => _isMissed(p, lastPast, covered))
+        .fold(0, (sum, p) => sum + p.pagesLeft);
+  }
+
   /// Pages still to read today: today's portion minus what is already read.
   int get pagesLeftToday {
     final today = todayPortion;

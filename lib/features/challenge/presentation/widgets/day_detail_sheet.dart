@@ -204,7 +204,7 @@ class DayDetailSheet extends StatelessWidget {
             _buildInfoRow(
               context,
               label: LocaleKeys.common.surahs.tr(),
-              value: LocaleKeys.common.surah_count.tr(args: [portion.surahCount.toString()]),
+              value: ReadingFormat.surahs(portion.surahCount),
             ),
             const Divider(height: 18),
             _buildInfoRow(

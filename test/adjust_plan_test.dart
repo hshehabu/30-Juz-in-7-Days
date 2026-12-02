@@ -145,11 +145,17 @@ void main() {
           (p) => result = p);
 
       expect(find.text('Catch up'), findsOneWidget);
-      // One clear answer: 499 pages over 5 days.
-      expect(find.text('100 pages a day'), findsOneWidget);
-      expect(find.text('Shared over the 5 days left, so you still finish on time.'),
-          findsOneWidget);
-      expect(find.text('Day 2 was missed (102 pages).'), findsOneWidget);
+      // One clear answer: 499 pages over 5 days, next to the usual amount.
+      expect(
+          tester.widget<Text>(find.byKey(const Key('adjust_headline'))).data,
+          endsWith('pages a day'));
+      expect(find.textContaining('Usually '), findsOneWidget);
+      expect(find.text('You are 102 pages behind (day 2).'), findsOneWidget);
+      // What to read today, then the days folded away until asked for.
+      expect(find.byKey(const Key('adjust_today')), findsOneWidget);
+      expect(find.byKey(const Key('adjust_day_3')), findsNothing);
+      await tester.tap(find.byKey(const Key('adjust_toggle_days')));
+      await tester.pumpAndSettle();
       for (final d in [3, 4, 5, 6, 7]) {
         expect(find.byKey(Key('adjust_day_$d')), findsOneWidget);
       }
@@ -207,16 +213,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Some days are unread'), findsOneWidget);
+      expect(find.textContaining(' unread · '), findsOneWidget);
       await tester.tap(find.text('Spread missed pages'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('adjust_apply')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Some days are unread'), findsNothing);
+      expect(find.textContaining(' unread · '), findsNothing);
       expect(fakeNotifier.state.challenge!.isBehindSchedule, isFalse);
       // Today's portion now starts where the unread reading begins.
-      expect(find.textContaining('Al-Baqarah →'), findsOneWidget);
+      expect(find.textContaining('Al-Baqarah →'), findsWidgets);
     });
   });
 

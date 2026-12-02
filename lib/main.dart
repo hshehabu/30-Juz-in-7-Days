@@ -48,14 +48,17 @@ Future<void> main() async {
     ],
   );
 
-  await notificationService.initialize(
+  // Not awaited: time-zone data and the plugin load while the first frame
+  // draws. Everything that schedules or reads notifications awaits the same
+  // one-time setup itself.
+  unawaited(notificationService.initialize(
     languageCode: storageService.languageCode,
     onMarkCompleted: (dayNumber) {
       container
           .read(challengeStateProvider.notifier)
           .markDayCompleted(dayNumber);
     },
-  );
+  ));
 
   runApp(
     EasyLocalization(

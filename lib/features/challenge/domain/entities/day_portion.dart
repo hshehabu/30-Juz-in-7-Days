@@ -80,8 +80,12 @@ class DayPortion {
     );
   }
 
-  String get rangeDisplay => '$startSurah → $endSurah';
-  String get rangeDisplayAr => '$startSurahAr ← $endSurahAr';
+  /// "Al-Baqarah → Aal-Imran", or just "Al-Baqarah" inside one surah.
+  String get rangeDisplay =>
+      startSurah == endSurah ? startSurah : '$startSurah → $endSurah';
+  String get rangeDisplayAr => startSurahAr == endSurahAr
+      ? startSurahAr
+      : '$startSurahAr ← $endSurahAr';
 
   /// First surah number (1..114) of this portion.
   int get startSurahNumber {

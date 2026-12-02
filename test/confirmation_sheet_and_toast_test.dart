@@ -274,7 +274,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Banner should be visible initially
-      expect(find.text('Some days are unread'), findsOneWidget);
+      expect(find.textContaining(' unread · '), findsOneWidget);
       expect(find.text('Continue today'), findsOneWidget);
       expect(find.text('Spread missed pages'), findsOneWidget);
 
@@ -302,7 +302,7 @@ void main() {
 
       // Full banner is restored!
       expect(find.text('Continue today'), findsOneWidget);
-      expect(find.text("Read today's portion as usual, or spread the missed pages over the days left."), findsOneWidget);
+      expect(find.textContaining("Read today's portion as usual"), findsOneWidget);
     });
 
     testWidgets('Spread missed pages opens the dialog directly and applies in one tap', (tester) async {

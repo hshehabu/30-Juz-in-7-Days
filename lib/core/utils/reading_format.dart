@@ -26,6 +26,16 @@ class ReadingFormat {
     return LocaleKeys.common.days_many.tr(args: [n.toString()]);
   }
 
+  /// "1 Surah" / "سورتان" / "٥ سور" / "١٢ سورة", with number agreement.
+  static String surahs(int n) {
+    if (n == 1) return LocaleKeys.common.surahs_one.tr();
+    if (n == 2) return LocaleKeys.common.surahs_two.tr();
+    if (n >= 3 && n <= 10) {
+      return LocaleKeys.common.surahs_few.tr(args: [n.toString()]);
+    }
+    return LocaleKeys.common.surahs_many.tr(args: [n.toString()]);
+  }
+
   /// "104 pages" (localized).
   static String pages(int count) =>
       LocaleKeys.common.pages_count.tr(args: [count.toString()]);

@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/constants/quran_data.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -122,7 +123,7 @@ class ReadingPlan extends StatelessWidget {
                   pages: LocaleKeys.reading.pages_short.tr(
                     args: [part.startPage.toString(), part.endPage.toString()],
                   ),
-                  surah: part.startSurah.name(isAr),
+                  surah: _surahSpan(part, isAr),
                   isDone: read.contains(part.index),
                   onTap: interactive ? () => onToggle!(part.index) : null,
                   horizontalPadding: boxed ? 12 : 0,
@@ -237,4 +238,15 @@ class _PartRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Al-Fatihah → Al-Baqarah" when a sitting crosses into another surah,
+/// otherwise the one surah's name.
+String _surahSpan(ReadingSitting part, bool isAr) {
+  final first = part.startSurah;
+  final last = QuranData.surahAtPage(part.endPage);
+  if (last.number == first.number) return first.name(isAr);
+  return isAr
+      ? '${first.name(true)} ← ${last.name(true)}'
+      : '${first.name(false)} → ${last.name(false)}';
 }

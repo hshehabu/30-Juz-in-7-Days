@@ -44,10 +44,8 @@ class LifetimeStats {
       if (c.isAllPortionsCompleted) {
         finished++;
         if (lastCompletion != null) {
-          final days = AppDateUtils.dateOnly(lastCompletion)
-                  .difference(AppDateUtils.dateOnly(c.startDate))
-                  .inDays +
-              1;
+          final days =
+              AppDateUtils.calendarDaysBetween(c.startDate, lastCompletion) + 1;
           finishDurations.add(days.clamp(1, 365));
         }
       }

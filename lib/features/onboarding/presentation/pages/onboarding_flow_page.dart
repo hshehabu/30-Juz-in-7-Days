@@ -15,21 +15,48 @@ import '../../../challenge/presentation/notifiers/challenge_providers.dart';
 class OnboardingFlowPage extends ConsumerStatefulWidget {
   final VoidCallback onCompleted;
 
-  const OnboardingFlowPage({super.key, required this.onCompleted});
+  /// Starting another khatmah: skip the welcome page and begin from the
+  /// previous length and reminder time.
+  final bool returning;
+
+  const OnboardingFlowPage({
+    super.key,
+    required this.onCompleted,
+    this.returning = false,
+  });
 
   @override
   ConsumerState<OnboardingFlowPage> createState() => _OnboardingFlowPageState();
 }
 
 class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
-  final PageController _pageController = PageController();
-  int _currentPage = 0;
+  late final PageController _pageController;
+  late int _currentPage;
 
   DateTime _selectedStartDate = AppDateUtils.dateOnly(DateTime.now());
   TimeOfDay _selectedReminderTime = const TimeOfDay(hour: 19, minute: 0);
   int _selectedDays = KhatmahPlan.defaultDays;
 
   static const int _stepCount = 5;
+
+  // First page shown; a returning user starts at the length choice.
+  int get _firstPage => widget.returning ? 1 : 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentPage = _firstPage;
+    _pageController = PageController(initialPage: _firstPage);
+    if (widget.returning) {
+      final state = ref.read(challengeStateProvider);
+      final previous = state.challenge ??
+          (state.history.isEmpty ? null : state.history.first);
+      if (previous != null) {
+        _selectedDays = KhatmahPlan.clampDays(previous.totalDays);
+        _selectedReminderTime = previous.reminderTime;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -47,6 +74,10 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 
   void _prevPage() {
+    if (_currentPage <= _firstPage) {
+      Navigator.of(context).maybePop();
+      return;
+    }
     if (_currentPage > 0) {
       _pageController.previousPage(
         duration: const Duration(milliseconds: 280),

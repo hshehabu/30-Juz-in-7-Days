@@ -37,6 +37,10 @@ class _CommonKeys {
   final String surahs = 'common.surahs';
   final String ayahs = 'common.ayahs';
   final String surah_count = 'common.surah_count';
+  final String surahs_one = 'common.surahs_one';
+  final String surahs_two = 'common.surahs_two';
+  final String surahs_few = 'common.surahs_few';
+  final String surahs_many = 'common.surahs_many';
   final String start = 'common.start';
   final String completed = 'common.completed';
   final String completed_check = 'common.completed_check';
@@ -109,6 +113,7 @@ class _HomeKeys {
   final String undo = 'home.undo';
   final String journey_strip = 'home.journey_strip';
   final String behind_schedule_title = 'home.behind_schedule_title';
+  final String behind_schedule_count = 'home.behind_schedule_count';
   final String behind_schedule_desc = 'home.behind_schedule_desc';
   final String catch_up = 'home.catch_up';
   final String adjust_plan = 'home.adjust_plan';
@@ -125,6 +130,7 @@ class _HomeKeys {
   final String start_today_instead = 'home.start_today_instead';
   final String continue_from = 'home.continue_from';
   final String backup_prompt = 'home.backup_prompt';
+  final String next_starts_tomorrow = 'home.next_starts_tomorrow';
   final String pages_left_today = 'home.pages_left_today';
   final String pages_read_total = 'home.pages_read_total';
   final String today_done = 'home.today_done';
@@ -152,6 +158,8 @@ class _ProgressKeys {
   final String cycle_in_progress = 'progress.cycle_in_progress';
   final String cycle_completed = 'progress.cycle_completed';
   final String cycle_concluded = 'progress.cycle_concluded';
+  final String cycle_stopped = 'progress.cycle_stopped';
+  final String not_started = 'progress.not_started';
   final String no_cycles_month = 'progress.no_cycles_month';
   final String no_cycles_sub = 'progress.no_cycles_sub';
   final String filter_all = 'progress.filter_all';
@@ -233,6 +241,17 @@ class _AdjustPlanKeys {
   final String today_tag = 'adjust_plan.today_tag';
   final String missed_one = 'adjust_plan.missed_one';
   final String missed_many = 'adjust_plan.missed_many';
+  final String behind = 'adjust_plan.behind';
+  final String day_list = 'adjust_plan.day_list';
+  final String days_list = 'adjust_plan.days_list';
+  final String pages_range = 'adjust_plan.pages_range';
+  final String usual_and_finish = 'adjust_plan.usual_and_finish';
+  final String today_reading = 'adjust_plan.today_reading';
+  final String page_span = 'adjust_plan.page_span';
+  final String pages_short = 'adjust_plan.pages_short';
+  final String how_it_works = 'adjust_plan.how_it_works';
+  final String show_days = 'adjust_plan.show_days';
+  final String hide_days = 'adjust_plan.hide_days';
 }
 
 class _CompletionDialogKeys {

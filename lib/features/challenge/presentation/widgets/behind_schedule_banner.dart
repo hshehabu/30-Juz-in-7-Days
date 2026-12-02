@@ -2,9 +2,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/reading_format.dart';
 
 class BehindScheduleBanner extends StatelessWidget {
   final int missedCount;
+  final int missedPages;
   final int daysRemaining;
   final VoidCallback onContinueToday;
   final VoidCallback onAdjustPlan;
@@ -12,6 +14,7 @@ class BehindScheduleBanner extends StatelessWidget {
   const BehindScheduleBanner({
     super.key,
     required this.missedCount,
+    this.missedPages = 0,
     required this.daysRemaining,
     required this.onContinueToday,
     required this.onAdjustPlan,
@@ -44,7 +47,12 @@ class BehindScheduleBanner extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                LocaleKeys.home.behind_schedule_title.tr(),
+                missedPages > 0
+                    ? LocaleKeys.home.behind_schedule_count.tr(args: [
+                        ReadingFormat.days(missedCount),
+                        ReadingFormat.pages(missedPages),
+                      ])
+                    : LocaleKeys.home.behind_schedule_title.tr(),
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: AppColors.signalBlack,

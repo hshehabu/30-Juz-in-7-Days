@@ -91,7 +91,7 @@ class PortionCard extends StatelessWidget {
                   border: Border.all(color: AppColors.mistGray, width: 0.8),
                 ),
                 child: Text(
-                  LocaleKeys.common.surah_count.tr(args: [portion.surahCount.toString()]),
+                  ReadingFormat.surahs(portion.surahCount),
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: AppColors.bodyGray,

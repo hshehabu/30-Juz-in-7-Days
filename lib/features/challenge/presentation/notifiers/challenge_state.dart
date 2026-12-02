@@ -27,6 +27,9 @@ class ChallengeState {
   /// When a backup file was last saved (null if never).
   final DateTime? lastBackupAt;
 
+  /// Continuous khatmah: the next one starts by itself after finishing.
+  final bool autoContinue;
+
   const ChallengeState({
     this.isLoading = false,
     this.isInitialized = false,
@@ -38,6 +41,7 @@ class ChallengeState {
     this.autoStartedNewCycle = false,
     this.readingPlanParts = 5,
     this.lastBackupAt,
+    this.autoContinue = false,
   });
 
   /// Number of khatmahs fully completed (archived + active).
@@ -61,6 +65,7 @@ class ChallengeState {
     bool? autoStartedNewCycle,
     int? readingPlanParts,
     DateTime? lastBackupAt,
+    bool? autoContinue,
     bool clearChallenge = false,
   }) {
     return ChallengeState(
@@ -75,6 +80,7 @@ class ChallengeState {
       autoStartedNewCycle: autoStartedNewCycle ?? false,
       readingPlanParts: readingPlanParts ?? this.readingPlanParts,
       lastBackupAt: lastBackupAt ?? this.lastBackupAt,
+      autoContinue: autoContinue ?? this.autoContinue,
     );
   }
 }

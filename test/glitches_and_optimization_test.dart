@@ -84,14 +84,14 @@ void main() {
 
         // We are on Step 1: "Your Journey" header & "Current Cycle"
         expect(find.text('Your Journey'), findsOneWidget);
-        expect(find.text('Current Cycle'), findsOneWidget);
+        expect(find.text('This khatmah'), findsOneWidget);
 
         // 2. Open Step 2 ("Where am I in the plan?") by tapping Current Cycle
-        await tester.tap(find.text('Current Cycle'));
+        await tester.tap(find.text('This khatmah'));
         await tester.pumpAndSettle();
 
         // Verify Step 2 is visible
-        expect(find.text('Cycle 1'), findsOneWidget);
+        expect(find.text('Khatmah 1'), findsOneWidget);
         expect(find.byKey(const Key('journey_step2_back_button')), findsOneWidget);
 
         // 3. Switch away to Settings tab (index 2)
@@ -105,7 +105,7 @@ void main() {
 
         // 5. Must now show Step 1 ("Your Journey"), NOT Step 2!
         expect(find.text('Your Journey'), findsOneWidget);
-        expect(find.text('Current Cycle'), findsOneWidget);
+        expect(find.text('This khatmah'), findsOneWidget);
       },
     );
 
@@ -144,7 +144,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Step 2 is directly opened!
-        expect(find.text('Cycle 1'), findsOneWidget);
+        expect(find.text('Khatmah 1'), findsOneWidget);
         expect(find.byKey(const Key('journey_step2_back_button')), findsOneWidget);
 
         // Tap the back button

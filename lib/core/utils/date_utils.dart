@@ -72,10 +72,16 @@ class AppDateUtils {
   /// If 6 days after, returns 7.
   /// If beyond 7 days, returns > 7.
   static int calculateCurrentDayNumber(DateTime startDate, [DateTime? today]) {
-    final start = dateOnly(startDate);
-    final current = dateOnly(today ?? DateTime.now());
-    final diffDays = current.difference(start).inDays;
-    return diffDays + 1;
+    return calendarDaysBetween(startDate, today ?? DateTime.now()) + 1;
+  }
+
+  /// Whole calendar days from [from] to [to] (negative when [to] is earlier).
+  /// Compared as UTC dates so a daylight-saving change between them (a 23- or
+  /// 25-hour day) cannot shift the count by one.
+  static int calendarDaysBetween(DateTime from, DateTime to) {
+    final a = DateTime.utc(from.year, from.month, from.day);
+    final b = DateTime.utc(to.year, to.month, to.day);
+    return b.difference(a).inDays;
   }
 }
 

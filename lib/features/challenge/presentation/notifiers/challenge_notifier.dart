@@ -58,6 +58,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         autoStartedNewCycle: autoStarted,
         readingPlanParts: storageService.readingPlanParts,
         lastBackupAt: storageService.lastBackupAt,
+        autoContinue: storageService.isAutoContinueEnabled,
       );
     } catch (e) {
       state = state.copyWith(
@@ -356,7 +357,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
 
   Future<void> setAutoContinue(bool enabled) async {
     await storageService.setAutoContinueEnabled(enabled);
-    state = state.copyWith();
+    state = state.copyWith(autoContinue: enabled);
   }
 
   /// Re-plans scheduled notifications (idempotent).

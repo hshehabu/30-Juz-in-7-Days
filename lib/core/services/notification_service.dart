@@ -54,19 +54,23 @@ class NotificationService {
 
   NotificationCopy get _copy => NotificationCopy.of(_languageCode);
 
+  Future<void>? _initFuture;
+
+  /// Sets up time zones, the plugin and the channel. Safe to call many times
+  /// and concurrently: every caller awaits the same one-time setup, so the
+  /// app can draw its first frame before this finishes.
   Future<void> initialize({
     void Function(int dayNumber)? onMarkCompleted,
     String? languageCode,
-  }) async {
+  }) {
     if (languageCode != null) _languageCode = languageCode;
-    if (_initialized) {
-      if (onMarkCompleted != null) _onMarkCompleted = onMarkCompleted;
-      return;
-    }
-    _onMarkCompleted = onMarkCompleted;
+    if (onMarkCompleted != null) _onMarkCompleted = onMarkCompleted;
+    return _initFuture ??= _initializeOnce();
+  }
 
+  Future<void> _initializeOnce() async {
     tz.initializeTimeZones();
-    await syncTimeZone();
+    await _syncTimeZone();
 
     const androidSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -135,6 +139,11 @@ class NotificationService {
   /// Aligns `tz.local` with the device's current time zone. Safe to call
   /// repeatedly (e.g. on every app resume) to pick up travel / DST changes.
   Future<void> syncTimeZone() async {
+    if (!_initialized) return initialize();
+    await _syncTimeZone();
+  }
+
+  Future<void> _syncTimeZone() async {
     try {
       final timezoneInfo = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));

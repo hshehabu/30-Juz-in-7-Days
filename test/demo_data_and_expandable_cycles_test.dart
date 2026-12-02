@@ -132,20 +132,21 @@ void main() {
       await tester.pumpAndSettle();
 
       // Navigate to Step 2
-      await tester.tap(find.text('Current Cycle'));
+      await tester.tap(find.text('This khatmah'));
       await tester.pumpAndSettle();
 
       // Verify Month Stepper is rendered
       expect(find.byKey(const Key('journey_prev_month_button')), findsOneWidget);
       expect(find.byKey(const Key('journey_next_month_button')), findsOneWidget);
 
-      // Verify Cycle cards are visible in current month (October has past_oct_1 and active)
-      expect(find.text('Cycle 1'), findsOneWidget);
-      expect(find.text('Cycle 2'), findsOneWidget);
+      // Khatmahs are numbered once, oldest first: the two from last month
+      // are 1 and 2, this month's are 3 (past_oct_1) and 4 (active).
+      expect(find.text('Khatmah 3'), findsOneWidget);
+      expect(find.text('Khatmah 4'), findsOneWidget);
 
-      // Tapping Cycle 2 card header toggles expansion smoothly
-      await tester.ensureVisible(find.text('Cycle 2'));
-      await tester.tap(find.text('Cycle 2'));
+      // Tapping a card header toggles expansion smoothly
+      await tester.ensureVisible(find.text('Khatmah 3'));
+      await tester.tap(find.text('Khatmah 3'));
       await tester.pumpAndSettle();
 
       // Step backwards to September (previous month)
@@ -154,8 +155,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // September past cycles should appear below the top month stepper
-      expect(find.text('Cycle 1'), findsOneWidget);
-      expect(find.text('Cycle 2'), findsOneWidget);
+      expect(find.text('Khatmah 1'), findsOneWidget);
+      expect(find.text('Khatmah 2'), findsOneWidget);
 
       // Step backwards to June (empty month with no past cycles)
       await tester.tap(find.byKey(const Key('journey_prev_month_button'))); // August
@@ -173,7 +174,7 @@ void main() {
       await tester.tap(find.byKey(const Key('journey_today_jump_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Cycle 1'), findsOneWidget);
+      expect(find.text('Khatmah 4'), findsOneWidget);
     });
   });
 }
