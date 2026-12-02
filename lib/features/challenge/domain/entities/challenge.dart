@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/khatmah_constants.dart';
+import '../../../../core/constants/khatmah_plan.dart';
+import '../../../../core/constants/quran_data.dart';
 import '../../../../core/utils/date_utils.dart';
 import 'day_portion.dart';
 
@@ -13,6 +15,9 @@ class Challenge {
   final bool isCompleted;
   final DateTime createdAt;
 
+  /// Length of this khatmah in days (7 by default).
+  final int totalDays;
+
   const Challenge({
     required this.id,
     required this.startDate,
@@ -22,41 +27,37 @@ class Challenge {
     required this.reminderMinute,
     this.isCompleted = false,
     required this.createdAt,
+    this.totalDays = KhatmahConstants.totalDays,
   });
 
   TimeOfDay get reminderTime =>
       TimeOfDay(hour: reminderHour, minute: reminderMinute);
 
-  /// Day index (1 to 7) based on today's calendar date relative to startDate.
-  /// If today is before startDate, returns 0.
-  /// If beyond Day 7, returns 8+.
-  int get currentDayNumber {
-    return AppDateUtils.calculateCurrentDayNumber(startDate);
-  }
+  /// The plan's daily page ranges. Progress is measured by how many of these
+  /// are fully read, so an adjusted portion that absorbs a missed day counts
+  /// for both days.
+  List<PageRange> get slots => KhatmahPlan.slots(totalDays);
 
-  /// Clamped day number for display (1 to 7)
-  int get displayDayNumber {
-    final day = currentDayNumber;
-    if (day < 1) return 1;
-    if (day > 7) return 7;
-    return day;
-  }
+  /// Day index (1..totalDays) based on today's date relative to startDate.
+  /// 0 or less before the start; above totalDays once the period has passed.
+  int get currentDayNumber => AppDateUtils.calculateCurrentDayNumber(startDate);
 
-  /// Whether the challenge is currently active (today is within the 7-day window and not all completed)
+  /// Clamped day number for display (1..totalDays).
+  int get displayDayNumber => currentDayNumber.clamp(1, totalDays);
+
+  /// Today is within the period and the khatmah is not finished.
   bool get isActive {
     final day = currentDayNumber;
-    return day >= 1 && day <= 7 && !isAllPortionsCompleted;
+    return day >= 1 && day <= totalDays && !isAllPortionsCompleted;
   }
 
-  /// Whether the 7 calendar days have elapsed without completing all portions
-  bool get isExpired {
-    return currentDayNumber > 7 && !isAllPortionsCompleted;
-  }
+  /// The period has passed without finishing.
+  bool get isExpired => currentDayNumber > totalDays && !isAllPortionsCompleted;
 
-  /// Whether the challenge is scheduled to begin on a future date.
+  /// Scheduled to begin on a future date.
   bool get isUpcoming => currentDayNumber < 1 && !isAllPortionsCompleted;
 
-  /// Calendar days until Day 1 (0 once the challenge has begun).
+  /// Calendar days until Day 1 (0 once begun).
   int get daysUntilStart {
     final day = currentDayNumber;
     return day < 1 ? 1 - day : 0;
@@ -68,26 +69,37 @@ class Challenge {
     return DateTime(start.year, start.month, start.day + dayNumber - 1);
   }
 
+  /// Slot indexes a portion covers (its own day's slot when its range covers
+  /// no full slot).
+  Set<int> slotsOf(DayPortion portion) {
+    final within = KhatmahPlan.slotsWithin(slots, portion.pageRange);
+    if (within.isNotEmpty) return within;
+    return {(portion.dayNumber - 1).clamp(0, slots.length - 1)};
+  }
+
   /// If [portion]'s reading was moved into a later adjusted day, returns that
   /// day's number. Such a portion stays a "missed" historical record.
   int? rescheduledToDay(DayPortion portion) {
-    final blocks =
-        KhatmahConstants.getBlocksCovered(portion.startSurah, portion.endSurah);
-    if (blocks.isEmpty) return null;
-    for (final other in portions) {
-      if (other.dayNumber > portion.dayNumber &&
-          other.isAdjusted &&
-          blocks.every(KhatmahConstants.getBlocksCovered(
-                  other.startSurah, other.endSurah)
-              .contains)) {
+    final own = KhatmahPlan.slotsWithin(slots, portion.pageRange);
+    if (own.isEmpty) return null;
+    final later = [
+      for (final other in portions)
+        if (other.dayNumber > portion.dayNumber && other.isAdjusted) other,
+    ]..sort((a, b) => a.dayNumber.compareTo(b.dayNumber));
+    // Its reading may be split over several adjusted days.
+    final coveredLater =
+        KhatmahPlan.coveredSlots(slots, later.map((p) => p.pageRange));
+    if (!own.every(coveredLater.contains)) return null;
+    final range = portion.pageRange;
+    for (final other in later) {
+      if (other.startPage <= range.end && other.endPage >= range.start) {
         return other.dayNumber;
       }
     }
-    return null;
+    return later.isEmpty ? null : later.first.dayNumber;
   }
 
-  /// Whether a past, unread portion can still be checked in late
-  /// (e.g. the user read it but forgot to tap).
+  /// A past, unread portion can still be checked in late.
   bool canLateCheckIn(DayPortion portion) {
     return isActive &&
         portion.dayNumber < currentDayNumber &&
@@ -101,112 +113,153 @@ class Challenge {
     return portion.dayNumber == currentDayNumber || canLateCheckIn(portion);
   }
 
-  /// Set of traditional block indices (0..6) that are covered by completed portions
-  Set<int> get completedBlockIndices {
-    final blocks = <int>{};
-    for (final p in portions) {
-      if (p.isCompleted) {
-        blocks.addAll(KhatmahConstants.blocksForPortion(
-            p.startSurah, p.endSurah, p.dayNumber));
+  /// Page ranges read so far: completed portions in full, plus pages of
+  /// unfinished portions up to their bookmark or ticked reading-plan parts.
+  List<PageRange> get readRanges => [
+        for (final p in portions) ...p.readRanges,
+      ];
+
+  /// Pages (out of the plan's total) read so far.
+  int get pagesRead {
+    final pages = <int>{};
+    for (final r in readRanges) {
+      for (var page = r.start; page <= r.end; page++) {
+        pages.add(page);
       }
     }
-    return blocks;
+    return pages.length;
   }
 
-  /// Set of traditional block indices (0..6) that are scheduled in the remaining active days
+  /// Total pages in this khatmah's plan.
+  int get totalPages => slots.fold(0, (sum, s) => sum + s.pageCount);
+
+  int get pagesRemaining => (totalPages - pagesRead).clamp(0, totalPages);
+
+  /// Slot indexes fully covered by completed portions.
+  Set<int> get completedBlockIndices => KhatmahPlan.coveredSlots(
+        slots,
+        [
+          for (final p in portions)
+            if (p.isCompleted) p.pageRange,
+        ],
+      );
+
+  /// Slot indexes scheduled in the remaining active days.
   Set<int> get upcomingScheduledBlockIndices {
-    final blocks = <int>{};
     final day = currentDayNumber;
+    final upcoming = [
+      for (final p in portions)
+        if (p.dayNumber >= day && p.dayNumber <= totalDays) p,
+    ];
+    // Union of ranges: a missed day spread over several days still counts.
+    return KhatmahPlan.coveredSlots(slots, upcoming.map((p) => p.pageRange));
+  }
+
+  /// Number of plan days read (0..totalDays), counting every day's worth of
+  /// reading covered — an adjusted portion can count for several days.
+  ///
+  /// The larger of: plan days fully covered, and pages read expressed in
+  /// days. The second matters after an even page split, where a completed
+  /// day may not line up with any single original day.
+  int get completedPortionsCount {
+    final covered = completedBlockIndices.length;
+    if (covered >= totalDays) return totalDays;
+    final total = totalPages;
+    final byPages = total == 0 ? 0 : (completedPages * totalDays) ~/ total;
+    return (covered > byPages ? covered : byPages).clamp(0, totalDays - 1);
+  }
+
+  /// Pages covered by completed portions.
+  int get completedPages {
+    final pages = <int>{};
     for (final p in portions) {
-      if (p.dayNumber >= day && p.dayNumber <= KhatmahConstants.totalDays) {
-        final covered = KhatmahConstants.getBlocksCovered(p.startSurah, p.endSurah);
-        if (covered.isNotEmpty) {
-          blocks.addAll(covered);
-        } else {
-          blocks.add((p.dayNumber - 1).clamp(0, KhatmahConstants.totalDays - 1));
-        }
+      if (!p.isCompleted) continue;
+      for (var page = p.startPage; page <= p.endPage; page++) {
+        pages.add(page);
       }
     }
-    return blocks;
+    return pages.length;
   }
 
-  /// Number of completed portions (0..7).
-  /// Accurately counts all 7 traditional Quran portions covered,
-  /// including when adjusted portions cover multiple portions.
-  int get completedPortionsCount {
-    return completedBlockIndices.length.clamp(0, KhatmahConstants.totalDays);
-  }
-
-  /// Completed percentage (0.0 .. 1.0)
   double get completionPercentage {
-    return (completedPortionsCount / KhatmahConstants.totalDays).clamp(0.0, 1.0);
+    if (isAllPortionsCompleted) return 1.0;
+    final total = totalPages;
+    return total == 0 ? 0.0 : (completedPages / total).clamp(0.0, 0.99);
   }
 
-  int get completionPercentInt {
-    return (completionPercentage * 100).round();
-  }
+  int get completionPercentInt => (completionPercentage * 100).round();
 
-  /// Returns true if all 7 portions are marked complete
-  bool get isAllPortionsCompleted {
-    return completedPortionsCount >= KhatmahConstants.totalDays;
-  }
+  bool get isAllPortionsCompleted =>
+      completedBlockIndices.length >= totalDays;
 
-  /// Days remaining in the 7-day challenge window
+  /// Days left after today.
   int get daysRemaining {
     final day = currentDayNumber;
-    if (day < 1) return 7;
-    if (day > 7) return 0;
-    return 7 - day;
+    if (day < 1) return totalDays;
+    if (day > totalDays) return 0;
+    return totalDays - day;
   }
 
-  /// Portion corresponding to today (if today is within 1..7)
+  /// Portion for today (if today is within the period).
   DayPortion? get todayPortion {
     final day = currentDayNumber;
-    if (day < 1 || day > 7) return null;
+    if (day < 1 || day > totalDays) return null;
     for (final p in portions) {
       if (p.dayNumber == day) return p;
     }
     return portions.isNotEmpty ? portions.first : null;
   }
 
-  /// True only if challenge is active and any past day (day < currentDayNumber) is incomplete
-  /// and its reading is neither completed nor scheduled in the remaining days.
+  bool _isMissed(DayPortion p, int lastPastDay, Set<int> coveredOrScheduled) {
+    if (p.dayNumber > lastPastDay || p.isCompleted) return false;
+    return !slotsOf(p).every(coveredOrScheduled.contains);
+  }
+
+  Set<int> get _coveredOrScheduled => {
+        ...completedBlockIndices,
+        ...upcomingScheduledBlockIndices,
+      };
+
+  /// Active, and some past day's reading is neither done nor rescheduled.
   bool get isBehindSchedule {
     if (!isActive) return false;
     final day = currentDayNumber;
     if (day <= 1) return false;
-    final coveredOrScheduled = {
-      ...completedBlockIndices,
-      ...upcomingScheduledBlockIndices,
-    };
-    return portions.any((p) {
-      if (p.dayNumber >= day || p.isCompleted) return false;
-      final covered = KhatmahConstants.getBlocksCovered(p.startSurah, p.endSurah);
-      if (covered.isNotEmpty) {
-        return !covered.every(coveredOrScheduled.contains);
-      }
-      return !coveredOrScheduled.contains((p.dayNumber - 1).clamp(0, KhatmahConstants.totalDays - 1));
-    });
+    final covered = _coveredOrScheduled;
+    return portions.any((p) => _isMissed(p, day - 1, covered));
   }
 
-  /// Number of incomplete past portions neither completed nor scheduled in remaining days
+  /// Number of past portions neither completed nor rescheduled.
   int get missedPortionsCount {
     final day = currentDayNumber;
     if (day <= 1) return 0;
-    final maxPastDay = day > KhatmahConstants.totalDays ? KhatmahConstants.totalDays : day - 1;
-    final coveredOrScheduled = {
-      ...completedBlockIndices,
-      ...upcomingScheduledBlockIndices,
-    };
-    return portions.where((p) {
-      if (p.dayNumber > maxPastDay || p.isCompleted) return false;
-      final covered = KhatmahConstants.getBlocksCovered(p.startSurah, p.endSurah);
-      if (covered.isNotEmpty) {
-        return !covered.every(coveredOrScheduled.contains);
-      }
-      return !coveredOrScheduled.contains((p.dayNumber - 1).clamp(0, KhatmahConstants.totalDays - 1));
-    }).length;
+    final lastPast = day > totalDays ? totalDays : day - 1;
+    final covered = _coveredOrScheduled;
+    return portions.where((p) => _isMissed(p, lastPast, covered)).length;
   }
+
+  /// Pages still to read today: today's portion minus what is already read.
+  int get pagesLeftToday {
+    final today = todayPortion;
+    if (today == null || today.isCompleted) return 0;
+    return today.pagesLeft;
+  }
+
+  /// Short label for a day's reading, e.g. "Juz 4–6" when the portion follows
+  /// juz boundaries, otherwise null.
+  static String? juzLabelFor(DayPortion p) {
+    int? startJuz;
+    int? endJuz;
+    for (var j = 1; j <= KhatmahPlan.totalJuz; j++) {
+      if (KhatmahPlan.juzStartPage(j) == p.startPage) startJuz = j;
+      if (KhatmahPlan.juzEndPage(j) == p.endPage) endJuz = j;
+    }
+    if (startJuz == null || endJuz == null || endJuz < startJuz) return null;
+    return startJuz == endJuz ? '$startJuz' : '$startJuz–$endJuz';
+  }
+
+  /// Total mushaf pages, for reference.
+  static int get mushafPages => QuranData.totalPages;
 
   Challenge copyWith({
     String? id,
@@ -217,6 +270,7 @@ class Challenge {
     int? reminderMinute,
     bool? isCompleted,
     DateTime? createdAt,
+    int? totalDays,
   }) {
     return Challenge(
       id: id ?? this.id,
@@ -227,6 +281,7 @@ class Challenge {
       reminderMinute: reminderMinute ?? this.reminderMinute,
       isCompleted: isCompleted ?? this.isCompleted,
       createdAt: createdAt ?? this.createdAt,
+      totalDays: totalDays ?? this.totalDays,
     );
   }
 }

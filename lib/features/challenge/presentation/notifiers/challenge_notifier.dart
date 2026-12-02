@@ -42,6 +42,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         challenge = await repository.startChallenge(
           startDate: AppDateUtils.dateOnly(DateTime.now()),
           reminderTime: challenge.reminderTime,
+          totalDays: challenge.totalDays,
         );
         history = await repository.getHistory();
         autoStarted = true;
@@ -97,12 +98,14 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
   Future<void> startChallenge({
     required DateTime startDate,
     required TimeOfDay reminderTime,
+    int totalDays = 7,
   }) async {
     state = state.copyWith(isLoading: true);
     try {
       final challenge = await repository.startChallenge(
         startDate: startDate,
         reminderTime: reminderTime,
+        totalDays: totalDays,
       );
       state = state.copyWith(
         isLoading: false,
@@ -171,12 +174,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     }
 
     final optimisticPortions = current.portions.map((p) {
-      if (p.dayNumber == dayNumber) {
-        return p.copyWith(
-          isCompleted: false,
-          clearCompletedAt: true,
-        );
-      }
+      if (p.dayNumber == dayNumber) return p.reopened();
       return p;
     }).toList();
 
@@ -223,6 +221,33 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     }
   }
 
+  /// Saves "I stopped at page [page]" for an unfinished day (null clears).
+  Future<void> setBookmark(int dayNumber, int? page) async {
+    final current = state.challenge;
+    if (current == null) return;
+
+    state = state.copyWith(
+      challenge: current.copyWith(
+        portions: [
+          for (final p in current.portions)
+            if (p.dayNumber == dayNumber)
+              page == null
+                  ? p.copyWith(clearBookmark: true)
+                  : p.copyWith(bookmarkPage: page)
+            else
+              p,
+        ],
+      ),
+    );
+
+    try {
+      final updated = await repository.updateBookmark(dayNumber, page);
+      state = state.copyWith(challenge: updated);
+    } catch (e) {
+      state = state.copyWith(challenge: current, errorMessage: e.toString());
+    }
+  }
+
   Future<void> adjustRemainingPlan(List<DayPortion> updatedPortions) async {
     try {
       final updated = await repository.adjustRemainingPlan(updatedPortions);
@@ -249,6 +274,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
   Future<void> startNewChallenge({
     required DateTime startDate,
     required TimeOfDay reminderTime,
+    int totalDays = 7,
   }) async {
     state = state.copyWith(isLoading: true);
     try {
@@ -256,6 +282,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
       final newChallenge = await repository.startChallenge(
         startDate: startDate,
         reminderTime: reminderTime,
+        totalDays: totalDays,
       );
       final history = await repository.getHistory();
       state = state.copyWith(

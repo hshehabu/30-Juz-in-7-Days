@@ -51,7 +51,7 @@ class ReadingPlan extends StatelessWidget {
     if (parts.isEmpty) return const SizedBox.shrink();
 
     final interactive = onToggle != null;
-    final read = portion.readParts.toSet();
+    final read = portion.readPartIndexes;
     final doneCount = portion.readPartCount;
 
     return Column(
@@ -70,33 +70,6 @@ class ReadingPlan extends StatelessWidget {
                 ),
               ),
             ),
-            if (portion.partsCustom) ...[
-              const SizedBox(width: 8),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.secondaryNeutral,
-                    borderRadius: BorderRadius.circular(
-                      AppColors.standardRadius,
-                    ),
-                  ),
-                  child: Text(
-                    LocaleKeys.reading.this_day_only.tr(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.dustyGreenDark,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
             const Spacer(),
             if (interactive || doneCount > 0)
               Text(

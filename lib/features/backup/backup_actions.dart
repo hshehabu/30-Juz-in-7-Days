@@ -126,33 +126,10 @@ class BackupActions {
   }
 
   static Future<void> restoreFromText(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController();
     final raw = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocaleKeys.settings.restore_from_text.tr()),
-        content: TextField(
-          controller: controller,
-          maxLines: 5,
-          minLines: 3,
-          decoration: InputDecoration(
-            hintText: LocaleKeys.settings.import_hint.tr(),
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(LocaleKeys.common.cancel.tr()),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text),
-            child: Text(LocaleKeys.settings.import_confirm.tr()),
-          ),
-        ],
-      ),
+      builder: (_) => const _PasteBackupDialog(),
     );
-    controller.dispose();
     if (raw == null || raw.trim().isEmpty || !context.mounted) return;
     await _restore(context, ref, raw);
   }
@@ -180,5 +157,50 @@ class BackupActions {
         content: Text(message),
         behavior: SnackBarBehavior.floating,
       ));
+  }
+}
+
+/// Paste-backup input. Owns its controller so it is disposed only after the
+/// dialog has fully closed.
+class _PasteBackupDialog extends StatefulWidget {
+  const _PasteBackupDialog();
+
+  @override
+  State<_PasteBackupDialog> createState() => _PasteBackupDialogState();
+}
+
+class _PasteBackupDialogState extends State<_PasteBackupDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(LocaleKeys.settings.restore_from_text.tr()),
+      content: TextField(
+        controller: _controller,
+        maxLines: 5,
+        minLines: 3,
+        decoration: InputDecoration(
+          hintText: LocaleKeys.settings.import_hint.tr(),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(LocaleKeys.common.cancel.tr()),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: Text(LocaleKeys.settings.import_confirm.tr()),
+        ),
+      ],
+    );
   }
 }

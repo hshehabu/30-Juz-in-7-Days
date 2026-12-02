@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
 
     <application
-        android:label="30 Juz' in 7 Days"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"

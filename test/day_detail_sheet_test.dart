@@ -124,6 +124,6 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Schedule Status'), findsOneWidget);
-    expect(find.text('Adjusted to fit remaining window'), findsOneWidget);
+    expect(find.text('Changed when the plan was adjusted'), findsOneWidget);
   });
 }

@@ -1,4 +1,5 @@
 import '../../../../core/constants/khatmah_constants.dart';
+import '../../../../core/constants/khatmah_plan.dart';
 import '../../../../core/constants/quran_data.dart';
 
 class DayPortion {
@@ -29,7 +30,18 @@ class DayPortion {
   /// "where did I stop" tracking for long daily portions.
   final List<int> readParts;
 
+  /// Explicit page range (every portion created since flexible durations).
+  /// Older data leaves these null and derives pages from the surah names.
+  final int? fromPage;
+  final int? toPage;
+
+  /// Page reached inside this portion ("I stopped at page N"), if set.
+  final int? bookmarkPage;
+
   const DayPortion({
+    this.fromPage,
+    this.toPage,
+    this.bookmarkPage,
     required this.dayNumber,
     required this.startSurah,
     required this.endSurah,
@@ -44,11 +56,36 @@ class DayPortion {
     this.partsCustom = false,
   });
 
+  /// A portion covering [range]. Names follow the surahs on its first and last
+  /// pages.
+  factory DayPortion.forRange({
+    required int dayNumber,
+    required PageRange range,
+    int partsCount = defaultPartsCount,
+    bool isAdjusted = false,
+  }) {
+    final first = QuranData.surahAtPage(range.start);
+    final last = QuranData.surahAtPage(range.end);
+    return DayPortion(
+      dayNumber: dayNumber,
+      startSurah: first.nameEn,
+      endSurah: last.nameEn,
+      startSurahAr: first.nameAr,
+      endSurahAr: last.nameAr,
+      surahCount: last.number - first.number + 1,
+      fromPage: range.start,
+      toPage: range.end,
+      partsCount: partsCount,
+      isAdjusted: isAdjusted,
+    );
+  }
+
   String get rangeDisplay => '$startSurah → $endSurah';
   String get rangeDisplayAr => '$startSurahAr ← $endSurahAr';
 
   /// First surah number (1..114) of this portion.
   int get startSurahNumber {
+    if (fromPage != null) return QuranData.surahAtPage(fromPage!).number;
     final idx = KhatmahConstants.getBlockIndexByStartSurah(startSurah);
     if (idx != -1) return KhatmahConstants.traditionalSchedule[idx].startSurahIndex;
     return KhatmahConstants
@@ -58,6 +95,7 @@ class DayPortion {
 
   /// Last surah number (1..114) of this portion.
   int get endSurahNumber {
+    if (toPage != null) return QuranData.surahAtPage(toPage!).number;
     final idx = KhatmahConstants.getBlockIndexByEndSurah(endSurah);
     if (idx != -1) return KhatmahConstants.traditionalSchedule[idx].endSurahIndex;
     return KhatmahConstants
@@ -74,18 +112,21 @@ class DayPortion {
   }
 
   /// Number of pages in the 604-page Madani mushaf.
-  int get pageCount => QuranData.pageCount(startSurahNumber, endSurahNumber);
+  int get pageCount => endPage - startPage + 1;
 
-  int get startPage => QuranData.startPageOf(startSurahNumber);
-  int get endPage => QuranData.endPageOf(endSurahNumber);
+  int get startPage => fromPage ?? QuranData.startPageOf(startSurahNumber);
+  int get endPage => toPage ?? QuranData.endPageOf(endSurahNumber);
+
+  PageRange get pageRange => PageRange(startPage, endPage);
 
   int get estimatedMinutes => QuranData.estimatedMinutes(pageCount);
 
   /// The day split into [partsCount] roughly equal page ranges.
-  List<ReadingSitting> get parts => QuranData.splitIntoSittings(
-        startSurahNumber,
-        endSurahNumber,
+  List<ReadingSitting> get parts => QuranData.splitPages(
+        startPage,
+        endPage,
         count: partsCount < 1 ? defaultPartsCount : partsCount,
+        firstSurah: QuranData.surah(startSurahNumber),
       );
 
   /// Re-splits the day into [count] parts, keeping progress: a new part is
@@ -115,30 +156,88 @@ class DayPortion {
     return readParts.where((i) => i >= 0 && i < count).toSet();
   }
 
-  /// Number of parts marked as read.
-  int get readPartCount => _validReadParts.length;
+  /// Parts counted as read: ticked ones, plus any part lying entirely within
+  /// the pages up to the bookmark.
+  Set<int> get readPartIndexes {
+    final b = validBookmark;
+    return {
+      ..._validReadParts,
+      if (b != null)
+        for (final part in parts)
+          if (part.endPage <= b) part.index,
+    };
+  }
+
+  /// Number of parts counted as read.
+  int get readPartCount => readPartIndexes.length;
+
+  /// Bookmark when it lies inside this portion.
+  int? get validBookmark {
+    final b = bookmarkPage;
+    if (b == null || b < startPage || b > endPage) return null;
+    return b;
+  }
+
+  /// Page ranges read inside this portion: all of it once completed, else
+  /// the ticked reading-plan parts and everything up to the bookmark.
+  List<PageRange> get readRanges {
+    if (isCompleted) return [pageRange];
+    final all = parts;
+    return [
+      for (final i in _validReadParts) PageRange(all[i].startPage, all[i].endPage),
+      if (validBookmark != null) PageRange(startPage, validBookmark!),
+    ];
+  }
+
+  Set<int> get _readPages => {
+        for (final r in readRanges)
+          for (var p = r.start; p <= r.end; p++) p,
+      };
+
+  /// Pages of this portion already read.
+  int get pagesReadHere => isCompleted ? pageCount : _readPages.length;
+
+  /// Pages of this portion still to read.
+  int get pagesLeft => (pageCount - pagesReadHere).clamp(0, pageCount);
 
   /// Page-weighted reading progress (0.0..1.0) within the portion.
   double get readingProgress {
     if (isCompleted) return 1.0;
-    final all = parts;
-    final read = _validReadParts;
-    if (all.isEmpty || read.isEmpty) return 0.0;
-    final total = all.fold<int>(0, (s, p) => s + p.pageCount);
-    final done = read.fold<int>(0, (s, i) => s + all[i].pageCount);
-    return total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+    if (pageCount <= 0) return 0.0;
+    return (pagesReadHere / pageCount).clamp(0.0, 1.0);
   }
 
-  /// First page of the first unread part, i.e. where to continue. Null when
-  /// nothing has been started yet or everything is read.
+  /// First unread page, i.e. where to continue. Null when nothing has been
+  /// started yet or everything is read.
   int? get continueFromPage {
     if (isCompleted) return null;
-    final read = _validReadParts;
+    final read = _readPages;
     if (read.isEmpty) return null;
-    for (final part in parts) {
-      if (!read.contains(part.index)) return part.startPage;
+    for (var p = startPage; p <= endPage; p++) {
+      if (!read.contains(p)) return p;
     }
     return null;
+  }
+
+  /// This day marked not completed again (undo). If every part still shows
+  /// as read, the last step is rolled back (its tick removed, the bookmark
+  /// moved before it) so the day never looks finished while it is not.
+  DayPortion reopened() {
+    var next = copyWith(isCompleted: false, clearCompletedAt: true);
+    final all = next.parts;
+    if (all.isEmpty || next.readPartIndexes.length < all.length) return next;
+    final last = all.last;
+    final ticks = next.readParts.where((i) => i != last.index).toList();
+    final b = next.validBookmark;
+    if (b != null && b >= last.startPage) {
+      final back = last.startPage - 1;
+      next = back >= startPage
+          ? next.copyWith(readParts: ticks, bookmarkPage: back)
+          : next.copyWith(readParts: ticks, clearBookmark: true);
+    } else {
+      next = next.copyWith(readParts: ticks);
+    }
+    return next;
   }
 
   DayPortion copyWith({
@@ -155,6 +254,10 @@ class DayPortion {
     List<int>? readParts,
     int? partsCount,
     bool? partsCustom,
+    int? fromPage,
+    int? toPage,
+    int? bookmarkPage,
+    bool clearBookmark = false,
   }) {
     final nextIsCompleted = isCompleted ?? this.isCompleted;
     final DateTime? nextCompletedAt;
@@ -177,6 +280,9 @@ class DayPortion {
       readParts: readParts ?? this.readParts,
       partsCount: partsCount ?? this.partsCount,
       partsCustom: partsCustom ?? this.partsCustom,
+      fromPage: fromPage ?? this.fromPage,
+      toPage: toPage ?? this.toPage,
+      bookmarkPage: clearBookmark ? null : (bookmarkPage ?? this.bookmarkPage),
     );
   }
 }

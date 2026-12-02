@@ -34,7 +34,6 @@ class _CommonKeys {
   final String day = 'common.day';
   final String days = 'common.days';
   final String day_number = 'common.day_number';
-  final String day_x_of_7 = 'common.day_x_of_7';
   final String surahs = 'common.surahs';
   final String ayahs = 'common.ayahs';
   final String surah_count = 'common.surah_count';
@@ -50,6 +49,12 @@ class _CommonKeys {
   final String page_range = 'common.page_range';
   final String duration_hm = 'common.duration_hm';
   final String duration_m = 'common.duration_m';
+  final String day_x_of_n = 'common.day_x_of_n';
+  final String days_one = 'common.days_one';
+  final String days_two = 'common.days_two';
+  final String days_few = 'common.days_few';
+  final String days_many = 'common.days_many';
+  final String juz_label = 'common.juz_label';
 }
 
 class _NavigationKeys {
@@ -82,10 +87,18 @@ class _OnboardingKeys {
   final String start_date = 'onboarding.start_date';
   final String end_date = 'onboarding.end_date';
   final String day1_portion = 'onboarding.day1_portion';
-  final String day1_portion_value = 'onboarding.day1_portion_value';
   final String daily_reminder = 'onboarding.daily_reminder';
   final String start_khatmah = 'onboarding.start_khatmah';
   final String permission_note = 'onboarding.permission_note';
+  final String duration_title = 'onboarding.duration_title';
+  final String duration_hadith = 'onboarding.duration_hadith';
+  final String duration_hadith_ref = 'onboarding.duration_hadith_ref';
+  final String duration_custom = 'onboarding.duration_custom';
+  final String duration_custom_title = 'onboarding.duration_custom_title';
+  final String duration_range_hint = 'onboarding.duration_range_hint';
+  final String duration_per_day = 'onboarding.duration_per_day';
+  final String duration_sunnah = 'onboarding.duration_sunnah';
+  final String duration_label = 'onboarding.duration_label';
 }
 
 class _HomeKeys {
@@ -112,6 +125,16 @@ class _HomeKeys {
   final String start_today_instead = 'home.start_today_instead';
   final String continue_from = 'home.continue_from';
   final String backup_prompt = 'home.backup_prompt';
+  final String pages_left_today = 'home.pages_left_today';
+  final String pages_read_total = 'home.pages_read_total';
+  final String today_done = 'home.today_done';
+  final String bookmark_button = 'home.bookmark_button';
+  final String bookmark_title = 'home.bookmark_title';
+  final String bookmark_desc = 'home.bookmark_desc';
+  final String bookmark_saved = 'home.bookmark_saved';
+  final String bookmark_clear = 'home.bookmark_clear';
+  final String bookmark_page = 'home.bookmark_page';
+  final String all_read = 'home.all_read';
 }
 
 class _ProgressKeys {
@@ -143,7 +166,6 @@ class _ProgressKeys {
   final String legend_missed = 'progress.legend_missed';
   final String legend_upcoming = 'progress.legend_upcoming';
   final String day_abbr = 'progress.day_abbr';
-  final String journey_subtitle = 'progress.journey_subtitle';
   final String greeting_assalamu_alaikum = 'progress.greeting_assalamu_alaikum';
   final String greeting_keep_going = 'progress.greeting_keep_going';
   final String current_cycle = 'progress.current_cycle';
@@ -155,8 +177,6 @@ class _ProgressKeys {
   final String todays_journey_sub = 'progress.todays_journey_sub';
   final String journey_title_step2 = 'progress.journey_title_step2';
   final String remaining = 'progress.remaining';
-  final String tips_title = 'progress.tips_title';
-  final String tips_body = 'progress.tips_body';
   final String filter_today = 'progress.filter_today';
   final String filter_upcoming = 'progress.filter_upcoming';
   final String stat_stream_summary = 'progress.stat_stream_summary';
@@ -170,6 +190,7 @@ class _ProgressKeys {
   final String stat_on_time = 'progress.stat_on_time';
   final String stat_avg_days = 'progress.stat_avg_days';
   final String reading_time_pages = 'progress.reading_time_pages';
+  final String length_days = 'progress.length_days';
 }
 
 class _DayDetailKeys {
@@ -201,13 +222,17 @@ class _DayDetailKeys {
 class _AdjustPlanKeys {
   const _AdjustPlanKeys();
   final String title = 'adjust_plan.title';
-  final String description = 'adjust_plan.description';
-  final String preview_title = 'adjust_plan.preview_title';
   final String apply_plan = 'adjust_plan.apply_plan';
   final String cancel = 'adjust_plan.cancel';
   final String concluded_title = 'adjust_plan.concluded_title';
   final String concluded_desc = 'adjust_plan.concluded_desc';
   final String close = 'adjust_plan.close';
+  final String headline = 'adjust_plan.headline';
+  final String subline = 'adjust_plan.subline';
+  final String resets = 'adjust_plan.resets';
+  final String today_tag = 'adjust_plan.today_tag';
+  final String missed_one = 'adjust_plan.missed_one';
+  final String missed_many = 'adjust_plan.missed_many';
 }
 
 class _CompletionDialogKeys {
@@ -251,7 +276,6 @@ class _SettingsKeys {
   final String new_confirm = 'settings.new_confirm';
   final String about_section = 'settings.about_section';
   final String app_desc = 'settings.app_desc';
-  final String religious_foundation = 'settings.religious_foundation';
   final String hadith_text = 'settings.hadith_text';
   final String hadith_source = 'settings.hadith_source';
   final String version = 'settings.version';
@@ -302,10 +326,6 @@ class _ConfirmationKeys {
   final String continue_today_title = 'confirmation.continue_today_title';
   final String continue_today_desc = 'confirmation.continue_today_desc';
   final String continue_today_toast = 'confirmation.continue_today_toast';
-  final String adjust_plan_title = 'confirmation.adjust_plan_title';
-  final String adjust_plan_desc = 'confirmation.adjust_plan_desc';
-  final String apply_plan_title = 'confirmation.apply_plan_title';
-  final String apply_plan_desc = 'confirmation.apply_plan_desc';
   final String apply_plan_toast = 'confirmation.apply_plan_toast';
   final String show_banner = 'confirmation.show_banner';
 }
@@ -332,7 +352,6 @@ class _ReadingKeys {
   final String day_picker_desc = 'reading.day_picker_desc';
   final String use_default = 'reading.use_default';
   final String use_default_desc = 'reading.use_default_desc';
-  final String this_day_only = 'reading.this_day_only';
 }
 
 class _PermissionsKeys {

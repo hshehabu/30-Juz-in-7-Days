@@ -206,9 +206,18 @@ class QuranData {
     int startSurah,
     int endSurah, {
     int count = 5,
+  }) =>
+      splitPages(startPageOf(startSurah), endPageOf(endSurah),
+          count: count, firstSurah: surah(startSurah));
+
+  /// Splits pages [first]..[last] into [count] roughly equal sittings.
+  /// [firstSurah] names the opening sitting when the range starts mid-page.
+  static List<ReadingSitting> splitPages(
+    int first,
+    int last, {
+    int count = 5,
+    SurahInfo? firstSurah,
   }) {
-    final first = startPageOf(startSurah);
-    final last = endPageOf(endSurah);
     final total = last - first + 1;
     if (total <= 0) return const [];
     final n = count.clamp(1, total);
@@ -219,7 +228,9 @@ class QuranData {
       final remainingPages = last - cursor + 1;
       final size = (remainingPages / remainingSittings).round().clamp(1, remainingPages);
       final end = i == n - 1 ? last : cursor + size - 1;
-      final surahAtStart = cursor == first ? surah(startSurah) : surahAtPage(cursor);
+      final surahAtStart = cursor == first
+          ? (firstSurah ?? surahAtPage(cursor))
+          : surahAtPage(cursor);
       sittings.add(ReadingSitting(
         index: i,
         startPage: cursor,

@@ -14,6 +14,9 @@ class DayPortionModel extends DayPortion {
     super.readParts = const [],
     super.partsCount = DayPortion.defaultPartsCount,
     super.partsCustom = false,
+    super.fromPage,
+    super.toPage,
+    super.bookmarkPage,
   });
 
   factory DayPortionModel.fromJson(Map<String, dynamic> json) {
@@ -35,6 +38,9 @@ class DayPortionModel extends DayPortion {
           const [],
       partsCount: json['partsCount'] as int? ?? DayPortion.defaultPartsCount,
       partsCustom: json['partsCustom'] as bool? ?? false,
+      fromPage: json['startPage'] as int?,
+      toPage: json['endPage'] as int?,
+      bookmarkPage: json['bookmarkPage'] as int?,
     );
   }
 
@@ -52,6 +58,9 @@ class DayPortionModel extends DayPortion {
       'readParts': readParts,
       'partsCount': partsCount,
       'partsCustom': partsCustom,
+      'startPage': startPage,
+      'endPage': endPage,
+      if (bookmarkPage != null) 'bookmarkPage': bookmarkPage,
     };
   }
 
@@ -69,6 +78,9 @@ class DayPortionModel extends DayPortion {
       readParts: entity.readParts,
       partsCount: entity.partsCount,
       partsCustom: entity.partsCustom,
+      fromPage: entity.fromPage,
+      toPage: entity.toPage,
+      bookmarkPage: entity.bookmarkPage,
     );
   }
 }

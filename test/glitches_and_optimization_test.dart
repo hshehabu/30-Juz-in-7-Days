@@ -176,12 +176,12 @@ void main() {
     test('SchedulePreviewStrip portions completed text is localized in Arabic', () {
       final rawArJson = jsonDecode(File('assets/translations/ar.json').readAsStringSync()) as Map<String, dynamic>;
       final homeSection = rawArJson['home'] as Map<String, dynamic>;
-      expect(homeSection['portions_completed_count'], 'تم إكمال {} من أصل {} أجزاء');
+      expect(homeSection['portions_completed_count'], 'قرأت {} من {}');
       expect(homeSection['view_journey'], 'عرض المسيرة');
 
       final rawEnJson = jsonDecode(File('assets/translations/en.json').readAsStringSync()) as Map<String, dynamic>;
       final enHomeSection = rawEnJson['home'] as Map<String, dynamic>;
-      expect(enHomeSection['portions_completed_count'], '{} of {} portions completed');
+      expect(enHomeSection['portions_completed_count'], '{} of {} read');
       expect(enHomeSection['view_journey'], 'View Journey');
     });
   });

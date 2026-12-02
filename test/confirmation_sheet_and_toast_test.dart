@@ -274,24 +274,24 @@ void main() {
       await tester.pumpAndSettle();
 
       // Banner should be visible initially
-      expect(find.text('Behind Schedule'), findsOneWidget);
-      expect(find.text('Continue Today'), findsOneWidget);
-      expect(find.text('Adjust Plan'), findsOneWidget);
+      expect(find.text('Some days are unread'), findsOneWidget);
+      expect(find.text('Continue today'), findsOneWidget);
+      expect(find.text('Spread missed pages'), findsOneWidget);
 
       // Tap "Continue Today" on banner
-      await tester.tap(find.text('Continue Today'));
+      await tester.tap(find.text('Continue today'));
       await tester.pumpAndSettle();
 
       // Confirmation sheet MUST appear!
       expect(find.text("Continue Today's Portion?"), findsOneWidget);
-      expect(find.text("You have missed portions from earlier days. Do you want to proceed with today's portion without adjusting your schedule?"), findsOneWidget);
+      expect(find.text("Earlier days are still unread. Continue with today's portion and keep the plan as it is?"), findsOneWidget);
 
       // Confirm
-      await tester.tap(find.text('Continue Today').last);
+      await tester.tap(find.text('Continue today').last);
       await tester.pumpAndSettle();
 
       // Collapsed bar appears so user never loses adjust plan banner
-      expect(find.text('Adjust Plan'), findsOneWidget);
+      expect(find.text('Spread missed pages'), findsOneWidget);
       expect(find.byIcon(Icons.unfold_more_rounded), findsOneWidget);
 
       // Tap unfold icon to restore the full banner
@@ -301,11 +301,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Full banner is restored!
-      expect(find.text('Continue Today'), findsOneWidget);
-      expect(find.text("You have missed portions. You can continue today's portion or adjust your plan."), findsOneWidget);
+      expect(find.text('Continue today'), findsOneWidget);
+      expect(find.text("Read today's portion as usual, or spread the missed pages over the days left."), findsOneWidget);
     });
 
-    testWidgets('Tapping Adjust Plan directly opens dialog without pre-confirmation, and confirms at Apply step', (tester) async {
+    testWidgets('Spread missed pages opens the dialog directly and applies in one tap', (tester) async {
       final start = DateTime.now().subtract(const Duration(days: 2));
       final challenge = Challenge(
         id: 'test_behind_schedule_adj',
@@ -368,21 +368,20 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap "Adjust Plan" on the banner
-      await tester.tap(find.text('Adjust Plan'));
+      // Tap "Spread missed pages" on the banner
+      await tester.tap(find.text('Spread missed pages'));
       await tester.pumpAndSettle();
 
       // No redundant pre-confirmation popup: dialog opens directly!
       expect(find.text('Adjust Khatmah Plan?'), findsNothing);
-      expect(find.text('Adjust Remaining Plan'), findsOneWidget);
-      expect(find.text('Apply Plan'), findsOneWidget);
+      expect(find.text('Catch up'), findsOneWidget);
+      expect(find.text('Spread it'), findsOneWidget);
 
-      // Tap "Apply Plan" in the dialog: confirmation sheet appears at the last step!
-      await tester.tap(find.text('Apply Plan'));
+      // The dialog is the preview: Apply needs no second confirmation.
+      await tester.tap(find.text('Spread it'));
       await tester.pumpAndSettle();
-
-      expect(find.text('Apply Adjusted Plan?'), findsOneWidget);
-      expect(find.text('This will redistribute your remaining portions across your remaining days. This updates your daily schedule.'), findsOneWidget);
+      expect(find.text('Catch up'), findsNothing);
+      expect(find.text('Apply Adjusted Plan?'), findsNothing);
     });
 
     testWidgets('Multi-block adjusted portion (Baqarah - Tawbah) counts as 2 completed portions and resolves catch-up', (tester) async {
@@ -429,6 +428,14 @@ void main() {
 class _FakeChallengeNotifier extends StateNotifier<ChallengeState>
     implements ChallengeNotifier {
   _FakeChallengeNotifier(super.state);
+
+  @override
+  Future<void> adjustRemainingPlan(List<DayPortion> updatedPortions) async {
+    final cur = state.challenge;
+    if (cur != null) {
+      state = state.copyWith(challenge: cur.copyWith(portions: updatedPortions));
+    }
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

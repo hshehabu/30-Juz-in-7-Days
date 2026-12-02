@@ -1,6 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/localization/locale_keys.g.dart';
+import '../../../../core/utils/reading_format.dart';
+import '../../../../core/utils/date_utils.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/day_portion.dart';
 
@@ -15,7 +17,13 @@ class SchedulePreviewStrip extends StatelessWidget {
   final Function(DayPortion portion) onSelectPortion;
   final VoidCallback onViewAll;
 
+  /// Pages read / total, shown under the progress bar when given.
+  final int? pagesRead;
+  final int? totalPages;
+
   const SchedulePreviewStrip({
+    this.pagesRead,
+    this.totalPages,
     super.key,
     required this.portions,
     required this.currentDayNumber,
@@ -96,7 +104,7 @@ class SchedulePreviewStrip extends StatelessWidget {
               Text(
                 LocaleKeys.home.portions_completed_count.tr(
                   context: context,
-                  args: [completed.toString(), total.toString()],
+                  args: [completed.toString(), ReadingFormat.days(total)],
                 ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: AppColors.secondaryText,
@@ -129,12 +137,27 @@ class SchedulePreviewStrip extends StatelessWidget {
               ),
             ),
           ),
+          if (pagesRead != null && totalPages != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              LocaleKeys.home.pages_read_total
+                  .tr(args: [pagesRead.toString(), totalPages.toString()]),
+              key: const ValueKey('pages_read_total'),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: AppColors.textMuted),
+            ),
+          ],
           const SizedBox(height: 16),
 
-          // 7 Day compact interactive tiles in a balanced row
+          // Day tiles: all days for a 7-day khatmah, otherwise a 7-day window
+          // around today.
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: portions.map((p) {
+            children: [
+              for (final i in visibleDayWindow(
+                  portions.length, currentDayNumber.clamp(1, portions.length)))
+                portions[i],
+            ].map((p) {
               final isToday = p.dayNumber == currentDayNumber;
               final isPast = p.dayNumber < currentDayNumber;
               final isCompleted = p.isCompleted;

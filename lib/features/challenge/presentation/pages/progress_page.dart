@@ -178,7 +178,8 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         backgroundColor: AppColors.paper,
         appBar: _buildAppBar(context, isAr),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: EdgeInsets.fromLTRB(
+              20, 14, 20, 14 + MediaQuery.paddingOf(context).bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -263,7 +264,13 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    LocaleKeys.progress.journey_subtitle.tr(),
+                    switch (ref.read(challengeStateProvider).challenge) {
+                      final c? => LocaleKeys.progress.length_days
+                          .tr(args: [ReadingFormat.days(c.totalDays)]),
+                      null => '',
+                    },
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,
@@ -388,7 +395,8 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     required bool isAr,
     required String locale,
   }) {
-    final daysRemaining = (7 - currentDay + 1).clamp(0, 7);
+    final daysRemaining =
+        (challenge.totalDays - currentDay + 1).clamp(0, challenge.totalDays);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -545,7 +553,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                             // Circular Progress Ring (e.g. 5/7 Today)
                             CircularProgressBadge(
                               completed: completedCount,
-                              total: 7,
+                              total: challenge.totalDays,
                               sublabel: LocaleKeys.progress.stat_portions.tr(),
                               size: 70,
                               strokeWidth: 6.0,
@@ -638,7 +646,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                                               .days_remaining_count
                                               .tr(
                                                 args: [
-                                                  daysRemaining.toString(),
+                                                  ReadingFormat.days(daysRemaining),
                                                 ],
                                               )
                                         : (daysRemaining == 1
@@ -732,15 +740,18 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     );
   }
 
-  /// Horizontal 7-Day Cycle Strip (Sun Oct 5 .. Sat Oct 11)
+  /// Week strip: every day for a 7-day khatmah, otherwise a 7-day window
+  /// around today so it stays readable for long khatmahs.
   Widget _buildHorizontalWeekStrip(
     Challenge challenge,
     int currentDay,
     bool isAr,
     String locale,
   ) {
+    final window = visibleDayWindow(challenge.portions.length, currentDay);
     return Row(
-      children: List.generate(challenge.portions.length, (index) {
+      children: List.generate(window.length, (i) {
+        final index = window.first + i;
         final portion = challenge.portions[index];
         final portionDate = challenge.startDate.add(Duration(days: index));
         final isToday = challenge.isActive && portion.dayNumber == currentDay;
@@ -1282,7 +1293,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         ? LocaleKeys.common.completed.tr()
         : cycle.isActive
         ? LocaleKeys.progress.in_progress.tr()
-        : '$cycleCompletedCount / 7 ${LocaleKeys.common.completed.tr()}';
+        : '$cycleCompletedCount / ${cycle.totalDays} ${LocaleKeys.common.completed.tr()}';
 
     return Container(
       width: double.infinity,
@@ -1619,7 +1630,10 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             challenge.isAllPortionsCompleted
                 ? LocaleKeys.completion_dialog.subtitle.tr()
                 : LocaleKeys.progress.concluded_banner_desc.tr(
-                    args: [completedCount.toString()],
+                    args: [
+                      completedCount.toString(),
+                      ReadingFormat.days(challenge.totalDays),
+                    ],
                   ),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: AppColors.bodyGray,

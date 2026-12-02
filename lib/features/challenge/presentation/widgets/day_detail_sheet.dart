@@ -38,6 +38,9 @@ class DayDetailSheet extends StatelessWidget {
   /// Whether the reading plan section is shown at all (off in settings).
   final bool showReadingPlan;
 
+  /// Length of the khatmah, for the "Day N of M" title.
+  final int totalDays;
+
   const DayDetailSheet({
     super.key,
     required this.portion,
@@ -50,6 +53,7 @@ class DayDetailSheet extends StatelessWidget {
     this.rescheduledToDay,
     this.readingPlan,
     this.showReadingPlan = true,
+    this.totalDays = 7,
   });
 
   static Future<void> show(
@@ -64,6 +68,7 @@ class DayDetailSheet extends StatelessWidget {
     int? rescheduledToDay,
     Widget? readingPlan,
     bool showReadingPlan = true,
+    int totalDays = 7,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -84,6 +89,7 @@ class DayDetailSheet extends StatelessWidget {
         rescheduledToDay: rescheduledToDay,
         readingPlan: readingPlan,
         showReadingPlan: showReadingPlan,
+        totalDays: totalDays,
       ),
     );
   }
@@ -127,7 +133,7 @@ class DayDetailSheet extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    LocaleKeys.common.day_x_of_7.tr(args: [portion.dayNumber.toString()]),
+                    LocaleKeys.common.day_x_of_n.tr(args: [portion.dayNumber.toString(), totalDays.toString()]),
                     style: AppTypography.appBarTitle(AppColors.signalBlack, isAr),
                   ),
                 ),

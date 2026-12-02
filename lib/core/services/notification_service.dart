@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../constants/khatmah_constants.dart';
+import '../constants/khatmah_plan.dart';
+import '../../features/challenge/data/models/challenge_schema.dart';
 import '../localization/notification_copy.dart';
 import 'reminder_planner.dart';
 import 'storage_service.dart';
@@ -296,7 +298,7 @@ class NotificationService {
             id: reminder.id,
             title: isFollowUp ? copy.followUpTitle : copy.portionTitle,
             body: isFollowUp
-                ? copy.followUpBody(day, range)
+                ? copy.followUpBody(day, range, pagesLeft: portion.pagesLeft)
                 : copy.portionBody(day, range),
             scheduledDate: scheduledDate,
             payload: day.toString(),
@@ -401,8 +403,9 @@ class NotificationService {
       final jsonStr = storage.getActiveChallengeJson();
       if (jsonStr == null || jsonStr.isEmpty) return;
 
-      final Map<String, dynamic> data =
-          jsonDecode(jsonStr) as Map<String, dynamic>;
+      // Upgrade first so older data has page ranges and a length.
+      final Map<String, dynamic> data = ChallengeSchema.upgrade(
+          jsonDecode(jsonStr) as Map<String, dynamic>);
       final portions = (data['portions'] as List<dynamic>?) ?? [];
       bool anyModified = false;
       for (final p in portions) {
@@ -415,13 +418,15 @@ class NotificationService {
         }
       }
 
-      final allDone = KhatmahConstants.isKhatmahComplete(
-        portions.whereType<Map<String, dynamic>>().map((p) => (
-              p['startSurah'] as String? ?? '',
-              p['endSurah'] as String? ?? '',
-              p['dayNumber'] as int? ?? 0,
-              p['isCompleted'] == true,
-            )),
+      final allDone = KhatmahPlan.isComplete(
+        data['totalDays'] as int? ?? KhatmahConstants.totalDays,
+        [
+          for (final p in portions.whereType<Map<String, dynamic>>())
+            if (p['isCompleted'] == true &&
+                p['startPage'] is int &&
+                p['endPage'] is int)
+              PageRange(p['startPage'] as int, p['endPage'] as int),
+        ],
       );
 
       if (anyModified) {

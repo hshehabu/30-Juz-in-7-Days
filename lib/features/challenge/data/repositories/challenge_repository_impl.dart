@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/khatmah_constants.dart';
+import '../../../../core/constants/khatmah_plan.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/utils/date_utils.dart';
@@ -88,23 +89,37 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
   Future<Challenge> startChallenge({
     required DateTime startDate,
     required TimeOfDay reminderTime,
+    int totalDays = 7,
   }) async {
+    final days = KhatmahPlan.clampDays(totalDays);
     final start = AppDateUtils.dateOnly(startDate);
-    final end = start.add(const Duration(days: 6));
+    final end = DateTime(start.year, start.month, start.day + days - 1);
 
     final planParts = storageService.readingPlanParts;
-    final portions = KhatmahConstants.traditionalSchedule.map((data) {
-      return DayPortion(
-        dayNumber: data.dayNumber,
-        startSurah: data.startSurah,
-        endSurah: data.endSurah,
-        startSurahAr: data.startSurahAr,
-        endSurahAr: data.endSurahAr,
-        surahCount: data.surahCount,
-        isCompleted: false,
-        partsCount: planParts > 0 ? planParts : DayPortion.defaultPartsCount,
-      );
-    }).toList();
+    final partsCount = planParts > 0 ? planParts : DayPortion.defaultPartsCount;
+    final slots = KhatmahPlan.slots(days);
+    final portions = [
+      for (var i = 0; i < slots.length; i++)
+        if (days == KhatmahConstants.totalDays)
+          // Keep the traditional surah names for the seven-part division.
+          DayPortion(
+            dayNumber: i + 1,
+            startSurah: KhatmahConstants.traditionalSchedule[i].startSurah,
+            endSurah: KhatmahConstants.traditionalSchedule[i].endSurah,
+            startSurahAr: KhatmahConstants.traditionalSchedule[i].startSurahAr,
+            endSurahAr: KhatmahConstants.traditionalSchedule[i].endSurahAr,
+            surahCount: KhatmahConstants.traditionalSchedule[i].surahCount,
+            fromPage: slots[i].start,
+            toPage: slots[i].end,
+            partsCount: partsCount,
+          )
+        else
+          DayPortion.forRange(
+            dayNumber: i + 1,
+            range: slots[i],
+            partsCount: partsCount,
+          ),
+    ];
 
     final challenge = ChallengeModel(
       id: 'khatmah_${DateTime.now().millisecondsSinceEpoch}',
@@ -115,6 +130,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
       reminderMinute: reminderTime.minute,
       isCompleted: false,
       createdAt: DateTime.now(),
+      totalDays: days,
     );
 
     await localDataSource.saveActiveChallenge(challenge);
@@ -173,12 +189,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     }
 
     final updatedPortions = current.portions.map((p) {
-      if (p.dayNumber == dayNumber) {
-        return p.copyWith(
-          isCompleted: false,
-          clearCompletedAt: true,
-        );
-      }
+      if (p.dayNumber == dayNumber) return p.reopened();
       return p;
     }).toList();
 
@@ -216,6 +227,30 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     final updatedChallenge =
         current.copyWithModel(portions: updatedPortions);
     await localDataSource.saveActiveChallenge(updatedChallenge);
+    // The follow-up reminder mentions the pages left.
+    await _scheduleFor(updatedChallenge);
+    return updatedChallenge;
+  }
+
+  @override
+  Future<Challenge> updateBookmark(int dayNumber, int? page) async {
+    final current = await localDataSource.getActiveChallenge();
+    if (current == null) {
+      throw StateError('No active challenge found');
+    }
+    final updatedChallenge = current.copyWithModel(
+      portions: [
+        for (final p in current.portions)
+          if (p.dayNumber == dayNumber && !p.isCompleted)
+            page == null
+                ? p.copyWith(clearBookmark: true)
+                : p.copyWith(bookmarkPage: page.clamp(p.startPage, p.endPage))
+          else
+            p,
+      ],
+    );
+    await localDataSource.saveActiveChallenge(updatedChallenge);
+    await _scheduleFor(updatedChallenge);
     return updatedChallenge;
   }
 
@@ -297,6 +332,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     return startChallenge(
       startDate: now,
       reminderTime: current.reminderTime,
+      totalDays: current.totalDays,
     );
   }
 
@@ -390,6 +426,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
         surahCount: p.surahCount,
         startSurahIndex: p.startSurahNumber,
         endSurahIndex: p.endSurahNumber,
+        pagesLeft: !p.isCompleted && p.pagesReadHere > 0 ? p.pagesLeft : null,
       );
     }).toList();
   }

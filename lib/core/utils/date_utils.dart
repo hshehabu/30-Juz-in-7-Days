@@ -78,3 +78,11 @@ class AppDateUtils {
     return diffDays + 1;
   }
 }
+
+/// Indexes (0-based) of at most [size] consecutive days to show in a strip,
+/// centred on [currentDay] (1-based) and kept inside 0..[count]-1.
+List<int> visibleDayWindow(int count, int currentDay, {int size = 7}) {
+  if (count <= size) return [for (var i = 0; i < count; i++) i];
+  final start = (currentDay - 1 - size ~/ 2).clamp(0, count - size);
+  return [for (var i = 0; i < size; i++) start + i];
+}

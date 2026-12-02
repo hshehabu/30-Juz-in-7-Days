@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/storage_service.dart';
+import '../../core/utils/date_utils.dart';
 import '../challenge/data/models/challenge_model.dart';
 import '../challenge/domain/entities/challenge.dart';
 import '../challenge/domain/entities/day_portion.dart';
@@ -63,7 +64,7 @@ class _WidgetCopy {
   });
 
   static const en = _WidgetCopy(
-    dayOfSeven: 'Day {d} of 7',
+    dayOfSeven: 'Day {d} of {n}',
     readToday: 'Read today ✓',
     markDone: '✓  Mark done',
     beginsSoon: 'Your khatmah begins soon',
@@ -81,7 +82,7 @@ class _WidgetCopy {
   );
 
   static const ar = _WidgetCopy(
-    dayOfSeven: 'اليوم {d} من ٧',
+    dayOfSeven: 'اليوم {d} من {n}',
     readToday: 'تمت قراءة ورد اليوم ✓',
     markDone: '✓  تمت القراءة',
     beginsSoon: 'ختمتك تبدأ قريباً',
@@ -89,9 +90,9 @@ class _WidgetCopy {
     completedTitle: 'اكتملت الختمة',
     completedBody: 'الحمد لله. افتح التطبيق لبدء ختمة جديدة.',
     endedTitle: 'انتهت مدة الختمة',
-    endedBody: 'افتح التطبيق لبدء رحلة جديدة في ٧ أيام.',
-    noKhatmahTitle: '٣٠ جزءاً في ٧ أيام',
-    noKhatmahBody: 'ابدأ ختمتك في ٧ أيام',
+    endedBody: 'افتح التطبيق لبدء ختمة جديدة.',
+    noKhatmahTitle: 'ختمة',
+    noKhatmahBody: 'ابدأ ختمة',
     pagesTime: '{p} صفحة • {t}',
     hoursMinutes: '~{h} س {m} د',
     minutesOnly: '~{m} د',
@@ -207,15 +208,16 @@ class HomeWidgetService {
     }
 
     final percent = (challenge.completionPercentage * 100).round();
-    final progressLabel = '${challenge.completedPortionsCount}/7';
+    final total = challenge.totalDays;
+    final progressLabel = '${challenge.completedPortionsCount}/$total';
 
     final completedEntry = entry(
       header: copy.completedTitle,
       range: copy.completedBody,
       detail: '',
       progress: 100,
-      progressLabel: '7/7',
-      days: 'c' * challenge.portions.length,
+      progressLabel: '$total/$total',
+      days: 'c' * visibleDayWindow(challenge.portions.length, 1).length,
     );
 
     String detailFor(DayPortion p) {
@@ -230,7 +232,11 @@ class HomeWidgetService {
 
     /// One status per day for the widget strip: c = read, t = the day shown,
     /// u = not read yet.
-    String daysFor(int shownDay) => challenge.portions
+    String daysFor(int shownDay) => [
+          for (final i in visibleDayWindow(challenge.portions.length,
+              shownDay.clamp(1, challenge.portions.length)))
+            challenge.portions[i],
+        ]
         .map((q) => q.isCompleted
             ? 'c'
             : (q.dayNumber == shownDay ? 't' : 'u'))
@@ -244,7 +250,9 @@ class HomeWidgetService {
         continue;
       }
       dates[_dateKey(date)] = entry(
-        header: copy.dayOfSeven.replaceAll('{d}', '${p.dayNumber}'),
+        header: copy.dayOfSeven
+            .replaceAll('{d}', '${p.dayNumber}')
+            .replaceAll('{n}', '$total'),
         range: isAr ? p.rangeDisplayAr : p.rangeDisplay,
         detail: p.isCompleted ? copy.readToday : detailFor(p),
         progress: percent,

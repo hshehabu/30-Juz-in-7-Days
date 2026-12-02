@@ -68,9 +68,12 @@ class KhatmahWidgetProvider : HomeWidgetProvider() {
 
             // One segment per day: c = read, t = today, anything else = not yet.
             val days = entry.optString("days")
-            if (days.length == SEGMENT_IDS.size) {
+            // Up to 7 segments: shorter khatmahs show fewer.
+            if (days.length in 1..SEGMENT_IDS.size) {
               setViewVisibility(R.id.widget_segments, View.VISIBLE)
               SEGMENT_IDS.forEachIndexed { i, id ->
+                setViewVisibility(id, if (i < days.length) View.VISIBLE else View.GONE)
+                if (i >= days.length) return@forEachIndexed
                 setImageViewResource(
                     id,
                     when (days[i]) {

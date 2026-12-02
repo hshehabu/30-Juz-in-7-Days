@@ -10,9 +10,11 @@ abstract class ChallengeRepository {
   Future<List<Challenge>> getHistory();
 
   /// Starts a new challenge from [startDate] with daily [reminderTime]
+  /// Starts a khatmah of [totalDays] days (7 by default).
   Future<Challenge> startChallenge({
     required DateTime startDate,
     required TimeOfDay reminderTime,
+    int totalDays = 7,
   });
 
   /// Marks a specific day's portion as complete
@@ -23,6 +25,9 @@ abstract class ChallengeRepository {
 
   /// Records which parts (0..4) of a day's portion have been read so far.
   Future<Challenge> updateReadParts(int dayNumber, List<int> readParts);
+
+  /// Saves where the reader stopped inside an unfinished day (null clears).
+  Future<Challenge> updateBookmark(int dayNumber, int? page);
 
   /// Changes the default split (0 = off). Unfinished days that were not
   /// customized are re-split, keeping fully covered parts ticked.

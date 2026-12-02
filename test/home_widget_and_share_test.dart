@@ -75,7 +75,7 @@ void main() {
       final entry = (payload['dates'] as Map<String, dynamic>)
           .values
           .first as Map<String, dynamic>;
-      expect(entry['header'], 'اليوم 1 من ٧');
+      expect(entry['header'], 'اليوم 1 من 7');
       expect(entry['range'], 'البقرة ← النساء');
       expect(entry['markLabel'], contains('تمت القراءة'));
       expect(entry['rtl'], isTrue);

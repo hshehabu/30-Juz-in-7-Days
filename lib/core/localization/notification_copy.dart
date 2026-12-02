@@ -9,6 +9,7 @@ class NotificationCopy {
   final String portionBodyTemplate;
   final String followUpTitle;
   final String followUpBodyTemplate;
+  final String followUpPagesTemplate;
   final String habitTitle;
   final String habitBody;
   final String completionTitle;
@@ -22,6 +23,7 @@ class NotificationCopy {
     required this.portionBodyTemplate,
     required this.followUpTitle,
     required this.followUpBodyTemplate,
+    required this.followUpPagesTemplate,
     required this.habitTitle,
     required this.habitBody,
     required this.completionTitle,
@@ -34,30 +36,32 @@ class NotificationCopy {
 
   static const NotificationCopy en = NotificationCopy._(
     languageCode: 'en',
-    portionTitle: 'Daily Qur\'an Portion 📖',
+    portionTitle: 'Today\'s Qur\'an Portion 📖',
     portionBodyTemplate: 'Day {day}: {range}',
-    followUpTitle: 'Still time to read today 🌙',
-    followUpBodyTemplate: 'Day {day} is still waiting: {range}',
-    habitTitle: 'Daily Qur\'an Reminder 📖',
-    habitBody: 'Time for your daily Qur\'an reading. Keep up your blessed habit!',
+    followUpTitle: 'Today\'s portion is still unread 🌙',
+    followUpBodyTemplate: 'Day {day}: {range}',
+    followUpPagesTemplate: 'Pages left: {pages} · Day {day}: {range}',
+    habitTitle: 'Your daily reading 📖',
+    habitBody: '«The most beloved deeds to Allah are the most consistent, even if small.» (al-Bukhari 6464)',
     completionTitle: 'Alhamdulillah',
-    completionBody: 'You have completed your 7-day Qur\'an khatmah!',
-    channelName: 'Daily Khatmah Reminders',
-    channelDescription: 'Gentle daily reminders for your 7-day Qur\'an completion',
+    completionBody: 'You have completed the whole Qur\'an. May Allah accept it from you.',
+    channelName: 'Khatmah reminders',
+    channelDescription: 'A reminder with each day\'s portion',
   );
 
   static const NotificationCopy ar = NotificationCopy._(
     languageCode: 'ar',
     portionTitle: 'ورد اليوم من القرآن 📖',
     portionBodyTemplate: 'اليوم {day}: {range}',
-    followUpTitle: 'ما زال هناك وقت للقراءة اليوم 🌙',
-    followUpBodyTemplate: 'ورد اليوم {day} بانتظارك: {range}',
-    habitTitle: 'تذكير القراءة اليومية 📖',
-    habitBody: 'حان وقت وردك اليومي من القرآن. ثبّتك الله على هذه العادة المباركة!',
+    followUpTitle: 'لم يكتمل ورد اليوم 🌙',
+    followUpBodyTemplate: 'اليوم {day}: {range}',
+    followUpPagesTemplate: 'الصفحات المتبقية: {pages} · اليوم {day}: {range}',
+    habitTitle: 'وردك اليومي 📖',
+    habitBody: '«أحبّ الأعمال إلى الله أدومها وإن قلّ» (البخاري 6464)',
     completionTitle: 'الحمد لله',
-    completionBody: 'لقد أتممت ختمة القرآن في سبعة أيام!',
-    channelName: 'تذكيرات الختمة اليومية',
-    channelDescription: 'تذكيرات يومية لطيفة لختم القرآن في سبعة أيام',
+    completionBody: 'أتممت ختم القرآن كاملًا، تقبّل الله منك.',
+    channelName: 'تذكيرات الختمة',
+    channelDescription: 'تذكير بورد كل يوم',
   );
 
   static NotificationCopy of(String? languageCode) =>
@@ -66,6 +70,11 @@ class NotificationCopy {
   String portionBody(int day, String range) =>
       portionBodyTemplate.replaceAll('{day}', '$day').replaceAll('{range}', range);
 
-  String followUpBody(int day, String range) =>
-      followUpBodyTemplate.replaceAll('{day}', '$day').replaceAll('{range}', range);
+  /// Follow-up text; names the pages left when the day was started.
+  String followUpBody(int day, String range, {int? pagesLeft}) =>
+      (pagesLeft != null && pagesLeft > 0
+              ? followUpPagesTemplate.replaceAll('{pages}', '$pagesLeft')
+              : followUpBodyTemplate)
+          .replaceAll('{day}', '$day')
+          .replaceAll('{range}', range);
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thirty_juz_in_7_days/core/constants/khatmah_constants.dart';
+import 'package:thirty_juz_in_7_days/core/constants/khatmah_plan.dart';
+import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/plan_adjuster.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/challenge.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/day_portion.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/presentation/notifiers/challenge_notifier.dart';
@@ -34,296 +36,194 @@ void main() {
     }).toList();
   }
 
-  testWidgets(
-      'Adjust plan when Day 1 completed and adjusting on Day 3 starts Day 3 at Al-Ma\'idah',
-      (tester) async {
-    final start = DateTime.now().subtract(const Duration(days: 2)); // Day 3
-    final challenge = Challenge(
-      id: 'test_adj',
+  Challenge challengeOnDay(int day, {bool day1Completed = false, String id = 'adj'}) {
+    final start = DateTime.now().subtract(Duration(days: day - 1));
+    return Challenge(
+      id: id,
       startDate: start,
       endDate: start.add(const Duration(days: 6)),
-      portions: createDefaultPortions(day1Completed: true),
+      portions: createDefaultPortions(day1Completed: day1Completed),
       reminderHour: 18,
       reminderMinute: 0,
       createdAt: start,
     );
+  }
 
-    List<DayPortion>? updatedResult;
-
+  Future<void> pumpDialog(WidgetTester tester, Challenge challenge,
+      void Function(List<DayPortion>) onConfirm) async {
     await tester.pumpWidget(
       wrapWithLocalization(
-        AdjustPlanDialog(
-          challenge: challenge,
-          onConfirm: (portions) {
-            updatedResult = portions;
-          },
-        ),
+        AdjustPlanDialog(challenge: challenge, onConfirm: onConfirm),
       ),
     );
     await tester.pumpAndSettle();
+  }
 
-    expect(find.text('Adjust Remaining Plan'), findsOneWidget);
-    expect(find.text('Apply Plan'), findsOneWidget);
-    expect(find.text('Cancel'), findsOneWidget);
-    expect(find.text('Reset to Traditional'), findsNothing);
+  group('PlanAdjuster', () {
+    test('spreads unread pages evenly over today and the days left', () {
+      final c = challengeOnDay(3, day1Completed: true); // Day 2 missed
+      final proposal = PlanAdjuster.propose(c)!;
 
-    await tester.tap(find.text('Apply Plan'));
-    await tester.pumpAndSettle();
+      expect(proposal.missedDays, [2]);
+      expect(proposal.days.map((d) => d.dayNumber), [3, 4, 5, 6, 7]);
+      // Pages 106..604 = 499 pages over 5 days.
+      final sizes = proposal.days.map((d) => d.after.pageCount).toList();
+      expect(sizes.reduce((a, b) => a + b), 499);
+      expect(sizes.reduce((a, b) => a > b ? a : b) -
+          sizes.reduce((a, b) => a < b ? a : b), lessThanOrEqualTo(1));
+      expect(proposal.days.first.after.startPage, 106);
+      expect(proposal.days.first.after.startSurah, 'Al-Ma\'idah');
+      expect(proposal.days.last.after.endPage, 604);
 
-    // Confirm the bottom sheet dialog
-    if (find.text('Apply Adjusted Plan?').evaluate().isNotEmpty) {
-      await tester.tap(find.text('Apply Plan').last);
+      // Past days are untouched.
+      final byDay = {for (final p in proposal.portions) p.dayNumber: p};
+      expect(byDay[1]!.isCompleted, isTrue);
+      expect(byDay[1]!.pageRange, c.portions[0].pageRange);
+      expect(byDay[2]!.pageRange, c.portions[1].pageRange);
+      expect(byDay[3]!.isAdjusted, isTrue);
+    });
+
+    test('applying clears behind-schedule; reading the new day counts', () {
+      final c = challengeOnDay(2); // Day 1 missed
+      expect(c.isBehindSchedule, isTrue);
+      final adjusted = c.copyWith(portions: PlanAdjuster.propose(c)!.portions);
+
+      expect(adjusted.isBehindSchedule, isFalse);
+      expect(adjusted.missedPortionsCount, 0);
+      expect(adjusted.rescheduledToDay(adjusted.portions.first), 2);
+
+      final read = adjusted.copyWith(portions: [
+        for (final p in adjusted.portions)
+          p.dayNumber == 2 ? p.copyWith(isCompleted: true) : p,
+      ]);
+      // ~100 pages read counts as one day, not zero.
+      expect(read.completedPortionsCount, 1);
+      expect(read.isBehindSchedule, isFalse);
+
+      final all = read.copyWith(portions: [
+        for (final p in read.portions)
+          p.dayNumber >= 2 ? p.copyWith(isCompleted: true) : p,
+      ]);
+      expect(all.isAllPortionsCompleted, isTrue);
+      expect(all.completedPortionsCount, 7);
+    });
+
+    test('works for long khatmahs too', () {
+      final start = DateTime.now().subtract(const Duration(days: 9)); // Day 10
+      final slots = KhatmahPlan.slots(30);
+      final c = Challenge(
+        id: 'thirty',
+        startDate: start,
+        endDate: start.add(const Duration(days: 29)),
+        totalDays: 30,
+        portions: [
+          for (var i = 0; i < 30; i++)
+            DayPortion.forRange(dayNumber: i + 1, range: slots[i])
+                .copyWith(isCompleted: i < 5),
+        ],
+        reminderHour: 18,
+        reminderMinute: 0,
+        createdAt: start,
+      );
+      final proposal = PlanAdjuster.propose(c)!;
+      expect(proposal.missedDays, [6, 7, 8, 9]);
+      expect(proposal.days, hasLength(21));
+      final adjusted = c.copyWith(portions: proposal.portions);
+      expect(adjusted.isBehindSchedule, isFalse);
+    });
+
+    test('nothing to propose once the period has ended', () {
+      expect(PlanAdjuster.propose(challengeOnDay(10)), isNull);
+    });
+  });
+
+  group('Adjust plan dialog', () {
+    testWidgets('shows pages a day and the days ahead, applies in one tap',
+        (tester) async {
+      List<DayPortion>? result;
+      await pumpDialog(tester, challengeOnDay(3, day1Completed: true),
+          (p) => result = p);
+
+      expect(find.text('Catch up'), findsOneWidget);
+      // One clear answer: 499 pages over 5 days.
+      expect(find.text('100 pages a day'), findsOneWidget);
+      expect(find.text('Shared over the 5 days left, so you still finish on time.'),
+          findsOneWidget);
+      expect(find.text('Day 2 was missed (102 pages).'), findsOneWidget);
+      for (final d in [3, 4, 5, 6, 7]) {
+        expect(find.byKey(Key('adjust_day_$d')), findsOneWidget);
+      }
+
+      await tester.tap(find.byKey(const Key('adjust_apply')));
       await tester.pumpAndSettle();
-    }
+      // No second confirmation step.
+      expect(result, isNotNull);
+      expect(find.text('Catch up'), findsNothing);
+    });
 
-    expect(updatedResult, isNotNull);
-    final day1 = updatedResult!.firstWhere((p) => p.dayNumber == 1);
-    final day2 = updatedResult!.firstWhere((p) => p.dayNumber == 2);
-    final day3 = updatedResult!.firstWhere((p) => p.dayNumber == 3);
-    final day7 = updatedResult!.firstWhere((p) => p.dayNumber == 7);
+    testWidgets('Keep my plan closes without changes', (tester) async {
+      var confirmed = false;
+      await pumpDialog(tester, challengeOnDay(3), (_) => confirmed = true);
 
-    // Day 1 must remain completed
-    expect(day1.isCompleted, isTrue);
-    expect(day1.startSurah, 'Al-Baqarah');
-    expect(day1.endSurah, 'An-Nisa');
+      final keep = find.text('Not now');
+      final apply = find.text('Spread it');
+      expect(keep, findsOneWidget);
+      expect(apply, findsOneWidget);
+      // Side by side.
+      expect(tester.getCenter(keep).dy, tester.getCenter(apply).dy);
 
-    // Day 2 must remain as missed historical record
-    expect(day2.isCompleted, isFalse);
-    expect(day2.startSurah, 'Al-Ma\'idah');
-    expect(day2.endSurah, 'At-Tawbah');
-
-    // Day 3 MUST start from Al-Ma'idah (NOT Al-Baqarah!)
-    expect(day3.startSurah, 'Al-Ma\'idah');
-    expect(day3.isAdjusted, isTrue);
-
-    // Day 7 must end at An-Nas
-    expect(day7.endSurah, 'An-Nas');
-  });
-
-  testWidgets(
-      'Adjust plan dialog Cancel and Apply Plan are side by side in a Row',
-      (tester) async {
-    final start = DateTime.now().subtract(const Duration(days: 2));
-    final challenge = Challenge(
-      id: 'test_adj_buttons',
-      startDate: start,
-      endDate: start.add(const Duration(days: 6)),
-      portions: createDefaultPortions(day1Completed: true),
-      reminderHour: 18,
-      reminderMinute: 0,
-      createdAt: start,
-    );
-
-    bool confirmed = false;
-
-    await tester.pumpWidget(
-      wrapWithLocalization(
-        AdjustPlanDialog(
-          challenge: challenge,
-          onConfirm: (_) {
-            confirmed = true;
-          },
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Buttons exist and are side by side in actions Row
-    expect(find.text('Cancel'), findsOneWidget);
-    expect(find.text('Apply Plan'), findsOneWidget);
-    expect(find.text('Reset to Traditional'), findsNothing);
-
-    // Tap Cancel
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-
-    expect(confirmed, isFalse);
-    expect(find.text('Adjust Remaining Plan'), findsNothing);
-  });
-
-  testWidgets(
-      'Adjust plan dialog for expired challenge shows Khatmah Concluded',
-      (tester) async {
-    final start = DateTime.now().subtract(const Duration(days: 10)); // Day 11
-    final challenge = Challenge(
-      id: 'test_exp',
-      startDate: start,
-      endDate: start.add(const Duration(days: 6)),
-      portions: createDefaultPortions(day1Completed: false),
-      reminderHour: 18,
-      reminderMinute: 0,
-      createdAt: start,
-    );
-
-    await tester.pumpWidget(
-      wrapWithLocalization(
-        AdjustPlanDialog(
-          challenge: challenge,
-          onConfirm: (_) {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Khatmah Concluded'), findsOneWidget);
-    expect(find.text('Apply Plan'), findsNothing);
-    expect(find.text('Reset Schedule'), findsNothing);
-    expect(find.text('Close'), findsOneWidget);
-  });
-
-  testWidgets(
-      'Adjust plan on Day 2 when Day 1 missed assigns Al-Baqarah to At-Tawbah (8 surahs) to Day 2',
-      (tester) async {
-    final start = DateTime.now().subtract(const Duration(days: 1)); // Day 2
-    final challenge = Challenge(
-      id: 'test_day2_adjust',
-      startDate: start,
-      endDate: start.add(const Duration(days: 6)),
-      portions: createDefaultPortions(day1Completed: false),
-      reminderHour: 18,
-      reminderMinute: 0,
-      createdAt: start,
-    );
-
-    List<DayPortion>? updatedResult;
-
-    await tester.pumpWidget(
-      wrapWithLocalization(
-        AdjustPlanDialog(
-          challenge: challenge,
-          onConfirm: (portions) {
-            updatedResult = portions;
-          },
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Apply Plan'));
-    await tester.pumpAndSettle();
-
-    if (find.text('Apply Adjusted Plan?').evaluate().isNotEmpty) {
-      await tester.tap(find.text('Apply Plan').last);
+      await tester.tap(keep);
       await tester.pumpAndSettle();
-    }
+      expect(confirmed, isFalse);
+      expect(find.text('Catch up'), findsNothing);
+    });
 
-    expect(updatedResult, isNotNull);
-    final day1 = updatedResult!.firstWhere((p) => p.dayNumber == 1);
-    final day2 = updatedResult!.firstWhere((p) => p.dayNumber == 2);
+    testWidgets('after the period ends there is nothing to adjust',
+        (tester) async {
+      await pumpDialog(tester, challengeOnDay(10), (_) {});
+      expect(find.text('Nothing to adjust'), findsOneWidget);
+      expect(find.text('Spread it'), findsNothing);
+      expect(find.text('Close'), findsOneWidget);
+    });
 
-    expect(day1.isCompleted, isFalse);
-    expect(day2.startSurah, 'Al-Baqarah');
-    expect(day2.endSurah, 'At-Tawbah');
-    expect(day2.surahCount, 8); // 3 + 5 surahs
-
-    // BEFORE Day 2 is completed (immediately upon applying adjusted plan):
-    final immediateAdjustedChallenge = challenge.copyWith(
-      portions: updatedResult!,
-    );
-    // Must NOT be behind schedule anymore because unread portions are now scheduled in remaining days!
-    expect(immediateAdjustedChallenge.isBehindSchedule, isFalse);
-    expect(immediateAdjustedChallenge.missedPortionsCount, 0);
-
-    // When Day 2 is completed:
-    final updatedChallenge = challenge.copyWith(
-      portions: updatedResult!.map((p) {
-        if (p.dayNumber == 2) {
-          return p.copyWith(isCompleted: true);
-        }
-        return p;
-      }).toList(),
-    );
-
-    // It must count as 2 completed portions (2/7), NOT 1/7!
-    expect(updatedChallenge.completedPortionsCount, 2);
-    expect(updatedChallenge.completedBlockIndices, containsAll([0, 1]));
-    expect(updatedChallenge.isBehindSchedule, isFalse);
-  });
-
-  testWidgets(
-      'Adjust plan on Day 4 when Days 1-3 missed clears isBehindSchedule and hides banner on HomePage',
-      (tester) async {
-    final start = DateTime.now().subtract(const Duration(days: 3)); // Day 4
-    final initialChallenge = Challenge(
-      id: 'test_day4_adjust',
-      startDate: start,
-      endDate: start.add(const Duration(days: 6)),
-      portions: createDefaultPortions(day1Completed: false),
-      reminderHour: 18,
-      reminderMinute: 0,
-      createdAt: start,
-    );
-
-    // Prior to adjustment, Day 4 is behind schedule
-    expect(initialChallenge.currentDayNumber, 4);
-    expect(initialChallenge.isBehindSchedule, isTrue);
-    expect(initialChallenge.missedPortionsCount, 3);
-
-    final fakeNotifier = _FakeChallengeNotifier(
-      ChallengeState(
+    testWidgets('applying from Home hides the banner', (tester) async {
+      final initial = challengeOnDay(4); // Days 1-3 missed
+      expect(initial.missedPortionsCount, 3);
+      final fakeNotifier = _FakeChallengeNotifier(ChallengeState(
         isLoading: false,
-        challenge: initialChallenge,
+        challenge: initial,
         hasCompletedOnboarding: true,
-      ),
-    );
+      ));
 
-    await tester.pumpWidget(
-      wrapWithLocalization(
-        ProviderScope(
-          overrides: [
-            challengeStateProvider.overrideWith((ref) => fakeNotifier),
-          ],
-          child: HomePage(
-            onNavigateToProgress: () {},
-            onStartNewKhatmah: () {},
+      await tester.pumpWidget(
+        wrapWithLocalization(
+          ProviderScope(
+            overrides: [
+              challengeStateProvider.overrideWith((ref) => fakeNotifier),
+            ],
+            child: HomePage(onNavigateToProgress: () {}, onStartNewKhatmah: () {}),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Banner is shown initially
-    expect(find.text('Behind Schedule'), findsOneWidget);
-
-    // Open adjust plan dialog
-    await tester.tap(find.text('Adjust Plan'));
-    await tester.pumpAndSettle();
-
-    // Preview shows Day 4 as Al-Baqarah -> At-Tawbah
-    expect(find.text('Adjust Remaining Plan'), findsOneWidget);
-    expect(find.text('Apply Plan'), findsOneWidget);
-
-    // Apply the plan
-    await tester.tap(find.text('Apply Plan'));
-    await tester.pumpAndSettle();
-
-    // Confirm sheet if shown
-    if (find.text('Apply Adjusted Plan?').evaluate().isNotEmpty) {
-      await tester.tap(find.text('Apply Plan').last);
+      );
       await tester.pumpAndSettle();
-    }
 
-    // Now verify the banner is completely GONE from HomePage!
-    expect(find.text('Behind Schedule'), findsNothing);
-    // Today's portion is now Al-Baqarah -> At-Tawbah (adjusted portion)
-    expect(find.text('Al-Baqarah → At-Tawbah'), findsOneWidget);
-    expect(find.text('Mark as Completed'), findsOneWidget);
+      expect(find.text('Some days are unread'), findsOneWidget);
+      await tester.tap(find.text('Spread missed pages'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('adjust_apply')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Some days are unread'), findsNothing);
+      expect(fakeNotifier.state.challenge!.isBehindSchedule, isFalse);
+      // Today's portion now starts where the unread reading begins.
+      expect(find.textContaining('Al-Baqarah →'), findsOneWidget);
+    });
   });
 
   testWidgets(
-      'Settings page does NOT display adjust plan magic button even when challenge is behind schedule',
+      'Settings page does NOT display adjust plan button even when behind schedule',
       (tester) async {
-    final start = DateTime.now().subtract(const Duration(days: 2)); // Day 3
-    final challenge = Challenge(
-      id: 'test_settings_no_adjust',
-      startDate: start,
-      endDate: start.add(const Duration(days: 6)),
-      portions: createDefaultPortions(day1Completed: false),
-      reminderHour: 18,
-      reminderMinute: 0,
-      createdAt: start,
-    );
-
+    final challenge = challengeOnDay(3);
     expect(challenge.isBehindSchedule, isTrue);
 
     final prefs = await SharedPreferences.getInstance();
@@ -344,16 +244,13 @@ void main() {
               ),
             ),
           ],
-          child: SettingsPage(
-            onStartNewKhatmah: () {},
-          ),
+          child: SettingsPage(onStartNewKhatmah: () {}),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    // Adjust plan button must NOT exist anywhere in Settings!
-    expect(find.text('Adjust Plan'), findsNothing);
+    expect(find.text('Spread missed pages'), findsNothing);
     expect(find.byIcon(Icons.auto_fix_high_rounded), findsNothing);
   });
 }

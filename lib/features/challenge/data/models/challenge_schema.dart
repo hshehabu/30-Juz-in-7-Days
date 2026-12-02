@@ -1,3 +1,6 @@
+import '../../../../core/constants/khatmah_constants.dart';
+import 'day_portion_model.dart';
+
 /// Versioning for the persisted challenge JSON.
 ///
 /// Every saved challenge carries `schemaVersion`. Reading always goes through
@@ -7,7 +10,7 @@
 class ChallengeSchema {
   ChallengeSchema._();
 
-  static const int current = 2;
+  static const int current = 3;
   static const String versionKey = 'schemaVersion';
 
   static Map<String, dynamic> upgrade(Map<String, dynamic> json) {
@@ -29,9 +32,30 @@ class ChallengeSchema {
       version = 2;
     }
 
+    // v2 -> v3: flexible khatmah length. Existing khatmahs are 7-day ones,
+    // and every portion records its explicit page range.
+    if (version < 3) {
+      out.putIfAbsent('totalDays', () => KhatmahConstants.totalDays);
+      out['portions'] = [
+        for (final p in (out['portions'] as List<dynamic>? ?? const []))
+          if (p is Map) _withPages(Map<String, dynamic>.from(p)),
+      ];
+      version = 3;
+    }
+
     // Data from a newer app version is read best-effort (unknown fields are
     // ignored) and keeps its version number.
     out[versionKey] = version;
     return out;
+  }
+
+  static Map<String, dynamic> _withPages(Map<String, dynamic> p) {
+    if (p['startPage'] is int && p['endPage'] is int) return p;
+    try {
+      final portion = DayPortionModel.fromJson(p);
+      p['startPage'] = portion.startPage;
+      p['endPage'] = portion.endPage;
+    } catch (_) {}
+    return p;
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:thirty_juz_in_7_days/core/constants/khatmah_constants.dart';
+import 'package:thirty_juz_in_7_days/core/constants/khatmah_plan.dart';
 import 'package:thirty_juz_in_7_days/core/constants/quran_data.dart';
 import 'package:thirty_juz_in_7_days/core/localization/notification_copy.dart';
 import 'package:thirty_juz_in_7_days/core/services/notification_service.dart';
@@ -177,12 +178,12 @@ void main() {
       expect(adjusted.canLateCheckIn(adjusted.portions.first), isFalse);
     });
 
-    test('isKhatmahComplete agrees with Challenge.isAllPortionsCompleted', () {
+    test('KhatmahPlan.isComplete agrees with Challenge.isAllPortionsCompleted', () {
       final c = _challenge(DateTime.now(), completedDays: 7);
       expect(c.isAllPortionsCompleted, isTrue);
       expect(
-        KhatmahConstants.isKhatmahComplete(c.portions.map(
-            (p) => (p.startSurah, p.endSurah, p.dayNumber, p.isCompleted))),
+        KhatmahPlan.isComplete(
+            7, c.portions.where((p) => p.isCompleted).map((p) => p.pageRange)),
         isTrue,
       );
     });

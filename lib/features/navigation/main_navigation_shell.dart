@@ -91,6 +91,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         if (!didPop && _currentIndex == 2) _navigateToTab(0);
       },
       child: Scaffold(
+      // Content scrolls behind the floating pill; only the pill is opaque.
+      extendBody: true,
       body: IndexedStack(
         index: _currentIndex,
         children: pages,

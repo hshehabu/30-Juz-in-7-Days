@@ -10,18 +10,7 @@ void main() {
     await initTestLocalization();
   });
 
-  testWidgets(
-      'Onboarding summary page renders without RenderFlex overflow on narrow screen',
-      (tester) async {
-    FlutterError.onError = (details) {
-      // ignore: avoid_print
-      print('FLUTTER ERROR: ${details.exceptionAsString()}');
-      for (final d in details.informationCollector?.call() ?? []) {
-        // ignore: avoid_print
-        print('INFO: $d');
-      }
-    };
-
+  Future<void> pumpOnboarding(WidgetTester tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -30,45 +19,88 @@ void main() {
     await tester.pumpWidget(
       wrapWithLocalization(
         ProviderScope(
-          child: Scaffold(
-            body: OnboardingFlowPage(
-              onCompleted: () {},
-            ),
-          ),
+          child: Scaffold(body: OnboardingFlowPage(onCompleted: () {})),
         ),
       ),
     );
     await tester.pumpAndSettle();
+  }
 
-    // Page 0: Welcome -> Tap "Start My 7-Day Khatmah"
-    expect(find.text('Start My 7-Day Khatmah'), findsOneWidget);
-    await tester.ensureVisible(find.text('Start My 7-Day Khatmah'));
-    await tester.tap(find.text('Start My 7-Day Khatmah'));
+  Future<void> tapText(WidgetTester tester, String text) async {
+    final finder = find.text(text).last;
+    await tester.ensureVisible(finder);
+    await tester.tap(finder);
     await tester.pumpAndSettle();
+  }
 
-    // Page 1: Start Date -> Tap "Continue"
-    expect(find.text('Continue'), findsOneWidget);
-    await tester.ensureVisible(find.text('Continue'));
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+  testWidgets(
+      'Onboarding summary page renders without RenderFlex overflow on narrow screen',
+      (tester) async {
+    await pumpOnboarding(tester);
 
-    // Page 2: Reminder Time -> Tap "Review Plan"
+    // Welcome
+    expect(find.text('Start a khatmah'), findsOneWidget);
+    await tapText(tester, 'Start a khatmah');
+
+    // Length (7 days preselected)
+    expect(find.text('In how many days will you finish?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('duration_per_day')), findsOneWidget);
+    await tapText(tester, 'Continue');
+
+    // Start date
+    await tapText(tester, 'Continue');
+
+    // Reminder time
     expect(find.text('Review Plan'), findsOneWidget);
-    await tester.ensureVisible(find.text('Review Plan'));
-    await tester.tap(find.text('Review Plan'));
-    await tester.pumpAndSettle();
+    await tapText(tester, 'Review Plan');
 
-    // Page 3: Summary screen
-    final err = tester.takeException();
-    if (err is FlutterError) {
-      for (final d in err.diagnostics) {
-        // ignore: avoid_print
-        print('${d.name} -> $d');
-      }
-    }
-    expect(err, isNull);
+    // Summary
+    expect(tester.takeException(), isNull);
     expect(find.text('Day 1 Portion'), findsOneWidget);
-    expect(find.text('Al-Baqarah → An-Nisa (3 surahs)'), findsOneWidget);
+    expect(find.textContaining('Al-Baqarah → An-Nisa'), findsOneWidget);
+    expect(find.text('7 days'), findsOneWidget);
     expect(find.text('Start Khatmah'), findsOneWidget);
+  });
+
+  testWidgets('choosing 30 days shows a juz a day and a 30-day summary',
+      (tester) async {
+    await pumpOnboarding(tester);
+    await tapText(tester, 'Start a khatmah');
+
+    await tester.ensureVisible(find.byKey(const ValueKey('duration_30')));
+    await tester.tap(find.byKey(const ValueKey('duration_30')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('About 21 pages a day'), findsOneWidget);
+
+    await tapText(tester, 'Continue');
+    await tapText(tester, 'Continue');
+    await tapText(tester, 'Review Plan');
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('30 days'), findsOneWidget);
+    // Day 1 of a 30-day plan is Juz 1: Al-Fatihah to Al-Baqarah.
+    expect(find.textContaining('Al-Fatihah → Al-Baqarah'), findsOneWidget);
+  });
+
+  testWidgets('custom length is limited to 3–60 days', (tester) async {
+    await pumpOnboarding(tester);
+    await tapText(tester, 'Start a khatmah');
+
+    await tester.ensureVisible(find.byKey(const ValueKey('duration_custom')));
+    await tester.tap(find.byKey(const ValueKey('duration_custom')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('duration_custom_field')), '2');
+    await tester.tap(find.byKey(const ValueKey('duration_custom_save')));
+    await tester.pumpAndSettle();
+    // Still open, with the allowed range shown as an error.
+    expect(find.byKey(const ValueKey('duration_custom_field')), findsOneWidget);
+
+    await tester.enterText(
+        find.byKey(const ValueKey('duration_custom_field')), '20');
+    await tester.tap(find.byKey(const ValueKey('duration_custom_save')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('duration_custom_field')), findsNothing);
+    expect(find.text('20 days'), findsOneWidget);
   });
 }

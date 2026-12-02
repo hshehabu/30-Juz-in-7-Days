@@ -1,17 +1,22 @@
-# 30 Juz' in 7 Days
+# ختمة (Khatmah)
 
-An offline, bilingual (English / Arabic) Flutter app that helps you complete the
-Qur'an in seven days using the traditional 3 / 5 / 7 / 9 / 11 / 13 / Mufassal
-division (Sahih al-Bukhari 5054). It is a pacing, tracking and reminder
+An offline, bilingual (English / Arabic) Flutter app for completing the whole
+Qur'an in the number of days you choose: 3 to 60 days, with 7 days (Sahih
+al-Bukhari 5054) as the default. It is a pacing, tracking and reminder
 companion, not a Qur'an reader.
 
+- Choose the length when starting: 3, 7, 10, 15 or 30 days, or any length from 3 to 60.
+  7 days keeps the traditional 3 / 5 / 7 / 9 / 11 / 13 / Mufassal division;
+  lengths that divide 30 follow juz boundaries; others split pages evenly
 - Daily portion with page range (604-page Madani mushaf) and realistic reading time
 - A reading plan that splits each day into parts (by prayer, 3 or 2 sittings,
-  or off); tick a part when you finish it and the app remembers where you stopped
-- Daily reminder plus an optional follow-up nudge, in the app's language
+  or off), plus an "I stopped at page…" bookmark
+- "Pages left today" on the home screen and in the follow-up reminder
+- Daily reminder plus an optional follow-up reminder, in the app's language
 - Journey view with cycle history and lifetime stats
-- Plan adjustment when you fall behind, late check-in for missed days
-- Optional continuous mode, copy/paste backup and restore
+- "Catch up on missed days": spreads missed pages evenly over the days left and
+  shows each day's new reading before you apply it; late check-in for missed days
+- Optional continuous mode, backup file and restore
 - Android home-screen widget with a "Mark done" button; share a completed khatmah
 - No account, no network access, all data stays on the device
 

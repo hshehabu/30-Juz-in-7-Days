@@ -13,6 +13,7 @@ class ChallengeModel extends Challenge {
     required super.reminderMinute,
     super.isCompleted = false,
     required super.createdAt,
+    super.totalDays,
   });
 
   factory ChallengeModel.fromJson(Map<String, dynamic> raw) {
@@ -30,6 +31,7 @@ class ChallengeModel extends Challenge {
       reminderMinute: json['reminderMinute'] as int? ?? 0,
       isCompleted: json['isCompleted'] as bool? ?? false,
       createdAt: DateTime.parse(json['createdAt'] as String),
+      totalDays: json['totalDays'] as int? ?? portionsList.length,
     );
   }
 
@@ -46,6 +48,7 @@ class ChallengeModel extends Challenge {
       'reminderMinute': reminderMinute,
       'isCompleted': isCompleted,
       'createdAt': createdAt.toIso8601String(),
+      'totalDays': totalDays,
     };
   }
 
@@ -59,6 +62,7 @@ class ChallengeModel extends Challenge {
       reminderMinute: entity.reminderMinute,
       isCompleted: entity.isCompleted,
       createdAt: entity.createdAt,
+      totalDays: entity.totalDays,
     );
   }
 
@@ -71,6 +75,7 @@ class ChallengeModel extends Challenge {
     int? reminderMinute,
     bool? isCompleted,
     DateTime? createdAt,
+    int? totalDays,
   }) {
     return ChallengeModel(
       id: id ?? this.id,
@@ -81,6 +86,7 @@ class ChallengeModel extends Challenge {
       reminderMinute: reminderMinute ?? this.reminderMinute,
       isCompleted: isCompleted ?? this.isCompleted,
       createdAt: createdAt ?? this.createdAt,
+      totalDays: totalDays ?? this.totalDays,
     );
   }
 }

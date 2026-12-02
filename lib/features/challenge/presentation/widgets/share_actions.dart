@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/localization/locale_keys.g.dart';
+import '../../../../core/utils/reading_format.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../domain/entities/challenge.dart';
 
@@ -15,6 +16,7 @@ class ShareActions {
   ) async {
     final locale = context.locale.languageCode;
     final message = LocaleKeys.share.completion_message.tr(args: [
+      ReadingFormat.days(challenge.totalDays),
       AppDateUtils.formatDate(challenge.startDate, locale),
       AppDateUtils.formatDate(challenge.endDate, locale),
     ]);

@@ -46,9 +46,11 @@ class _RecordingNotifier extends StateNotifier<ChallengeState>
   _RecordingNotifier(super.state);
 
   final completedDays = <int>[];
+  final savedParts = <List<int>>[];
 
   @override
   Future<void> setReadParts(int dayNumber, List<int> readParts) async {
+    savedParts.add(readParts);
     final c = state.challenge!;
     state = state.copyWith(
       challenge: c.copyWith(
@@ -126,8 +128,12 @@ void main() {
     expect(find.text('4 of 5 done'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('reading_part_4')));
+    await tester.pump();
+    // Completes in one step: no in-between "all pages read" state.
+    expect(find.text('All pages read. Mark the day as completed.'), findsNothing);
     await tester.pumpAndSettle();
     expect(notifier.completedDays, [1]);
+    expect(notifier.savedParts, isEmpty);
     // Let the undo toast's countdown finish.
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
@@ -229,7 +235,8 @@ void customizableSplitTests() {
       // Undoing keeps that day's own 3-sitting plan and ticks.
       final undone = await repo.undoDayCompletion(2);
       expect(undone.portions[1].partsCount, 3);
-      expect(undone.portions[1].readParts, [0, 1, 2]);
+      // Undo rolls back the last step so the day doesn't look finished.
+      expect(undone.portions[1].readParts, [0, 1]);
 
       await repo.endChallengeAndArchive();
       await storage.setReadingPlanParts(3);
@@ -270,14 +277,15 @@ void customizableSplitTests() {
       expect(notifier.chosenSplits, isEmpty);
     });
 
-    testWidgets('a customized day shows a "This day only" badge', (tester) async {
+    testWidgets('a customized day shows its own split without extra labels', (tester) async {
       final portion =
           _today().portions.first.copyWith(partsCount: 2, partsCustom: true);
       await tester.pumpWidget(wrapWithLocalization(
         SingleChildScrollView(child: ReadingPlan(portion: portion)),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('This day only'), findsOneWidget);
+      expect(find.text('This day only'), findsNothing);
+      expect(find.text('Sitting 2'), findsOneWidget);
     });
 
     test('per-day split survives default changes until reset', () async {

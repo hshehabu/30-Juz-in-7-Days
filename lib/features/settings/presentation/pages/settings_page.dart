@@ -278,7 +278,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        padding: EdgeInsets.fromLTRB(
+            20, 16, 20, 16 + MediaQuery.paddingOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -504,6 +505,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                               ? LocaleKeys.settings.ended_progress.tr(
                                   args: [
                                     challenge.completedPortionsCount.toString(),
+                                    challenge.totalDays.toString(),
                                   ],
                                 )
                               : (challenge.isUpcoming
@@ -518,8 +520,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                                     : LocaleKeys.settings.active_progress.tr(
                                         args: [
                                           challenge.displayDayNumber.toString(),
+                                          challenge.totalDays.toString(),
                                           challenge.completedPortionsCount
                                               .toString(),
+                                          challenge.totalDays.toString(),
                                         ],
                                       )),
                           theme,
@@ -712,10 +716,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                   Center(
                     child: Text(
                       LocaleKeys.common.app_name.tr(),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.signalBlack,
-                      ),
+                      style: AppTypography.appName(AppColors.signalBlack, size: 20),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -724,14 +725,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                     style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
                   ),
                   const Divider(height: 20),
-                  Text(
-                    LocaleKeys.settings.religious_foundation.tr(),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.signalBlack,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
                   Text(
                     KhatmahConstants.getHadithQuote(isAr),
                     style: AppTypography.scholarlyQuote(

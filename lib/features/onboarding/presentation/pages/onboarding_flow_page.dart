@@ -6,6 +6,9 @@ import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/date_utils.dart';
+import '../../../../core/utils/reading_format.dart';
+import '../../../../core/constants/khatmah_plan.dart';
+import '../../../../core/constants/quran_data.dart';
 import '../../../../core/widgets/app_confirmation_sheet.dart';
 import '../../../challenge/presentation/notifiers/challenge_providers.dart';
 
@@ -24,6 +27,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
   DateTime _selectedStartDate = AppDateUtils.dateOnly(DateTime.now());
   TimeOfDay _selectedReminderTime = const TimeOfDay(hour: 19, minute: 0);
+  int _selectedDays = KhatmahPlan.defaultDays;
+
+  static const int _stepCount = 5;
 
   @override
   void dispose() {
@@ -32,7 +38,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 
   void _nextPage() {
-    if (_currentPage < 3) {
+    if (_currentPage < _stepCount - 1) {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeInOut,
@@ -137,11 +143,13 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       await notifier.startNewChallenge(
         startDate: _selectedStartDate,
         reminderTime: _selectedReminderTime,
+        totalDays: _selectedDays,
       );
     } else {
       await notifier.startChallenge(
         startDate: _selectedStartDate,
         reminderTime: _selectedReminderTime,
+        totalDays: _selectedDays,
       );
     }
   }
@@ -182,7 +190,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                   const Spacer(),
                   // Step Indicator Bars
                   Row(
-                    children: List.generate(4, (index) {
+                    children: List.generate(_stepCount, (index) {
                       final isActive = index == _currentPage;
                       return Container(
                         margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -248,6 +256,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                 },
                 children: [
                   _buildWelcomeStep(theme),
+                  _buildDurationStep(theme),
                   _buildStartDateStep(theme),
                   _buildReminderStep(theme),
                   _buildConfirmStep(theme),
@@ -307,10 +316,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
                   Text(
                     LocaleKeys.onboarding.step1_title.tr(),
-                    style: theme.textTheme.displayMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.signalBlack,
-                    ),
+                    style: AppTypography.appName(AppColors.signalBlack, size: 44),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 14),
@@ -403,7 +409,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    LocaleKeys.onboarding.step2_desc.tr(),
+                    LocaleKeys.onboarding.step2_desc
+                        .tr(args: [ReadingFormat.days(_selectedDays)]),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: AppColors.secondaryText,
                       height: 1.45,
@@ -554,6 +561,159 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     );
   }
 
+  // --- Step 2: Length ---
+  Widget _buildDurationStep(ThemeData theme) {
+    final isAr = AppLanguage.isArabic(context);
+    final isCustom = !KhatmahPlan.presets.contains(_selectedDays);
+    final perDay = (QuranData.totalPages / _selectedDays).ceil();
+
+    Widget chip(String label, bool selected, VoidCallback onTap,
+        {String? sub, Key? key}) {
+      return InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppColors.standardRadius),
+        child: Container(
+          width: 96,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.secondaryNeutral : AppColors.paper,
+            borderRadius: BorderRadius.circular(AppColors.standardRadius),
+            border: Border.all(
+              color: selected ? AppColors.ink : AppColors.mistGray,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: selected ? AppColors.dustyGreenDark : AppColors.signalBlack,
+                ),
+              ),
+              if (sub != null)
+                Text(
+                  sub,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.dustyGreenDark,
+                    fontSize: 10,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 20),
+                  Text(
+                    LocaleKeys.onboarding.duration_title.tr(),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.signalBlack,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    LocaleKeys.onboarding.duration_hadith.tr(),
+                    style: AppTypography.scholarlyQuote(AppColors.bodyGray, isAr)
+                        .copyWith(fontSize: isAr ? 16 : 14.5, height: 1.5),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    LocaleKeys.onboarding.duration_hadith_ref.tr(),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.textMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final d in KhatmahPlan.presets)
+                        chip(
+                          ReadingFormat.days(d),
+                          _selectedDays == d,
+                          () => setState(() => _selectedDays = d),
+                          sub: d == KhatmahPlan.defaultDays
+                              ? LocaleKeys.onboarding.duration_sunnah.tr()
+                              : null,
+                          key: ValueKey('duration_$d'),
+                        ),
+                      chip(
+                        isCustom
+                            ? ReadingFormat.days(_selectedDays)
+                            : LocaleKeys.onboarding.duration_custom.tr(),
+                        isCustom,
+                        _pickCustomDays,
+                        key: const ValueKey('duration_custom'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Container(
+                    key: const ValueKey('duration_per_day'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.controlSurface,
+                      borderRadius: BorderRadius.circular(AppColors.standardRadius),
+                      border: Border.all(color: AppColors.mistGray),
+                    ),
+                    child: Text(
+                      LocaleKeys.onboarding.duration_per_day.tr(args: [
+                        ReadingFormat.pages(perDay),
+                        ReadingFormat.duration(QuranData.estimatedMinutes(perDay)),
+                      ]),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.signalBlack,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _nextPage,
+                      child: Text(LocaleKeys.onboarding.continue_button.tr()),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickCustomDays() async {
+    final result = await showDialog<int>(
+      context: context,
+      builder: (_) => _CustomDaysDialog(initial: _selectedDays),
+    );
+    if (result != null && mounted) setState(() => _selectedDays = result);
+  }
+
   // --- Step 3: Daily Reminder ---
   Widget _buildReminderStep(ThemeData theme) {
     return LayoutBuilder(
@@ -697,7 +857,12 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
   // --- Step 4: Confirm Summary ---
   Widget _buildConfirmStep(ThemeData theme) {
-    final endDate = _selectedStartDate.add(const Duration(days: 6));
+    final endDate = DateTime(_selectedStartDate.year, _selectedStartDate.month,
+        _selectedStartDate.day + _selectedDays - 1);
+    final firstSlot = KhatmahPlan.slots(_selectedDays).first;
+    final isAr = AppLanguage.isArabic(context);
+    final firstFrom = QuranData.surahAtPage(firstSlot.start).name(isAr);
+    final firstTo = QuranData.surahAtPage(firstSlot.end).name(isAr);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -737,6 +902,12 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     child: Column(
                       children: [
                         _buildSummaryRow(
+                          LocaleKeys.onboarding.duration_label.tr(),
+                          ReadingFormat.days(_selectedDays),
+                          theme,
+                        ),
+                        const Divider(height: 22, color: AppColors.secondaryNeutral),
+                        _buildSummaryRow(
                            LocaleKeys.onboarding.start_date.tr(),
                           AppDateUtils.formatDateWithYear(_selectedStartDate, context.locale.languageCode),
                           theme,
@@ -750,7 +921,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                         const Divider(height: 22, color: AppColors.secondaryNeutral),
                         _buildSummaryRow(
                           LocaleKeys.onboarding.day1_portion.tr(),
-                          LocaleKeys.onboarding.day1_portion_value.tr(),
+                          '$firstFrom ${isAr ? "←" : "→"} $firstTo · ${ReadingFormat.pages(firstSlot.pageCount)}',
                           theme,
                         ),
                         const Divider(height: 22, color: AppColors.secondaryNeutral),
@@ -801,6 +972,73 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               color: AppColors.ink,
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Number-of-days input. Owns its controller so it is disposed only after
+/// the dialog has fully closed.
+class _CustomDaysDialog extends StatefulWidget {
+  final int initial;
+
+  const _CustomDaysDialog({required this.initial});
+
+  @override
+  State<_CustomDaysDialog> createState() => _CustomDaysDialogState();
+}
+
+class _CustomDaysDialogState extends State<_CustomDaysDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initial.toString());
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String get _rangeHint => LocaleKeys.onboarding.duration_range_hint.tr(args: [
+        KhatmahPlan.minDays.toString(),
+        KhatmahPlan.maxDays.toString(),
+      ]);
+
+  void _save() {
+    final n = int.tryParse(_controller.text.trim());
+    if (n == null || n < KhatmahPlan.minDays || n > KhatmahPlan.maxDays) {
+      setState(() => _error = _rangeHint);
+      return;
+    }
+    Navigator.of(context).pop(n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(LocaleKeys.onboarding.duration_custom_title.tr()),
+      content: TextField(
+        key: const ValueKey('duration_custom_field'),
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        onSubmitted: (_) => _save(),
+        decoration: InputDecoration(
+          border: const OutlineInputBorder(),
+          helperText: _rangeHint,
+          errorText: _error,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(LocaleKeys.common.cancel.tr()),
+        ),
+        ElevatedButton(
+          key: const ValueKey('duration_custom_save'),
+          onPressed: _save,
+          child: Text(LocaleKeys.common.save.tr()),
         ),
       ],
     );

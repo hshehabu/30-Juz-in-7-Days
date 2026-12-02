@@ -1,8 +1,22 @@
-# Feature Report: 30 Juz' in 7 Days
+# Feature Report: ختمة (Khatmah)
 **Comprehensive Technical & Functional Specification — Production Release**  
-*Version: 1.1.0+2 | Last Updated: November 2026 | Application ID: `com.hshehabu.thirtyjuz`*
+*Version: 2.0.0+4 | Last Updated: November 2026 | Application ID: `com.hshehabu.thirtyjuz`*
 
 ---
+
+## What's New in 2.0.0
+
+- **Rebrand:** the app is now **ختمة** (Khatmah). The name is shown in Arabic in both languages (launcher, widget, in-app title). The application ID is unchanged, so existing installs update in place.
+- **Any length:** choose 3, 7, 10, 15 or 30 days, or any length from 3 to 60, in a new onboarding step that opens with the hadith "Read the Qur'an in a month… then in seven days" (Bukhari 5054). The minimum of 3 days follows Sunan Abi Dawud 1390. 7 days keeps the traditional seven-part division; lengths that divide 30 follow juz boundaries; others split pages evenly. Continuous mode and restart keep the same length.
+- **Page-based progress:** progress, completion and reminders work on page ranges. Saved data is upgraded automatically (schema v3) and existing khatmahs continue as 7-day ones.
+- **Catch up on missed days (redesigned):** missed pages are spread evenly over today and the days left. The dialog shows which days were missed, each remaining day's new pages with "+N p.", and that past days stay as they are. It applies in one tap.
+- **"I stopped at page…" bookmark** on today's card, combined with the reading-plan parts.
+- **Pages to go:** "84 pages left today · ~2h 6m" with a progress bar on today's card, "312 of 603 pages read" on the home progress card, and the follow-up reminder says "Pages left: N".
+- **Wording:** English and Arabic texts rewritten to be direct; generic headings removed so cards open with the hadith; correct Arabic number agreement for day counts.
+- **Long khatmahs in the UI:** the home and Journey day strips show a 7-day window around today; the widget does the same and shows fewer segments for 3–6 day khatmahs.
+- **Reminders:** no "Mark as completed" button on notifications.
+- **UI fixes:** floating light bottom bar with content scrolling behind it; the "This day only" badge no longer gets cut off; fixed a crash when closing the custom-length and paste-backup dialogs.
+
 
 ## What's New in 1.1.0
 

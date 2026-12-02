@@ -66,9 +66,9 @@ void main() {
 
     // Step 1 Header & Greeting
     expect(find.text('Your Journey'), findsOneWidget);
-    expect(find.text('Small steps. A closer connection.'), findsOneWidget);
+    expect(find.text('Khatmah in 7 days'), findsOneWidget);
     expect(find.text('Assalamu Alaikum'), findsOneWidget);
-    expect(find.text("Keep going! You're making progress."), findsOneWidget);
+    expect(find.text('May Allah make it easy for you.'), findsOneWidget);
 
     // Current Cycle Hero Card
     expect(find.text('Current Cycle'), findsOneWidget);
@@ -76,8 +76,8 @@ void main() {
     expect(find.text('2/7'), findsOneWidget); // 2 of 7 completed
 
     // Today's Journey Section Header
-    expect(find.text("Today's Journey"), findsOneWidget);
-    expect(find.text('Complete the surahs in order'), findsOneWidget);
+    expect(find.text("Today's reading"), findsOneWidget);
+    expect(find.text('In mushaf order'), findsOneWidget);
 
     // Verify Surah ranges are visible
     expect(find.text('Al-Baqarah → An-Nisa'), findsOneWidget);
@@ -143,7 +143,7 @@ void main() {
     // Back to Step 1!
     expect(find.text('Your Journey'), findsOneWidget);
     expect(find.text('Assalamu Alaikum'), findsOneWidget);
-    expect(find.text("Today's Journey"), findsOneWidget);
+    expect(find.text("Today's reading"), findsOneWidget);
   });
 
   testWidgets(

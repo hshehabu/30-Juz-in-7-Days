@@ -211,7 +211,8 @@ void main() {
       // Day 4 covers blocks 0 and 1, so 2 portions out of 7 are read
       expect(updated.completedBlockIndices, containsAll([0, 1]));
       expect(updated.completedPortionsCount, 2);
-      expect(updated.completionPercentInt, 29);
+      // Percent follows pages: 206 of 603 pages.
+      expect(updated.completionPercentInt, 34);
       expect(updated.isAllPortionsCompleted, isFalse);
     });
 

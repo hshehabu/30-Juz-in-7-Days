@@ -7,6 +7,7 @@ import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/date_utils.dart';
+import '../../../../core/utils/reading_format.dart';
 import '../../../../core/widgets/app_confirmation_sheet.dart';
 import '../../../../core/widgets/countdown_undo_toast.dart';
 import '../../../backup/backup_actions.dart';
@@ -157,14 +158,14 @@ class _HomePageState extends ConsumerState<HomePage> {
       subtitleText = '${LocaleKeys.completion_dialog.title.tr()} 🎉';
     } else if (isExpired) {
       subtitleText =
-          '${LocaleKeys.home.concluded_title.tr()} • ${challenge.completedPortionsCount}/7';
+          '${LocaleKeys.home.concluded_title.tr()} • ${challenge.completedPortionsCount}/${challenge.totalDays}';
     } else if (isUpcoming) {
       subtitleText = _startsInText(challenge.daysUntilStart);
     } else {
       final currentDay = challenge.currentDayNumber;
       final daysRemaining = challenge.daysRemaining;
       subtitleText =
-          '${LocaleKeys.common.day_x_of_7.tr(args: [currentDay.toString()])} • ${LocaleKeys.progress.days_left.tr(args: [daysRemaining.toString()])}';
+          '${LocaleKeys.common.day_x_of_n.tr(args: [currentDay.toString(), challenge.totalDays.toString()])} • ${daysRemaining == 0 ? LocaleKeys.progress.ends_today.tr() : LocaleKeys.progress.days_left.tr(args: [ReadingFormat.days(daysRemaining)])}';
     }
 
     // Today's portion during an active challenge (Day 1 before the start)
@@ -187,7 +188,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           children: [
             Text(
               LocaleKeys.common.app_name.tr(),
-              style: AppTypography.appBarTitle(AppColors.deepBrown, isAr),
+              style: AppTypography.appName(AppColors.deepBrown),
             ),
             const SizedBox(height: 2),
             Text(
@@ -209,7 +210,8 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: SingleChildScrollView(
           controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: EdgeInsets.fromLTRB(
+              16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -294,6 +296,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                       : null,
                   onCustomizePlan: () => ReadingPlanPicker.showForDay(
                       context, ref, todayPortion),
+                  onBookmark: () =>
+                      PortionActions.pickBookmark(context, ref, todayPortion),
                   onMarkCompleted: () => PortionActions.markCompleted(
                       context, ref, todayPortion.dayNumber),
                   onUndoCompleted: () => PortionActions.confirmUndo(
@@ -306,9 +310,11 @@ class _HomePageState extends ConsumerState<HomePage> {
               SchedulePreviewStrip(
                 portions: challenge.portions,
                 currentDayNumber:
-                    isActive ? displayDay : (isUpcoming ? 0 : 8),
+                    isActive ? displayDay : (isUpcoming ? 0 : challenge.totalDays + 1),
                 completedCount: challenge.completedPortionsCount,
                 percentage: challenge.completionPercentage,
+                pagesRead: challenge.pagesRead,
+                totalPages: challenge.totalPages,
                 onSelectPortion: (portion) => PortionActions.showDetail(
                   context,
                   ref,
@@ -576,22 +582,6 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.menu_book_rounded,
-                  size: 16, color: AppColors.dustyGreenDark),
-              const SizedBox(width: 8),
-              Text(
-                LocaleKeys.settings.religious_foundation.tr(),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: AppColors.dustyGreenDark,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
           Text(
             KhatmahConstants.getHadithQuote(isAr),
             style: AppTypography.scholarlyQuote(AppColors.signalBlack, isAr).copyWith(

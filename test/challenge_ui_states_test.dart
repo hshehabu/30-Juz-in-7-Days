@@ -68,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Expect Concluded card
-    expect(find.text('Khatmah Period Ended'), findsOneWidget);
+    expect(find.text("This khatmah's days have ended"), findsOneWidget);
     expect(find.text('Start New Khatmah'), findsOneWidget);
 
     // Must NOT show "Today's portion" card
@@ -119,9 +119,9 @@ void main() {
     // Must NOT say "Challenge Completed" when 0 completed
     expect(find.text('Challenge Completed'), findsNothing);
 
-    // MUST say "7-Day Khatmah Period Ended"
-    expect(find.text('7-Day Khatmah Period Ended'), findsOneWidget);
-    expect(find.textContaining('Completed: 0 of 7 portions'), findsOneWidget);
+    // Says the period has ended and how much was read
+    expect(find.text("This khatmah's days have ended"), findsOneWidget);
+    expect(find.text('Read: 0 of 7 days.'), findsOneWidget);
     expect(find.text('Start New Khatmah'), findsOneWidget);
   });
 }

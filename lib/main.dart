@@ -250,10 +250,7 @@ class _SplashScreen extends StatelessWidget {
             const SizedBox(height: 18),
             Text(
               LocaleKeys.common.app_name.tr(),
-              style: AppTypography.appBarTitle(
-                AppColors.signalBlack,
-                AppLanguage.isArabic(context),
-              ),
+              style: AppTypography.appName(AppColors.signalBlack, size: 26),
             ),
             const SizedBox(height: 16),
             const SizedBox(

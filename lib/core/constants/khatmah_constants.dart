@@ -8,7 +8,12 @@ class DefaultPortionData {
   final int startSurahIndex;
   final int endSurahIndex;
 
+  /// Pages still unread once the day has been started (for the follow-up
+  /// reminder); null when not started or finished.
+  final int? pagesLeft;
+
   const DefaultPortionData({
+    this.pagesLeft,
     required this.dayNumber,
     required this.startSurah,
     required this.endSurah,
@@ -26,9 +31,9 @@ class DefaultPortionData {
 class KhatmahConstants {
   KhatmahConstants._();
 
-  static const String appName = "30 Juz' in 7 Days";
+  static const String appName = 'ختمة';
   static const String appTagline =
-      'Complete the Qur\'an in seven days with a simple daily reminder and progress tracker.';
+      'Read the whole Qur\'an in the number of days you choose.';
 
   static const int totalDays = 7;
 
@@ -188,15 +193,4 @@ class KhatmahConstants {
     return {(dayNumber - 1).clamp(0, totalDays - 1)};
   }
 
-  /// Single source of truth for "is the whole khatmah read": every one of the
-  /// 7 traditional blocks is covered by at least one completed portion.
-  /// Each record is (startSurah, endSurah, dayNumber, isCompleted).
-  static bool isKhatmahComplete(
-      Iterable<(String, String, int, bool)> portions) {
-    final blocks = <int>{};
-    for (final (start, end, day, done) in portions) {
-      if (done) blocks.addAll(blocksForPortion(start, end, day));
-    }
-    return blocks.length >= totalDays;
-  }
 }
