@@ -126,9 +126,15 @@ class BackupActions {
   }
 
   static Future<void> restoreFromText(BuildContext context, WidgetRef ref) async {
-    final raw = await showDialog<String>(
+    final raw = await showModalBottomSheet<String>(
       context: context,
-      builder: (_) => const _PasteBackupDialog(),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => const _PasteBackupSheet(),
     );
     if (raw == null || raw.trim().isEmpty || !context.mounted) return;
     await _restore(context, ref, raw);
@@ -160,16 +166,16 @@ class BackupActions {
   }
 }
 
-/// Paste-backup input. Owns its controller so it is disposed only after the
-/// dialog has fully closed.
-class _PasteBackupDialog extends StatefulWidget {
-  const _PasteBackupDialog();
+/// Paste-backup input in a sheet that sits above the keyboard. Owns its
+/// controller so it is disposed only after the sheet has fully closed.
+class _PasteBackupSheet extends StatefulWidget {
+  const _PasteBackupSheet();
 
   @override
-  State<_PasteBackupDialog> createState() => _PasteBackupDialogState();
+  State<_PasteBackupSheet> createState() => _PasteBackupSheetState();
 }
 
-class _PasteBackupDialogState extends State<_PasteBackupDialog> {
+class _PasteBackupSheetState extends State<_PasteBackupSheet> {
   final _controller = TextEditingController();
 
   @override
@@ -180,27 +186,69 @@ class _PasteBackupDialogState extends State<_PasteBackupDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(LocaleKeys.settings.restore_from_text.tr()),
-      content: TextField(
-        controller: _controller,
-        maxLines: 5,
-        minLines: 3,
-        decoration: InputDecoration(
-          hintText: LocaleKeys.settings.import_hint.tr(),
-          border: const OutlineInputBorder(),
+    return Padding(
+      // Rise above the keyboard.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.mistGray,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                LocaleKeys.settings.restore_from_text.tr(),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: AppColors.signalBlack,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _controller,
+                autofocus: true,
+                maxLines: 5,
+                minLines: 3,
+                decoration: InputDecoration(
+                  hintText: LocaleKeys.settings.import_hint.tr(),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(LocaleKeys.common.cancel.tr()),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () =>
+                          Navigator.of(context).pop(_controller.text),
+                      child: Text(LocaleKeys.settings.import_confirm.tr()),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(LocaleKeys.common.cancel.tr()),
-        ),
-        ElevatedButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: Text(LocaleKeys.settings.import_confirm.tr()),
-        ),
-      ],
     );
   }
 }

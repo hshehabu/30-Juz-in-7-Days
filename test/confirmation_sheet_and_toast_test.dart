@@ -265,7 +265,6 @@ void main() {
               ),
             ],
             child: HomePage(
-              onNavigateToProgress: () {},
               onStartNewKhatmah: () {},
             ),
           ),
@@ -360,7 +359,6 @@ void main() {
               ),
             ],
             child: HomePage(
-              onNavigateToProgress: () {},
               onStartNewKhatmah: () {},
             ),
           ),

@@ -2,10 +2,9 @@
 <resources>
     <string name="app_name">ختمة</string>
     <string name="widget_name">ختمة</string>
-    <string name="widget_description">ورد اليوم وتقدمك وزر سريع لتسجيل القراءة</string>
+    <string name="widget_description">صفحات ورد اليوم وموضعك وتسجيل سريع للقراءة</string>
     <string name="widget_open_app">افتح التطبيق لإعداد ختمتك</string>
-    <string name="widget_mark_done">✓  تمت القراءة</string>
-    <string name="widget_preview_header">اليوم ٣ من ٧</string>
-    <string name="widget_preview_range">يونس ← النحل</string>
-    <string name="widget_preview_detail">74 صفحة • ~1 س 51 د</string>
+    <string name="widget_mark_done">تمت القراءة</string>
+    <string name="widget_preview_range">الصفحات 208–281</string>
+    <string name="widget_preview_detail">اليوم 3 من 7 · يونس ← النحل</string>
 </resources>

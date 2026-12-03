@@ -37,10 +37,10 @@ class NotificationCopy {
   static const NotificationCopy en = NotificationCopy._(
     languageCode: 'en',
     portionTitle: 'Today\'s Qur\'an Portion 📖',
-    portionBodyTemplate: 'Day {day}: {range}',
+    portionBodyTemplate: 'Day {day} · pages {from}–{to} · {range}',
     followUpTitle: 'Today\'s portion is still unread 🌙',
-    followUpBodyTemplate: 'Day {day}: {range}',
-    followUpPagesTemplate: 'Pages left: {pages} · Day {day}: {range}',
+    followUpBodyTemplate: 'Day {day} · pages {from}–{to} · {range}',
+    followUpPagesTemplate: '{pages} pages left · continue from page {next}',
     habitTitle: 'Your daily reading 📖',
     habitBody: '«The most beloved deeds to Allah are the most consistent, even if small.» (al-Bukhari 6464)',
     completionTitle: 'Alhamdulillah',
@@ -52,10 +52,10 @@ class NotificationCopy {
   static const NotificationCopy ar = NotificationCopy._(
     languageCode: 'ar',
     portionTitle: 'ورد اليوم من القرآن 📖',
-    portionBodyTemplate: 'اليوم {day}: {range}',
+    portionBodyTemplate: 'اليوم {day} · الصفحات {from}–{to} · {range}',
     followUpTitle: 'لم يكتمل ورد اليوم 🌙',
-    followUpBodyTemplate: 'اليوم {day}: {range}',
-    followUpPagesTemplate: 'الصفحات المتبقية: {pages} · اليوم {day}: {range}',
+    followUpBodyTemplate: 'اليوم {day} · الصفحات {from}–{to} · {range}',
+    followUpPagesTemplate: 'بقيت {pages} صفحة · تابع من الصفحة {next}',
     habitTitle: 'وردك اليومي 📖',
     habitBody: '«أحبّ الأعمال إلى الله أدومها وإن قلّ» (البخاري 6464)',
     completionTitle: 'الحمد لله',
@@ -67,14 +67,45 @@ class NotificationCopy {
   static NotificationCopy of(String? languageCode) =>
       languageCode == 'ar' ? ar : en;
 
-  String portionBody(int day, String range) =>
-      portionBodyTemplate.replaceAll('{day}', '$day').replaceAll('{range}', range);
+  /// "Day 3 · pages 208–281 · Yunus → An-Nahl": the pages first, the surahs
+  /// for context.
+  String portionBody(
+    int day,
+    String range, {
+    required int from,
+    required int to,
+  }) =>
+      _fill(portionBodyTemplate, day: day, range: range, from: from, to: to);
 
-  /// Follow-up text; names the pages left when the day was started.
-  String followUpBody(int day, String range, {int? pagesLeft}) =>
-      (pagesLeft != null && pagesLeft > 0
-              ? followUpPagesTemplate.replaceAll('{pages}', '$pagesLeft')
-              : followUpBodyTemplate)
+  /// Follow-up text. Once the day is started it says how much is left and
+  /// where to pick up; otherwise it repeats the day's pages.
+  String followUpBody(
+    int day,
+    String range, {
+    required int from,
+    required int to,
+    int? pagesLeft,
+    int? nextPage,
+  }) {
+    if (pagesLeft != null && pagesLeft > 0 && nextPage != null) {
+      return followUpPagesTemplate
+          .replaceAll('{pages}', '$pagesLeft')
+          .replaceAll('{next}', '$nextPage');
+    }
+    return _fill(followUpBodyTemplate,
+        day: day, range: range, from: from, to: to);
+  }
+
+  static String _fill(
+    String template, {
+    required int day,
+    required String range,
+    required int from,
+    required int to,
+  }) =>
+      template
           .replaceAll('{day}', '$day')
+          .replaceAll('{from}', '$from')
+          .replaceAll('{to}', '$to')
           .replaceAll('{range}', range);
 }

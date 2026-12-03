@@ -248,11 +248,17 @@ void main() {
           isNull);
     });
 
-    test('follow-up text includes the pages left', () {
+    test('notifications name the pages, and where to continue', () {
       final en = NotificationCopy.of('en');
-      expect(en.followUpBody(3, 'Yunus → An-Nahl', pagesLeft: 12),
-          'Pages left: 12 · Day 3: Yunus → An-Nahl');
-      expect(en.followUpBody(3, 'Yunus → An-Nahl'), 'Day 3: Yunus → An-Nahl');
+      expect(en.portionBody(3, 'Yunus → An-Nahl', from: 208, to: 281),
+          'Day 3 · pages 208–281 · Yunus → An-Nahl');
+      expect(
+          en.followUpBody(3, 'Yunus → An-Nahl',
+              from: 208, to: 281, pagesLeft: 12, nextPage: 270),
+          '12 pages left · continue from page 270');
+      // Not started yet: the day's pages again.
+      expect(en.followUpBody(3, 'Yunus → An-Nahl', from: 208, to: 281),
+          'Day 3 · pages 208–281 · Yunus → An-Nahl');
     });
 
     testWidgets('today card shows pages left and the bookmark', (tester) async {
@@ -269,7 +275,7 @@ void main() {
                   hasCompletedOnboarding: true,
                   challenge: withBookmark))),
         ],
-        child: HomePage(onNavigateToProgress: () {}, onStartNewKhatmah: () {}),
+        child: HomePage(onStartNewKhatmah: () {}),
       )));
       await tester.pumpAndSettle();
 
@@ -277,14 +283,13 @@ void main() {
       expect(find.textContaining('84 pages left today'), findsOneWidget);
       final stopAt = withBookmark.portions.first.bookmarkPage;
       expect(find.text('Stopped at page $stopAt'), findsOneWidget);
-      expect(find.byKey(const ValueKey('pages_read_total')), findsOneWidget);
     });
   });
 
   reopenTests();
 
   group('Widget payload for other lengths', () {
-    test('30-day khatmah: header names the length, strip is a 7-day window',
+    test('30-day khatmah: header names the length, bar shows pages read',
         () async {
       final c = _plan(30, startedDaysAgo: 14, completed: 14);
       final payload = await HomeWidgetService.buildPayload(c, 'en');
@@ -295,15 +300,16 @@ void main() {
           '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       final today = dates[key] as Map<String, dynamic>;
       expect(today['header'], 'Day 15 of 30');
-      expect(today['progressLabel'], '14/30');
-      expect(today['days'], 'ccctuuu');
+      expect(today['range'], startsWith('Pages '));
+      // 14 of 30 days read: just under half the pages.
+      expect(today['progress'], inInclusiveRange(40, 50));
     });
 
-    test('3-day khatmah shows three segments', () async {
+    test('3-day khatmah names its length', () async {
       final payload = await HomeWidgetService.buildPayload(_plan(3), 'en');
       final first =
           (payload['dates'] as Map<String, dynamic>).values.first as Map;
-      expect(first['days'], 'tuu');
+      expect(first['detail'], startsWith('Day 1 of 3 · '));
     });
   });
 }

@@ -307,8 +307,16 @@ class NotificationService {
             id: reminder.id,
             title: isFollowUp ? copy.followUpTitle : copy.portionTitle,
             body: isFollowUp
-                ? copy.followUpBody(day, range, pagesLeft: portion.pagesLeft)
-                : copy.portionBody(day, range),
+                ? copy.followUpBody(
+                    day,
+                    range,
+                    from: portion.startPage,
+                    to: portion.endPage,
+                    pagesLeft: portion.pagesLeft,
+                    nextPage: portion.nextPage,
+                  )
+                : copy.portionBody(day, range,
+                    from: portion.startPage, to: portion.endPage),
             scheduledDate: scheduledDate,
             payload: day.toString(),
           );

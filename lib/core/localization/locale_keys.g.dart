@@ -200,6 +200,9 @@ class _ProgressKeys {
   final String stat_avg_days = 'progress.stat_avg_days';
   final String reading_time_pages = 'progress.reading_time_pages';
   final String length_days = 'progress.length_days';
+  final String all_title = 'progress.all_title';
+  final String not_finished = 'progress.not_finished';
+  final String past_partial = 'progress.past_partial';
 }
 
 class _DayDetailKeys {

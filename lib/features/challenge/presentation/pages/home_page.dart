@@ -17,21 +17,18 @@ import '../notifiers/challenge_providers.dart';
 import '../notifiers/challenge_state.dart';
 import '../widgets/adjust_plan_sheet.dart';
 import '../widgets/behind_schedule_banner.dart';
-import '../widgets/challenge_completed_dialog.dart';
+import '../widgets/challenge_completed_sheet.dart';
 import '../widgets/portion_actions.dart';
 import '../widgets/portion_card.dart';
 import '../widgets/reading_heatmap.dart';
 import '../widgets/reading_plan_picker.dart';
-import '../widgets/schedule_preview_strip.dart';
 import '../widgets/share_actions.dart';
 
 class HomePage extends ConsumerStatefulWidget {
-  final VoidCallback onNavigateToProgress;
   final VoidCallback onStartNewKhatmah;
 
   const HomePage({
     super.key,
-    required this.onNavigateToProgress,
     required this.onStartNewKhatmah,
   });
 
@@ -78,7 +75,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (_celebrationOpen) return;
     _celebrationOpen = true;
     final notifier = ref.read(challengeStateProvider.notifier);
-    ChallengeCompletedDialog.show(
+    ChallengeCompletedSheet.show(
       context,
       nextNote: _nextKhatmahNote(),
       onStartAnother: () {
@@ -319,24 +316,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                 const SizedBox(height: 20),
               ],
 
-              // Unified 7-Day Khatmah Progress Card
-              SchedulePreviewStrip(
-                portions: challenge.portions,
-                currentDayNumber:
-                    isActive ? displayDay : (isUpcoming ? 0 : challenge.totalDays + 1),
-                completedCount: challenge.completedPortionsCount,
-                percentage: challenge.completionPercentage,
-                pagesRead: challenge.pagesRead,
-                totalPages: challenge.totalPages,
-                onSelectPortion: (portion) => PortionActions.showDetail(
-                  context,
-                  ref,
-                  challenge: challenge,
-                  portion: portion,
-                ),
-                onViewAll: widget.onNavigateToProgress,
-              ),
-              const SizedBox(height: 20),
 
               ReadingHeatmap(
                 activity: ReadingActivity.from([challenge, ...state.history]),

@@ -129,7 +129,7 @@ void main() {
     // Step 2 view is now active:
     // Header title is "Journey" with a back chevron
     expect(find.text('Journey'), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_left_rounded), findsWidgets);
+    expect(find.byKey(const Key('journey_step2_back_button')), findsOneWidget);
 
     // Cycle card is visible (new minimal design — just cycle label + completion text)
     expect(find.text('Khatmah 1'), findsOneWidget);
@@ -147,7 +147,7 @@ void main() {
   });
 
   testWidgets(
-      'Tapping "Full Plan →" on the Greeting card navigates to Step 2, and changing month updates displayed cycle or displays empty state',
+      'Tapping "Full Plan →" opens the full Journey: every khatmah in one list, no month picker or calendar button',
       (tester) async {
     final now = DateTime.now();
     final challenge = Challenge(
@@ -189,21 +189,11 @@ void main() {
     expect(find.text('Journey'), findsOneWidget);
     expect(find.text('Khatmah 1'), findsOneWidget);
 
-    // Tap previous month button (no Khatmahs exist in that past month)
-    await tester.tap(find.byKey(const Key('journey_prev_month_button')));
-    await tester.pumpAndSettle();
-
-    // Should now show empty state card because previous month has no cycles
-    expect(find.textContaining('No Khatmahs recorded in'), findsOneWidget);
-    expect(find.byKey(const Key('journey_today_jump_button')), findsOneWidget);
-
-    // Tap "Current Month" jump button to restore current month view
-    await tester.tap(find.byKey(const Key('journey_today_jump_button')));
-    await tester.pumpAndSettle();
-
-    // Current month cycle is displayed again!
-    expect(find.text('Khatmah 1'), findsOneWidget);
-    expect(find.textContaining('No Khatmahs recorded in'), findsNothing);
+    // Plain status, no month picker, no calendar button.
+    expect(find.text('ALL KHATMAHS'), findsOneWidget);
+    expect(find.text('In Progress'), findsOneWidget);
+    expect(find.byKey(const Key('journey_prev_month_button')), findsNothing);
+    expect(find.byIcon(Icons.calendar_today_rounded), findsNothing);
   });
 }
 

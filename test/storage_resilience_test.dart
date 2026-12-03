@@ -231,7 +231,7 @@ void main() {
         overrides: [
           challengeStateProvider.overrideWith((ref) => _FakeNotifier(state)),
         ],
-        child: HomePage(onNavigateToProgress: () {}, onStartNewKhatmah: () {}),
+        child: HomePage(onStartNewKhatmah: () {}),
       )));
       await tester.pumpAndSettle();
     }

@@ -7,6 +7,7 @@ import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/reminder_planner.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/picker_sheets.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/widgets/app_confirmation_sheet.dart';
@@ -100,23 +101,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   }
 
   Future<TimeOfDay?> _pickTime(TimeOfDay initial) {
-    return showTimePicker(
-      context: context,
-      initialTime: initial,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.ink,
-              onPrimary: AppColors.paper,
-              surface: AppColors.paper,
-              onSurface: AppColors.ink,
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
+    return PickerSheets.time(context, initial: initial);
   }
 
   static int _minutesOf(TimeOfDay t) => t.hour * 60 + t.minute;

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/picker_sheets.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/reading_format.dart';
@@ -88,24 +89,11 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
   Future<void> _pickStartDate() async {
     final now = AppDateUtils.dateOnly(DateTime.now());
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedStartDate,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 365)),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.ink,
-              onPrimary: AppColors.paper,
-              surface: AppColors.paper,
-              onSurface: AppColors.ink,
-            ),
-          ),
-          child: child!,
-        );
-      },
+    final picked = await PickerSheets.date(
+      context,
+      initial: _selectedStartDate,
+      first: now,
+      last: now.add(const Duration(days: 365)),
     );
 
     if (picked != null) {
@@ -116,22 +104,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 
   Future<void> _pickReminderTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _selectedReminderTime,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.ink,
-              onPrimary: AppColors.paper,
-              surface: AppColors.paper,
-              onSurface: AppColors.ink,
-            ),
-          ),
-          child: child!,
-        );
-      },
+    final picked = await PickerSheets.time(
+      context,
+      initial: _selectedReminderTime,
     );
 
     if (picked != null) {
@@ -738,9 +713,15 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 
   Future<void> _pickCustomDays() async {
-    final result = await showDialog<int>(
+    final result = await showModalBottomSheet<int>(
       context: context,
-      builder: (_) => _CustomDaysDialog(initial: _selectedDays),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _CustomDaysSheet(initial: _selectedDays),
     );
     if (result != null && mounted) setState(() => _selectedDays = result);
   }
@@ -1009,18 +990,18 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 }
 
-/// Number-of-days input. Owns its controller so it is disposed only after
-/// the dialog has fully closed.
-class _CustomDaysDialog extends StatefulWidget {
+/// Number-of-days input in a sheet above the keyboard. Owns its controller
+/// so it is disposed only after the sheet has fully closed.
+class _CustomDaysSheet extends StatefulWidget {
   final int initial;
 
-  const _CustomDaysDialog({required this.initial});
+  const _CustomDaysSheet({required this.initial});
 
   @override
-  State<_CustomDaysDialog> createState() => _CustomDaysDialogState();
+  State<_CustomDaysSheet> createState() => _CustomDaysSheetState();
 }
 
-class _CustomDaysDialogState extends State<_CustomDaysDialog> {
+class _CustomDaysSheetState extends State<_CustomDaysSheet> {
   late final TextEditingController _controller =
       TextEditingController(text: widget.initial.toString());
   String? _error;
@@ -1047,31 +1028,71 @@ class _CustomDaysDialogState extends State<_CustomDaysDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(LocaleKeys.onboarding.duration_custom_title.tr()),
-      content: TextField(
-        key: const ValueKey('duration_custom_field'),
-        controller: _controller,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        onSubmitted: (_) => _save(),
-        decoration: InputDecoration(
-          border: const OutlineInputBorder(),
-          helperText: _rangeHint,
-          errorText: _error,
+    return Padding(
+      // Rise above the keyboard.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.mistGray,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                LocaleKeys.onboarding.duration_custom_title.tr(),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: AppColors.signalBlack,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('duration_custom_field'),
+                controller: _controller,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                onSubmitted: (_) => _save(),
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  helperText: _rangeHint,
+                  errorText: _error,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(LocaleKeys.common.cancel.tr()),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      key: const ValueKey('duration_custom_save'),
+                      onPressed: _save,
+                      child: Text(LocaleKeys.common.save.tr()),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(LocaleKeys.common.cancel.tr()),
-        ),
-        ElevatedButton(
-          key: const ValueKey('duration_custom_save'),
-          onPressed: _save,
-          child: Text(LocaleKeys.common.save.tr()),
-        ),
-      ],
     );
   }
 }

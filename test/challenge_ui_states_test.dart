@@ -59,7 +59,6 @@ void main() {
             ),
           ],
           child: HomePage(
-            onNavigateToProgress: () {},
             onStartNewKhatmah: () {},
           ),
         ),

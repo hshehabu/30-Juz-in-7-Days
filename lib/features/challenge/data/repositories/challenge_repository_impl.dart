@@ -427,6 +427,9 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
         startSurahIndex: p.startSurahNumber,
         endSurahIndex: p.endSurahNumber,
         pagesLeft: !p.isCompleted && p.pagesReadHere > 0 ? p.pagesLeft : null,
+        fromPage: p.startPage,
+        toPage: p.endPage,
+        nextPage: p.continueFromPage,
       );
     }).toList();
   }

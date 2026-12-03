@@ -84,7 +84,7 @@ Future<_RecordingNotifier> _pumpHome(WidgetTester tester, Challenge challenge) a
   await tester.pumpWidget(wrapWithLocalization(
     ProviderScope(
       overrides: [challengeStateProvider.overrideWith((ref) => notifier)],
-      child: HomePage(onNavigateToProgress: () {}, onStartNewKhatmah: () {}),
+      child: HomePage(onStartNewKhatmah: () {}),
     ),
   ));
   await tester.pumpAndSettle();
@@ -183,7 +183,7 @@ Future<_PlanNotifier> _pumpHomeWith(
         storageServiceProvider.overrideWithValue(storage),
         challengeStateProvider.overrideWith((ref) => notifier),
       ],
-      child: HomePage(onNavigateToProgress: () {}, onStartNewKhatmah: () {}),
+      child: HomePage(onStartNewKhatmah: () {}),
     ),
   ));
   await tester.pumpAndSettle();

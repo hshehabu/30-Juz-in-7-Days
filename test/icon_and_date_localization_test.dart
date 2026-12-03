@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:thirty_juz_in_7_days/core/constants/khatmah_constants.dart';
 import 'package:thirty_juz_in_7_days/core/utils/date_utils.dart';
-import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/day_portion.dart';
-import 'package:thirty_juz_in_7_days/features/challenge/presentation/widgets/schedule_preview_strip.dart';
 import 'test_helper.dart';
 
 void main() {
@@ -39,36 +36,5 @@ void main() {
   });
 
   group('Icon Direction & Layout Verification', () {
-    testWidgets('SchedulePreviewStrip arrow forward is rendered', (tester) async {
-      final portions = KhatmahConstants.traditionalSchedule.map((data) {
-        return DayPortion(
-          dayNumber: data.dayNumber,
-          startSurah: data.startSurah,
-          endSurah: data.endSurah,
-          startSurahAr: data.startSurahAr,
-          endSurahAr: data.endSurahAr,
-          surahCount: data.surahCount,
-          isCompleted: false,
-        );
-      }).toList();
-
-      await tester.pumpWidget(
-        wrapWithLocalization(
-          Scaffold(
-            body: SchedulePreviewStrip(
-              portions: portions,
-              currentDayNumber: 1,
-              completedCount: 0,
-              percentage: 0.0,
-              onSelectPortion: (_) {},
-              onViewAll: () {},
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
-    });
   });
 }

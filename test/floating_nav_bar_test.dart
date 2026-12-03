@@ -82,45 +82,33 @@ void main() {
     expect(first.dx, greaterThan(last.dx));
   });
 
-  for (final direction in TextDirection.values) {
-    testWidgets("side rail sits on the start edge and switches tabs (${direction.name})",
-        (tester) async {
-      tester.view.physicalSize = const Size(800, 380);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      var index = 0;
-      await tester.pumpWidget(StatefulBuilder(
-        builder: (context, setState) => MaterialApp(
-          home: Directionality(
-            textDirection: direction,
-            child: Scaffold(
-              body: Row(children: [
-                SideNavRail(
-                  items: _items,
-                  currentIndex: index,
-                  onTap: (i) => setState(() => index = i),
-                ),
-                const Expanded(child: SizedBox.expand()),
-              ]),
-            ),
+  testWidgets("compact bar keeps the buttons together, centred",
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    var index = 0;
+    await tester.pumpWidget(StatefulBuilder(
+      builder: (context, setState) => MaterialApp(
+        home: Scaffold(
+          body: const SizedBox.expand(),
+          bottomNavigationBar: FloatingNavBar(
+            items: _items,
+            currentIndex: index,
+            compact: true,
+            onTap: (i) => setState(() => index = i),
           ),
         ),
-      ));
-
-      final rail = tester.getRect(find.byType(SideNavRail));
-      if (direction == TextDirection.ltr) {
-        expect(rail.left, 0);
-      } else {
-        expect(rail.right, 800);
-      }
-      await tester.tap(find.byIcon(Icons.tune_rounded));
-      await tester.pumpAndSettle();
-      expect(index, 2);
-      expect(
-        tester.getSemantics(find.bySemanticsLabel("Settings")),
-        isSemantics(label: "Settings", isButton: true, isSelected: true),
-      );
-      expect(tester.takeException(), isNull);
-    });
-  }
+      ),
+    ));
+    final today = tester.getCenter(find.byIcon(Icons.menu_book_rounded));
+    final settings = tester.getCenter(find.byIcon(Icons.tune_rounded));
+    // Close together, not spread over 900 px, and centred.
+    expect(settings.dx - today.dx, lessThan(260));
+    expect((today.dx + settings.dx) / 2, closeTo(450, 1));
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    expect(index, 2);
+    expect(tester.takeException(), isNull);
+  });
 }

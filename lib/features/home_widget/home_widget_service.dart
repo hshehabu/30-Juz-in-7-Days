@@ -7,7 +7,6 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/storage_service.dart';
-import '../../core/utils/date_utils.dart';
 import '../challenge/data/models/challenge_model.dart';
 import '../challenge/domain/entities/challenge.dart';
 import '../challenge/domain/entities/day_portion.dart';
@@ -29,8 +28,12 @@ Future<void> homeWidgetInteractivityCallback(Uri? uri) async {
 /// Localized widget text. The widget is rendered outside the Flutter UI (and
 /// refreshed from a background isolate), so easy_localization is unavailable.
 class _WidgetCopy {
-  final String dayOfSeven;
+  final String dayOf;
+  final String pages;
+  final String continueFrom;
+  final String pagesLeft;
   final String readToday;
+  final String next;
   final String markDone;
   final String beginsSoon;
   final String startsOn;
@@ -40,14 +43,14 @@ class _WidgetCopy {
   final String endedBody;
   final String noKhatmahTitle;
   final String noKhatmahBody;
-  final String pagesTime;
-  final String hoursMinutes;
-  final String minutesOnly;
-  final String continueFrom;
 
   const _WidgetCopy({
-    required this.dayOfSeven,
+    required this.dayOf,
+    required this.pages,
+    required this.continueFrom,
+    required this.pagesLeft,
     required this.readToday,
+    required this.next,
     required this.markDone,
     required this.beginsSoon,
     required this.startsOn,
@@ -57,34 +60,34 @@ class _WidgetCopy {
     required this.endedBody,
     required this.noKhatmahTitle,
     required this.noKhatmahBody,
-    required this.pagesTime,
-    required this.hoursMinutes,
-    required this.minutesOnly,
-    required this.continueFrom,
   });
 
   static const en = _WidgetCopy(
-    dayOfSeven: 'Day {d} of {n}',
+    dayOf: 'Day {d} of {n}',
+    pages: 'Pages {a}–{b}',
+    continueFrom: 'Continue from page {p}',
+    pagesLeft: '{p} pages left',
     readToday: 'Read today ✓',
-    markDone: '✓  Mark done',
+    next: 'Next: pages {a}–{b}',
+    markDone: 'Mark done',
     beginsSoon: 'Your khatmah begins soon',
     startsOn: 'Starts {date}',
     completedTitle: 'Khatmah completed',
     completedBody: 'Alhamdulillah. Open the app to begin the next one.',
     endedTitle: 'Khatmah period ended',
-    endedBody: 'Open the app to start a fresh 7-day journey.',
-    noKhatmahTitle: '30 Juz\' in 7 Days',
-    noKhatmahBody: 'Start your 7-day khatmah',
-    pagesTime: '{p} pages • {t}',
-    hoursMinutes: '~{h}h {m}m',
-    minutesOnly: '~{m} min',
-    continueFrom: 'Continue from page {p}',
+    endedBody: 'Open the app to start a new khatmah.',
+    noKhatmahTitle: 'Khatmah',
+    noKhatmahBody: 'Start a khatmah',
   );
 
   static const ar = _WidgetCopy(
-    dayOfSeven: 'اليوم {d} من {n}',
+    dayOf: 'اليوم {d} من {n}',
+    pages: 'الصفحات {a}–{b}',
+    continueFrom: 'تابع من الصفحة {p}',
+    pagesLeft: 'بقيت {p} صفحة',
     readToday: 'تمت قراءة ورد اليوم ✓',
-    markDone: '✓  تمت القراءة',
+    next: 'التالي: الصفحات {a}–{b}',
+    markDone: 'تمت القراءة',
     beginsSoon: 'ختمتك تبدأ قريباً',
     startsOn: 'تبدأ في {date}',
     completedTitle: 'اكتملت الختمة',
@@ -93,19 +96,13 @@ class _WidgetCopy {
     endedBody: 'افتح التطبيق لبدء ختمة جديدة.',
     noKhatmahTitle: 'ختمة',
     noKhatmahBody: 'ابدأ ختمة',
-    pagesTime: '{p} صفحة • {t}',
-    hoursMinutes: '~{h} س {m} د',
-    minutesOnly: '~{m} د',
-    continueFrom: 'تابع من الصفحة {p}',
   );
 
   static _WidgetCopy of(String code) => code == 'ar' ? ar : en;
 
-  String duration(int minutes) => minutes >= 60
-      ? hoursMinutes
-          .replaceAll('{h}', '${minutes ~/ 60}')
-          .replaceAll('{m}', (minutes % 60).toString().padLeft(2, '0'))
-      : minutesOnly.replaceAll('{m}', '$minutes');
+  String pagesOf(DayPortion p) => pages
+      .replaceAll('{a}', '${p.startPage}')
+      .replaceAll('{b}', '${p.endPage}');
 }
 
 class HomeWidgetService {
@@ -169,24 +166,27 @@ class HomeWidgetService {
     final copy = _WidgetCopy.of(languageCode);
     final isAr = languageCode == 'ar';
 
+    /// [range] is the big line (what to read) and [detail] the small one
+    /// under it in the one-row widget. The taller widget shows [header] on
+    /// its own line, so it uses [sub]: the detail without the day.
     Map<String, dynamic> entry({
       required String header,
       required String range,
       required String detail,
+      String? sub,
       int progress = 0,
-      String progressLabel = '',
+      bool showProgress = false,
       bool canMark = false,
       int day = 0,
-      String days = '',
     }) =>
         {
-          'days': days,
           'rtl': isAr,
           'header': header,
           'range': range,
           'detail': detail,
+          'sub': sub ?? detail,
           'progress': progress,
-          'progressLabel': progressLabel,
+          'showProgress': showProgress,
           'canMark': canMark,
           'day': day,
           'markLabel': copy.markDone,
@@ -207,40 +207,25 @@ class HomeWidgetService {
       };
     }
 
-    final percent = (challenge.completionPercentage * 100).round();
     final total = challenge.totalDays;
-    final progressLabel = '${challenge.completedPortionsCount}/$total';
+    final read = challenge.pagesRead;
+    final percent =
+        challenge.totalPages == 0 ? 0 : (read * 100 / challenge.totalPages).floor();
 
     final completedEntry = entry(
       header: copy.completedTitle,
-      range: copy.completedBody,
-      detail: '',
+      range: copy.completedTitle,
+      detail: copy.completedBody,
       progress: 100,
-      progressLabel: '$total/$total',
-      days: 'c' * visibleDayWindow(challenge.portions.length, 1).length,
+      showProgress: true,
     );
 
-    String detailFor(DayPortion p) {
-      final from = p.continueFromPage;
-      if (from != null) {
-        return copy.continueFrom.replaceAll('{p}', '$from');
+    DayPortion? nextOpenAfter(int dayNumber) {
+      for (final q in challenge.portions) {
+        if (q.dayNumber > dayNumber && !q.isCompleted) return q;
       }
-      return copy.pagesTime
-          .replaceAll('{p}', '${p.pageCount}')
-          .replaceAll('{t}', copy.duration(p.estimatedMinutes));
+      return null;
     }
-
-    /// One status per day for the widget strip: c = read, t = the day shown,
-    /// u = not read yet.
-    String daysFor(int shownDay) => [
-          for (final i in visibleDayWindow(challenge.portions.length,
-              shownDay.clamp(1, challenge.portions.length)))
-            challenge.portions[i],
-        ]
-        .map((q) => q.isCompleted
-            ? 'c'
-            : (q.dayNumber == shownDay ? 't' : 'u'))
-        .join();
 
     final dates = <String, dynamic>{};
     for (final p in challenge.portions) {
@@ -249,17 +234,41 @@ class HomeWidgetService {
         dates[_dateKey(date)] = completedEntry;
         continue;
       }
+      final header = copy.dayOf
+          .replaceAll('{d}', '${p.dayNumber}')
+          .replaceAll('{n}', '$total');
+      final surahs = isAr ? p.rangeDisplayAr : p.rangeDisplay;
+      final String range;
+      final String detail;
+      final String sub;
+      if (p.isCompleted) {
+        // Done for today: show what comes next instead of a dead end.
+        final next = nextOpenAfter(p.dayNumber);
+        range = copy.readToday;
+        detail = next == null
+            ? header
+            : copy.next
+                .replaceAll('{a}', '${next.startPage}')
+                .replaceAll('{b}', '${next.endPage}');
+        sub = detail == header ? surahs : detail;
+      } else if (p.continueFromPage case final from?) {
+        range = copy.continueFrom.replaceAll('{p}', '$from');
+        sub = copy.pagesLeft.replaceAll('{p}', '${p.pagesLeft}');
+        detail = '$header · $sub';
+      } else {
+        range = copy.pagesOf(p);
+        sub = surahs;
+        detail = '$header · $sub';
+      }
       dates[_dateKey(date)] = entry(
-        header: copy.dayOfSeven
-            .replaceAll('{d}', '${p.dayNumber}')
-            .replaceAll('{n}', '$total'),
-        range: isAr ? p.rangeDisplayAr : p.rangeDisplay,
-        detail: p.isCompleted ? copy.readToday : detailFor(p),
+        header: header,
+        range: range,
+        detail: detail,
+        sub: sub,
         progress: percent,
-        progressLabel: progressLabel,
+        showProgress: true,
         canMark: !p.isCompleted,
         day: p.dayNumber,
-        days: daysFor(p.dayNumber),
       );
     }
 
@@ -279,19 +288,17 @@ class HomeWidgetService {
       'dates': dates,
       'before': entry(
         header: copy.beginsSoon,
-        range: isAr ? first.rangeDisplayAr : first.rangeDisplay,
+        range: copy.pagesOf(first),
         detail: copy.startsOn.replaceAll('{date}', startLabel),
-        days: daysFor(0),
       ),
       'after': challenge.isAllPortionsCompleted
           ? completedEntry
           : entry(
               header: copy.endedTitle,
-              range: copy.endedBody,
-              detail: '',
+              range: copy.endedTitle,
+              detail: copy.endedBody,
               progress: percent,
-              progressLabel: progressLabel,
-              days: daysFor(0),
+              showProgress: true,
             ),
     };
   }

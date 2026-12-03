@@ -108,54 +108,6 @@ void main() {
         expect(find.text('This khatmah'), findsOneWidget);
       },
     );
-
-    testWidgets(
-      'Tapping "View Journey" from Home page opens Step 2 directly; back button returns to Home page',
-      (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-        final storage = StorageService(prefs);
-        final challenge = createTestChallenge();
-
-        await tester.pumpWidget(
-          wrapWithLocalization(
-            ProviderScope(
-              overrides: [
-                storageServiceProvider.overrideWithValue(storage),
-                challengeStateProvider.overrideWith(
-                  (ref) => _TestNotifier(
-                    ChallengeState(
-                      isLoading: false,
-                      challenge: challenge,
-                      hasCompletedOnboarding: true,
-                    ),
-                  ),
-                ),
-              ],
-              child: const MainNavigationShell(),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        // We start on Home page. Find "View Journey" button and tap it.
-        expect(find.text('View Journey'), findsOneWidget);
-        await tester.tap(find.text('View Journey'));
-        await tester.pumpAndSettle();
-
-        // Step 2 is directly opened!
-        expect(find.text('Khatmah 1'), findsOneWidget);
-        expect(find.byKey(const Key('journey_step2_back_button')), findsOneWidget);
-
-        // Tap the back button
-        await tester.tap(find.byKey(const Key('journey_step2_back_button')));
-        await tester.pumpAndSettle();
-
-        // Returns directly to Home page (where "View Journey" and "TODAY'S PORTION" exist)!
-        expect(find.text('View Journey'), findsOneWidget);
-        expect(find.textContaining("TODAY'S PORTION"), findsOneWidget);
-      },
-    );
   });
 
   group('Glitch 3: Arabic Dates & Translations', () {

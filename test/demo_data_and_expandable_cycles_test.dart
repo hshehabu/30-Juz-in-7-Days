@@ -51,7 +51,7 @@ void main() {
     }
 
     testWidgets(
-        'Step 2 places month stepper at top, renders cycle cards, and expands downward on tap',
+        'Full Journey lists every khatmah newest first and opens one into its days',
         (tester) async {
       // Dates are relative to "now" so the test does not depend on the
       // calendar month it runs in.
@@ -135,46 +135,27 @@ void main() {
       await tester.tap(find.text('This khatmah'));
       await tester.pumpAndSettle();
 
-      // Verify Month Stepper is rendered
-      expect(find.byKey(const Key('journey_prev_month_button')), findsOneWidget);
-      expect(find.byKey(const Key('journey_next_month_button')), findsOneWidget);
+      // No month stepper: all four khatmahs in one list, numbered oldest
+      // first, newest at the top.
+      expect(find.byKey(const Key('journey_prev_month_button')), findsNothing);
+      for (var n = 1; n <= 4; n++) {
+        expect(find.text('Khatmah $n'), findsOneWidget);
+      }
+      expect(tester.getTopLeft(find.text('Khatmah 4')).dy,
+          lessThan(tester.getTopLeft(find.text('Khatmah 1')).dy));
+      expect(find.text('Completed'), findsNWidgets(3));
 
-      // Khatmahs are numbered once, oldest first: the two from last month
-      // are 1 and 2, this month's are 3 (past_oct_1) and 4 (active).
-      expect(find.text('Khatmah 3'), findsOneWidget);
-      expect(find.text('Khatmah 4'), findsOneWidget);
-
-      // Tapping a card header toggles expansion smoothly
+      // Opening a khatmah shows its days, labelled and with page counts.
       await tester.ensureVisible(find.text('Khatmah 3'));
       await tester.tap(find.text('Khatmah 3'));
       await tester.pumpAndSettle();
-
-      // Step backwards to September (previous month)
-      await tester.ensureVisible(find.byKey(const Key('journey_prev_month_button')));
-      await tester.tap(find.byKey(const Key('journey_prev_month_button')));
-      await tester.pumpAndSettle();
-
-      // September past cycles should appear below the top month stepper
-      expect(find.text('Khatmah 1'), findsOneWidget);
-      expect(find.text('Khatmah 2'), findsOneWidget);
-
-      // Step backwards to June (empty month with no past cycles)
-      await tester.tap(find.byKey(const Key('journey_prev_month_button'))); // August
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('journey_prev_month_button'))); // July
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('journey_prev_month_button'))); // June
-      await tester.pumpAndSettle();
-
-      // June has no data -> shows clean empty state
-      expect(find.textContaining('No Khatmahs recorded in'), findsOneWidget);
-      expect(find.byKey(const Key('journey_today_jump_button')), findsOneWidget);
-
-      // Tapping Current Month restores current month view
-      await tester.tap(find.byKey(const Key('journey_today_jump_button')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Khatmah 4'), findsOneWidget);
+      final card = find.byKey(const Key('journey_cycle_past_oct_1'));
+      expect(
+          find.descendant(of: card, matching: find.textContaining('Day 7 · ')),
+          findsOneWidget);
+      expect(
+          find.descendant(of: card, matching: find.textContaining(' pages')),
+          findsNWidgets(7));
     });
   });
 }

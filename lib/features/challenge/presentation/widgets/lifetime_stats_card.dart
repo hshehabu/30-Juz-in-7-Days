@@ -64,7 +64,14 @@ class LifetimeStats {
 class LifetimeStatsCard extends StatelessWidget {
   final List<Challenge> challenges;
 
-  const LifetimeStatsCard({super.key, required this.challenges});
+  /// Hide the "YOUR LIFETIME" label when the card sits under another heading.
+  final bool showTitle;
+
+  const LifetimeStatsCard({
+    super.key,
+    required this.challenges,
+    this.showTitle = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -76,20 +83,23 @@ class LifetimeStatsCard extends StatelessWidget {
     final avgDays = stats.averageDaysToFinish == null
         ? '—'
         : stats.averageDaysToFinish!.toStringAsFixed(
-            stats.averageDaysToFinish! % 1 == 0 ? 0 : 1);
+            stats.averageDaysToFinish! % 1 == 0 ? 0 : 1,
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          LocaleKeys.progress.lifetime_title.tr(),
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: AppColors.textMuted,
-            letterSpacing: 0.8,
-            fontWeight: FontWeight.w600,
+        if (showTitle) ...[
+          Text(
+            LocaleKeys.progress.lifetime_title.tr(),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: AppColors.textMuted,
+              letterSpacing: 0.8,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 8),
+        ],
         Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
@@ -100,8 +110,11 @@ class LifetimeStatsCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              _stat(context, stats.khatmahsCompleted.toString(),
-                  LocaleKeys.progress.stat_khatmahs.tr()),
+              _stat(
+                context,
+                stats.khatmahsCompleted.toString(),
+                LocaleKeys.progress.stat_khatmahs.tr(),
+              ),
               _divider(),
               _stat(context, onTime, LocaleKeys.progress.stat_on_time.tr()),
               _divider(),
@@ -113,11 +126,8 @@ class LifetimeStatsCard extends StatelessWidget {
     );
   }
 
-  Widget _divider() => Container(
-        width: 1,
-        height: 32,
-        color: AppColors.mistGray,
-      );
+  Widget _divider() =>
+      Container(width: 1, height: 32, color: AppColors.mistGray);
 
   Widget _stat(BuildContext context, String value, String label) {
     final theme = Theme.of(context);

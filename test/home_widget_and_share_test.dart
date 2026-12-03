@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:thirty_juz_in_7_days/core/constants/khatmah_constants.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/challenge.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/day_portion.dart';
-import 'package:thirty_juz_in_7_days/features/challenge/presentation/widgets/challenge_completed_dialog.dart';
+import 'package:thirty_juz_in_7_days/features/challenge/presentation/widgets/challenge_completed_sheet.dart';
 import 'package:thirty_juz_in_7_days/features/home_widget/home_widget_service.dart';
 import 'test_helper.dart';
 
@@ -39,46 +39,55 @@ void main() {
   });
 
   group('Home widget payload', () {
-    test('each date carries a 7-day strip: read, shown day, not yet', () async {
-      final start = DateTime.now().subtract(const Duration(days: 2));
-      final payload = await HomeWidgetService.buildPayload(
-          _challenge(start, completedDays: 1), 'en');
-      final dates = payload['dates'] as Map<String, dynamic>;
-      final day3 = dates[_key(DateTime.now())] as Map<String, dynamic>;
-      expect(day3['days'], 'cutuuuu');
-      expect(day3['rtl'], isFalse);
-      expect((payload['before'] as Map)['days'], 'cuuuuuu');
-    });
+    Map<String, dynamic> todayOf(Map<String, dynamic> payload) =>
+        (payload['dates'] as Map<String, dynamic>)[_key(DateTime.now())]
+            as Map<String, dynamic>;
 
-    test('completed khatmah fills the whole strip', () async {
-      final payload = await HomeWidgetService.buildPayload(
-          _challenge(DateTime.now(), completedDays: 7), 'en');
-      expect((payload['after'] as Map)['days'], 'ccccccc');
-    });
-
-    test('has an entry for every challenge date with a Mark done action', () async {
-      final today = DateTime.now();
-      final payload = await HomeWidgetService.buildPayload(_challenge(today), 'en');
+    test('leads with the pages to read, then the day and surahs', () async {
+      final c = _challenge(DateTime.now());
+      final payload = await HomeWidgetService.buildPayload(c, 'en');
       final dates = payload['dates'] as Map<String, dynamic>;
       expect(dates, hasLength(7));
-      final todayEntry = dates[_key(today)] as Map<String, dynamic>;
-      expect(todayEntry['header'], 'Day 1 of 7');
-      expect(todayEntry['range'], 'Al-Baqarah → An-Nisa');
-      expect(todayEntry['canMark'], isTrue);
-      expect(todayEntry['day'], 1);
-      expect(todayEntry['detail'], contains('104 pages'));
+      final today = todayOf(payload);
+      final p = c.portions.first;
+      expect(today['range'], 'Pages ${p.startPage}–${p.endPage}');
+      expect(today['detail'], 'Day 1 of 7 · Al-Baqarah → An-Nisa');
+      expect(today['header'], 'Day 1 of 7');
+      expect(today['canMark'], isTrue);
+      expect(today['day'], 1);
+      expect(today['showProgress'], isTrue);
+      expect(today['rtl'], isFalse);
     });
 
-    test('Arabic payload uses Arabic text and ranges', () async {
-      final payload =
-          await HomeWidgetService.buildPayload(_challenge(DateTime.now()), 'ar');
-      final entry = (payload['dates'] as Map<String, dynamic>)
-          .values
-          .first as Map<String, dynamic>;
-      expect(entry['header'], 'اليوم 1 من 7');
-      expect(entry['range'], 'البقرة ← النساء');
-      expect(entry['markLabel'], contains('تمت القراءة'));
-      expect(entry['rtl'], isTrue);
+    test('a started day says where to continue and what is left', () async {
+      final base = _challenge(DateTime.now());
+      final c = base.copyWith(portions: [
+        for (final p in base.portions)
+          p.dayNumber == 1 ? p.copyWith(bookmarkPage: 72) : p,
+      ]);
+      final today = todayOf(await HomeWidgetService.buildPayload(c, 'en'));
+      expect(today['range'], 'Continue from page 73');
+      expect(today['detail'],
+          'Day 1 of 7 · ${c.portions.first.pagesLeft} pages left');
+    });
+
+    test('once read, it shows the next pages instead', () async {
+      final c = _challenge(DateTime.now(), completedDays: 1);
+      final today = todayOf(await HomeWidgetService.buildPayload(c, 'en'));
+      final next = c.portions[1];
+      expect(today['range'], 'Read today ✓');
+      expect(today['detail'], 'Next: pages ${next.startPage}–${next.endPage}');
+      expect(today['canMark'], isFalse);
+    });
+
+    test('Arabic payload uses Arabic text', () async {
+      final today = todayOf(
+          await HomeWidgetService.buildPayload(_challenge(DateTime.now()), 'ar'));
+      expect(today['header'], 'اليوم 1 من 7');
+      expect(today['range'], startsWith('الصفحات '));
+      expect(today['detail'], 'اليوم 1 من 7 · البقرة ← النساء');
+      expect(today['markLabel'], 'تمت القراءة');
+      expect(today['rtl'], isTrue);
     });
 
     test('completed khatmah shows the completed state, no button', () async {
@@ -86,27 +95,32 @@ void main() {
           _challenge(DateTime.now(), completedDays: 7), 'en');
       final entries = (payload['dates'] as Map<String, dynamic>).values;
       expect(entries.every((e) => (e as Map)['canMark'] == false), isTrue);
-      expect((payload['after'] as Map)['header'], 'Khatmah completed');
+      expect((payload['after'] as Map)['range'], 'Khatmah completed');
+      expect((payload['after'] as Map)['progress'], 100);
     });
 
-    test('future start provides a "before" state', () async {
-      final payload = await HomeWidgetService.buildPayload(
-          _challenge(DateTime.now().add(const Duration(days: 5))), 'en');
-      expect((payload['before'] as Map)['header'], 'Your khatmah begins soon');
+    test('future start shows the first pages and the start date', () async {
+      final c = _challenge(DateTime.now().add(const Duration(days: 5)));
+      final payload = await HomeWidgetService.buildPayload(c, 'en');
+      final before = payload['before'] as Map;
+      expect(before['header'], 'Your khatmah begins soon');
+      expect(before['range'], startsWith('Pages '));
+      expect(before['detail'], startsWith('Starts '));
       expect(payload['start'], isNotEmpty);
     });
 
     test('no challenge yields a setup prompt', () async {
       final payload = await HomeWidgetService.buildPayload(null, 'en');
-      expect((payload['after'] as Map)['range'], 'Start your 7-day khatmah');
+      expect((payload['after'] as Map)['range'], 'Start a khatmah');
+      expect((payload['after'] as Map)['showProgress'], isFalse);
     });
   });
 
-  testWidgets('Completion dialog offers Share when a handler is provided',
+  testWidgets('Completion sheet offers Share when a handler is provided',
       (tester) async {
     var shared = false;
     await tester.pumpWidget(wrapWithLocalization(
-      ChallengeCompletedDialog(
+      ChallengeCompletedSheet(
         onStartAnother: () {},
         onDismiss: () {},
         onShare: () => shared = true,

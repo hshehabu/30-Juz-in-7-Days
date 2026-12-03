@@ -1,3 +1,5 @@
+import 'quran_data.dart';
+
 class DefaultPortionData {
   final int dayNumber;
   final String startSurah;
@@ -12,8 +14,18 @@ class DefaultPortionData {
   /// reminder); null when not started or finished.
   final int? pagesLeft;
 
+  /// The day's page range; derived from the surahs when not given.
+  final int? fromPage;
+  final int? toPage;
+
+  /// First unread page once the day has been started.
+  final int? nextPage;
+
   const DefaultPortionData({
     this.pagesLeft,
+    this.fromPage,
+    this.toPage,
+    this.nextPage,
     required this.dayNumber,
     required this.startSurah,
     required this.endSurah,
@@ -23,6 +35,9 @@ class DefaultPortionData {
     required this.startSurahIndex,
     required this.endSurahIndex,
   });
+
+  int get startPage => fromPage ?? QuranData.startPageOf(startSurahIndex);
+  int get endPage => toPage ?? QuranData.endPageOf(endSurahIndex);
 
   String get rangeDisplay => '$startSurah → $endSurah';
   String get rangeDisplayAr => '$startSurahAr ← $endSurahAr';

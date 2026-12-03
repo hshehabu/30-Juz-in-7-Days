@@ -169,7 +169,10 @@
     "stat_on_time": "في موعدها",
     "stat_avg_days": "متوسط الأيام",
     "reading_time_pages": "{} صفحة • {}",
-    "length_days": "ختمة في {}"
+    "length_days": "ختمة في {}",
+    "past_partial": "{} من {}",
+    "all_title": "كل الختمات",
+    "not_finished": "لم تكتمل"
   },
   "day_detail": {
     "portion_title": "ورد اليوم {}",

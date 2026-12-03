@@ -325,7 +325,7 @@ void main() {
             overrides: [
               challengeStateProvider.overrideWith((ref) => fakeNotifier),
             ],
-            child: HomePage(onNavigateToProgress: () {}, onStartNewKhatmah: () {}),
+            child: HomePage(onStartNewKhatmah: () {}),
           ),
         ),
       );

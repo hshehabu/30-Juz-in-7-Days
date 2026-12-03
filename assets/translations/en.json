@@ -169,7 +169,10 @@
     "stat_on_time": "On time",
     "stat_avg_days": "Avg. days",
     "reading_time_pages": "{} pages • {}",
-    "length_days": "Khatmah in {}"
+    "length_days": "Khatmah in {}",
+    "past_partial": "{} of {}",
+    "all_title": "ALL KHATMAHS",
+    "not_finished": "Not finished"
   },
   "day_detail": {
     "portion_title": "Day {} Portion",

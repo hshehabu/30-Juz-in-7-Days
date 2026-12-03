@@ -278,7 +278,8 @@ void main() {
   group('Notification copy', () {
     test('Arabic notifications use Arabic text and ranges', () {
       final copy = NotificationCopy.of('ar');
-      expect(copy.portionBody(3, 'يونس ← النحل'), 'اليوم 3: يونس ← النحل');
+      expect(copy.portionBody(3, 'يونس ← النحل', from: 208, to: 281),
+          'اليوم 3 · الصفحات 208–281 · يونس ← النحل');
       expect(NotificationCopy.of('en').portionTitle, contains('Portion'));
     });
   });
@@ -380,7 +381,7 @@ void main() {
                 )),
               ),
             ],
-            child: HomePage(onNavigateToProgress: () {}, onStartNewKhatmah: () {}),
+            child: HomePage(onStartNewKhatmah: () {}),
           ),
         ),
       );

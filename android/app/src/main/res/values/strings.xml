@@ -2,10 +2,9 @@
 <resources>
     <string name="app_name">ختمة</string>
     <string name="widget_name">ختمة</string>
-    <string name="widget_description">Today\'s portion, your progress and a quick "Mark done" button</string>
+    <string name="widget_description">Today\'s pages, where you are, and a quick check-off</string>
     <string name="widget_open_app">Open the app to set up your khatmah</string>
-    <string name="widget_mark_done">✓  Mark done</string>
-    <string name="widget_preview_header">Day 3 of 7</string>
-    <string name="widget_preview_range">Yunus → An-Nahl</string>
-    <string name="widget_preview_detail">74 pages • ~1h 51m</string>
+    <string name="widget_mark_done">Mark done</string>
+    <string name="widget_preview_range">Pages 208–281</string>
+    <string name="widget_preview_detail">Day 3 of 7 · Yunus → An-Nahl</string>
 </resources>

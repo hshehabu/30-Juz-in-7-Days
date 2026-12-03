@@ -47,15 +47,12 @@ class ProgressPage extends ConsumerStatefulWidget {
 class ProgressPageState extends ConsumerState<ProgressPage> {
   late JourneyStep _currentStep;
   bool _openedFromHome = false;
-  late DateTime _selectedMonth;
   final Set<String> _expandedCycleIds = <String>{};
 
   @override
   void initState() {
     super.initState();
     _currentStep = widget.initialStep;
-    final now = DateTime.now();
-    _selectedMonth = DateTime(now.year, now.month, 1);
   }
 
   void resetToStep1() {
@@ -318,7 +315,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         ],
       );
     } else {
-      // Step 2 AppBar: Centered Title with Back Arrow on Left and Calendar on Right
+      // Step 2 AppBar: centred title with a back arrow.
       return AppBar(
         backgroundColor: AppColors.paper,
         elevation: 0,
@@ -349,35 +346,6 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             color: AppColors.signalBlack,
           ),
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 16),
-            child: InkWell(
-              onTap: () {
-                final now = DateTime.now();
-                setState(() {
-                  _selectedMonth = DateTime(now.year, now.month, 1);
-                });
-              },
-              borderRadius: BorderRadius.circular(AppColors.standardRadius),
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.paper,
-                  borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                  border: Border.all(color: AppColors.mistGray),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.calendar_today_rounded,
-                  color: AppColors.dustyGreenDark,
-                  size: 18,
-                ),
-              ),
-            ),
-          ),
-        ],
       );
     }
   }
@@ -1071,12 +1039,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     required bool isAr,
     required String locale,
   }) {
-    final now = DateTime.now();
-    final isCurrentMonth =
-        _selectedMonth.year == now.year && _selectedMonth.month == now.month;
-
-    // Number every khatmah once, oldest first, so a khatmah keeps the same
-    // number whichever month is shown.
+    // Number every khatmah once, oldest first, so each keeps its number.
     final chronological = [...allChallenges]
       ..sort((a, b) {
         final byStart = a.startDate.compareTo(b.startDate);
@@ -1085,206 +1048,44 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     final numberOf = {
       for (var i = 0; i < chronological.length; i++) chronological[i].id: i + 1,
     };
-
-    // Khatmahs whose days overlap the shown month (a long khatmah spanning
-    // the whole month counts too), newest first.
-    final monthStart = DateTime(_selectedMonth.year, _selectedMonth.month, 1);
-    final nextMonth =
-        DateTime(_selectedMonth.year, _selectedMonth.month + 1, 1);
-    final monthChallenges = chronological.reversed.where((c) {
-      final start = AppDateUtils.dateOnly(c.startDate);
-      final end = AppDateUtils.dateOnly(c.endDate);
-      return start.isBefore(nextMonth) && !end.isBefore(monthStart);
-    }).toList();
+    final newestFirst = chronological.reversed.toList();
+    final currentId = ref.read(challengeStateProvider).challenge?.id;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── LIFETIME STATS ──────────────────────────────────────────────────
         LifetimeStatsCard(challenges: allChallenges),
-        const SizedBox(height: 16),
-
-        // ── MONTH SELECTOR ──────────────────────────────────────────────────
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          decoration: BoxDecoration(
-            color: AppColors.paper,
-            borderRadius: BorderRadius.circular(AppColors.standardRadius),
-            border: Border.all(color: AppColors.mistGray),
-          ),
-          child: Row(
-            children: [
-              // Previous month
-              IconButton(
-                key: const Key('journey_prev_month_button'),
-                icon: const Icon(Icons.chevron_left_rounded, size: 22),
-                color: AppColors.signalBlack,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                onPressed: () {
-                  setState(() {
-                    _selectedMonth = DateTime(
-                      _selectedMonth.year,
-                      _selectedMonth.month - 1,
-                      1,
-                    );
-                    _expandedCycleIds.clear();
-                  });
-                },
+        const SizedBox(height: 22),
+        Text(
+          LocaleKeys.progress.all_title.tr(),
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: AppColors.textMuted,
+                letterSpacing: 0.8,
+                fontWeight: FontWeight.w600,
               ),
-              // Month label
-              Expanded(
-                child: GestureDetector(
-                  onTap: isCurrentMonth
-                      ? null
-                      : () {
-                          final nowTime = DateTime.now();
-                          setState(() {
-                            _selectedMonth = DateTime(
-                              nowTime.year,
-                              nowTime.month,
-                              1,
-                            );
-                            _expandedCycleIds.clear();
-                          });
-                        },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        AppDateUtils.formatMonthYear(_selectedMonth, locale),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.signalBlack,
-                        ),
-                      ),
-                      if (!isCurrentMonth) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          LocaleKeys.progress.today_jump.tr(),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.dustyGreenDark,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              // Next month
-              IconButton(
-                key: const Key('journey_next_month_button'),
-                icon: const Icon(Icons.chevron_right_rounded, size: 22),
-                color: AppColors.signalBlack,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                onPressed: () {
-                  setState(() {
-                    _selectedMonth = DateTime(
-                      _selectedMonth.year,
-                      _selectedMonth.month + 1,
-                      1,
-                    );
-                    _expandedCycleIds.clear();
-                  });
-                },
-              ),
-            ],
-          ),
         ),
-        const SizedBox(height: 16),
-
-        // ── CYCLES LIST or EMPTY STATE ───────────────────────────────────────
-        if (monthChallenges.isEmpty) ...[
-          // Clean Empty State
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            decoration: BoxDecoration(
-              color: AppColors.controlSurface,
-              borderRadius: BorderRadius.circular(AppColors.standardRadius),
-              border: Border.all(color: AppColors.mistGray),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  LocaleKeys.progress.no_cycles_month.tr(
-                    args: [
-                      AppDateUtils.formatMonthYear(_selectedMonth, locale),
-                    ],
-                  ),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.signalBlack,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  LocaleKeys.progress.no_cycles_sub.tr(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.secondaryText,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                OutlinedButton(
-                  key: const Key('journey_today_jump_button'),
-                  onPressed: () {
-                    final nowTime = DateTime.now();
-                    setState(() {
-                      _selectedMonth = DateTime(nowTime.year, nowTime.month, 1);
-                      _expandedCycleIds.clear();
-                    });
-                  },
-                  child: Text(LocaleKeys.progress.today_jump.tr()),
-                ),
-              ],
-            ),
+        const SizedBox(height: 8),
+        for (final cycle in newestFirst) ...[
+          _buildExpandableCycleCard(
+            context: context,
+            cycle: cycle,
+            cycleNumber: numberOf[cycle.id]!,
+            isCurrent: cycle.id == currentId,
+            isExpanded: _expandedCycleIds.contains(cycle.id),
+            onToggle: () => _toggleCycleExpansion(cycle.id),
+            notifier: notifier,
+            isAr: isAr,
+            locale: locale,
           ),
-          const SizedBox(height: 24),
-        ] else ...[
-          // Expandable Cycle Cards
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: monthChallenges.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final cycle = monthChallenges[index];
-              final isExpanded = _expandedCycleIds.contains(cycle.id);
-              final cycleNumber = numberOf[cycle.id] ?? index + 1;
-              return _buildExpandableCycleCard(
-                context: context,
-                cycle: cycle,
-                cycleNumber: cycleNumber,
-                isCurrent: cycle.id ==
-                    ref.read(challengeStateProvider).challenge?.id,
-                isExpanded: isExpanded,
-                onToggle: () => _toggleCycleExpansion(cycle.id),
-                notifier: notifier,
-                isAr: isAr,
-                locale: locale,
-              );
-            },
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 10),
         ],
+        const SizedBox(height: 14),
       ],
     );
   }
 
-  /// Expandable Cycle Card — clean minimal accordion
+  /// One khatmah: a clear mark, its number and dates, how it stands, and
+  /// its days when opened.
   Widget _buildExpandableCycleCard({
     required BuildContext context,
     required Challenge cycle,
@@ -1296,114 +1097,109 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     required bool isAr,
     required String locale,
   }) {
-    final int cycleCompletedCount = cycle.completedPortionsCount;
-    final int cycleCurrentDay = cycle.currentDayNumber;
+    final theme = Theme.of(context);
+    final cycleCurrentDay = cycle.currentDayNumber;
+    final done = cycle.isAllPortionsCompleted;
 
-    // An archived khatmah was set aside: it is never "today" or "in progress",
-    // even while its original dates are still running.
-    final bool cycleRunning = isCurrent && cycle.isActive;
+    // A khatmah replaced by a newer one never counts as running, even while
+    // its original dates are still going.
+    final running = isCurrent && cycle.isActive;
+    final upcoming = isCurrent && cycle.isUpcoming;
 
-    final String completionText = cycle.isAllPortionsCompleted
+    final String status = done
         ? LocaleKeys.common.completed.tr()
-        : cycleRunning
-        ? LocaleKeys.progress.in_progress.tr()
-        : isCurrent && cycle.isUpcoming
-        ? LocaleKeys.progress.not_started.tr()
-        : (isCurrent
-                  ? LocaleKeys.progress.cycle_concluded
-                  : LocaleKeys.progress.cycle_stopped)
-              .tr(args: [
-                '$cycleCompletedCount',
-                ReadingFormat.days(cycle.totalDays),
-              ]);
+        : running
+            ? LocaleKeys.progress.in_progress.tr()
+            : upcoming
+                ? LocaleKeys.progress.not_started.tr()
+                : LocaleKeys.progress.not_finished.tr();
+    final String? count = done || upcoming
+        ? null
+        : LocaleKeys.progress.past_partial.tr(args: [
+            '${cycle.completedPortionsCount}',
+            ReadingFormat.days(cycle.totalDays),
+          ]);
+
+    final Widget mark = done
+        ? const Icon(Icons.check_circle_rounded,
+            size: 26, color: AppColors.dustyGreen)
+        : SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(
+              value: cycle.totalPages == 0
+                  ? 0
+                  : cycle.pagesRead / cycle.totalPages,
+              strokeWidth: 3,
+              color: running ? AppColors.dustyGreenDark : AppColors.statusMissed,
+              backgroundColor: AppColors.secondaryNeutral,
+            ),
+          );
 
     return Container(
+      key: Key('journey_cycle_${cycle.id}'),
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.paper,
         borderRadius: BorderRadius.circular(AppColors.standardRadius),
         border: Border.all(
           color: isExpanded ? AppColors.dustyGreen : AppColors.mistGray,
-          width: 1.0,
         ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Card Header (always visible) ─────────────────────────────────
           InkWell(
             onTap: onToggle,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Cycle number badge
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: isExpanded
-                          ? AppColors.dustyGreen
-                          : AppColors.controlSurface,
-                      borderRadius: BorderRadius.circular(
-                        AppColors.standardRadius,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '$cycleNumber',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: isExpanded
-                            ? Colors.white
-                            : AppColors.secondaryText,
-                      ),
-                    ),
-                  ),
+                  mark,
                   const SizedBox(width: 12),
-                  // Cycle title & date range
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          LocaleKeys.progress.cycle_label.tr(
-                            args: [cycleNumber.toString()],
-                          ),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
+                          LocaleKeys.progress.cycle_label
+                              .tr(args: [cycleNumber.toString()]),
+                          style: theme.textTheme.bodyMedium?.copyWith(
                             color: AppColors.signalBlack,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 1),
                         Text(
-                          '${AppDateUtils.formatShortDate(cycle.startDate, locale)} – ${AppDateUtils.formatShortDate(cycle.endDate, locale)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w400,
-                            color: AppColors.secondaryText,
-                          ),
+                          '${AppDateUtils.formatShortDate(cycle.startDate, locale)} – '
+                          '${AppDateUtils.formatShortDate(cycle.dateForDay(cycle.totalDays), locale)}',
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textMuted),
                         ),
                       ],
                     ),
                   ),
-                  // Completion summary text
-                  Text(
-                    completionText,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: cycle.isAllPortionsCompleted
-                          ? AppColors.dustyGreen
-                          : AppColors.secondaryText,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        status,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: done || running
+                              ? AppColors.dustyGreenDark
+                              : AppColors.textMuted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (count != null)
+                        Text(
+                          count,
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textMuted),
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                  // Rotating chevron
+                  const SizedBox(width: 4),
                   AnimatedRotation(
                     turns: isExpanded ? 0.5 : 0.0,
                     duration: const Duration(milliseconds: 260),
@@ -1418,15 +1214,12 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
               ),
             ),
           ),
-
-          // ── Smooth Expandable Body ────────────────────────────────────────
           AnimatedSize(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOutCubic,
             alignment: Alignment.topCenter,
             child: isExpanded
                 ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Divider(
                         height: 1,
@@ -1435,73 +1228,88 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: cycle.portions.length,
-                          separatorBuilder: (_, _) => const Divider(
-                            height: 1,
-                            color: AppColors.secondaryNeutral,
-                          ),
-                          itemBuilder: (context, idx) {
-                            final portion = cycle.portions[idx];
-                            final portionDate = cycle.dateForDay(portion.dayNumber);
-
-                            DayStatus status;
-                            if (portion.isCompleted) {
-                              status = DayStatus.completed;
-                            } else if (portion.dayNumber == cycleCurrentDay &&
-                                cycleRunning) {
-                              status = DayStatus.today;
-                            } else if (portion.dayNumber < cycleCurrentDay ||
-                                !isCurrent) {
-                              status = DayStatus.missed;
-                            } else {
-                              status = DayStatus.upcoming;
-                            }
-
-                            return _buildStep2PortionRow(
-                              context,
-                              portion: portion,
-                              portionDate: portionDate,
-                              status: status,
-                              isAr: isAr,
-                              locale: locale,
-                              onTap: () {
-                                _openPortionDetail(context, portion, cycle);
-                              },
-                            );
-                          },
+                            horizontal: 14, vertical: 4),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < cycle.portions.length; i++) ...[
+                              if (i > 0)
+                                const Divider(
+                                  height: 1,
+                                  color: AppColors.secondaryNeutral,
+                                ),
+                              _cycleDayRow(
+                                context,
+                                cycle: cycle,
+                                portion: cycle.portions[i],
+                                cycleCurrentDay: cycleCurrentDay,
+                                running: running,
+                                isCurrent: isCurrent,
+                                isAr: isAr,
+                                locale: locale,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ],
                   )
-                : const SizedBox.shrink(),
+                : const SizedBox(width: double.infinity),
           ),
         ],
       ),
     );
   }
 
-  /// Step 2 Portion Row — clean list tile inside an expanded cycle card.
+  Widget _cycleDayRow(
+    BuildContext context, {
+    required Challenge cycle,
+    required DayPortion portion,
+    required int cycleCurrentDay,
+    required bool running,
+    required bool isCurrent,
+    required bool isAr,
+    required String locale,
+  }) {
+    final DayStatus status;
+    if (portion.isCompleted) {
+      status = DayStatus.completed;
+    } else if (portion.dayNumber == cycleCurrentDay && running) {
+      status = DayStatus.today;
+    } else if (portion.dayNumber < cycleCurrentDay || !isCurrent) {
+      status = DayStatus.missed;
+    } else {
+      status = DayStatus.upcoming;
+    }
+    return _buildStep2PortionRow(
+      context,
+      portion: portion,
+      portionDate: cycle.dateForDay(portion.dayNumber),
+      status: status,
+      movedTo:
+          status == DayStatus.missed ? cycle.rescheduledToDay(portion) : null,
+      isAr: isAr,
+      locale: locale,
+      onTap: () => _openPortionDetail(context, portion, cycle),
+    );
+  }
+
+  /// A day inside an opened khatmah: mark, day, surahs and pages.
   Widget _buildStep2PortionRow(
     BuildContext context, {
     required DayPortion portion,
     required DateTime portionDate,
     required DayStatus status,
+    int? movedTo,
     required bool isAr,
     required String locale,
     required VoidCallback onTap,
   }) {
+    final theme = Theme.of(context);
     final isToday = status == DayStatus.today;
     final isCompleted = status == DayStatus.completed;
     final isMissed = status == DayStatus.missed;
 
-    // Status indicator dot / check
-    Widget indicator;
+    final Widget indicator;
     if (isCompleted) {
       indicator = Container(
         width: 18,
@@ -1520,16 +1328,20 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
           shape: BoxShape.circle,
           border: Border.all(color: AppColors.dustyGreen, width: 2),
         ),
-        child: Center(
-          child: Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              color: AppColors.dustyGreen,
-              shape: BoxShape.circle,
-            ),
+        alignment: Alignment.center,
+        child: Container(
+          width: 6,
+          height: 6,
+          decoration: const BoxDecoration(
+            color: AppColors.dustyGreen,
+            shape: BoxShape.circle,
           ),
         ),
+      );
+    } else if (movedTo != null) {
+      indicator = const SizedBox.square(
+        dimension: 18,
+        child: Icon(Icons.redo_rounded, size: 15, color: AppColors.textMuted),
       );
     } else {
       indicator = Container(
@@ -1547,65 +1359,69 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
       );
     }
 
+    final String? tag = isToday
+        ? LocaleKeys.common.today.tr()
+        : movedTo != null
+            ? LocaleKeys.day_detail.rescheduled_to.tr(args: ['$movedTo'])
+            : null;
+    final dayLabel =
+        LocaleKeys.common.day_number.tr(args: ['${portion.dayNumber}']);
+
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            // Status indicator
             indicator,
             const SizedBox(width: 12),
-            // Day number
-            Text(
-              'Day ${portion.dayNumber}',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: isMissed
-                    ? AppColors.secondaryText
-                    : (isToday ? AppColors.dustyGreen : AppColors.signalBlack),
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Juz range (primary info)
             Expanded(
-              child: Text(
-                isAr ? portion.rangeDisplayAr : portion.rangeDisplay,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: isMissed
-                      ? AppColors.secondaryText
-                      : AppColors.signalBlack,
-                  fontFamily: isAr ? 'Tajawal' : null,
-                ),
-                overflow: TextOverflow.ellipsis,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$dayLabel · ${AppDateUtils.formatShortDate(portionDate, locale)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: isToday
+                          ? AppColors.dustyGreenDark
+                          : AppColors.textMuted,
+                      fontWeight: isToday ? FontWeight.w700 : null,
+                    ),
+                  ),
+                  Text(
+                    isAr ? portion.rangeDisplayAr : portion.rangeDisplay,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: isMissed
+                          ? AppColors.secondaryText
+                          : AppColors.signalBlack,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-            // Today tag or chevron
-            if (isToday)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.dustyGreen.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(3),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  ReadingFormat.pages(portion.pageCount),
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: AppColors.textMuted),
                 ),
-                child: Text(
-                  LocaleKeys.common.today.tr(),
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.dustyGreen,
+                if (tag != null)
+                  Text(
+                    tag,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: isToday
+                          ? AppColors.dustyGreenDark
+                          : AppColors.textMuted,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              )
-            else
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 16,
-                color: AppColors.mistGray,
-              ),
+              ],
+            ),
           ],
         ),
       ),

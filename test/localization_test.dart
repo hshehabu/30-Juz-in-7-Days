@@ -131,7 +131,7 @@ void main() {
 
     // Verify navigation bar labels IMMEDIATELY updated without tapping on any tab!
     expect(find.text('اليوم'), findsOneWidget);
-    expect(find.text('مسار الختمة'), findsOneWidget);
+    expect(find.text('المسار'), findsOneWidget);
     expect(find.text('الإعدادات'), findsOneWidget);
     expect(find.text('Today'), findsNothing);
     expect(find.text('Journey'), findsNothing);
