@@ -85,7 +85,7 @@ void main() {
     testWidgets('opens on this month; tapping a day shows its pages',
         (tester) async {
       await pump(tester);
-      expect(title(tester), 'December 2026');
+      expect(title(tester), 'Dec 2026');
       expect(find.textContaining('pages over 2 days'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('heatmap_day_2026_12_1')));
@@ -94,12 +94,12 @@ void main() {
       expect(find.textContaining('Dec 1'), findsOneWidget);
 
       // Nothing ahead of this month; last month had reading.
-      expect(
-          tester.widget<IconButton>(find.byKey(const Key('heatmap_next'))).onPressed,
-          isNull);
+      await tester.tap(find.byKey(const Key('heatmap_next')));
+      await tester.pumpAndSettle();
+      expect(title(tester), 'Dec 2026');
       await tester.tap(find.byKey(const Key('heatmap_prev')));
       await tester.pumpAndSettle();
-      expect(title(tester), 'November 2026');
+      expect(title(tester), 'Nov 2026');
       expect(find.textContaining('pages over 2 days'), findsOneWidget);
     });
 
@@ -108,7 +108,7 @@ void main() {
       await tester.fling(find.byKey(const Key('heatmap_day_2026_12_9')),
           const Offset(300, 0), 1000);
       await tester.pumpAndSettle();
-      expect(title(tester), 'November 2026');
+      expect(title(tester), 'Nov 2026');
     });
 
     for (final locale in const [Locale('en'), Locale('ar')]) {
@@ -116,6 +116,8 @@ void main() {
           (tester) async {
         await pump(tester, locale: locale);
         for (final p in HeatmapPeriod.values) {
+          await tester.ensureVisible(find.byKey(Key('heatmap_period_${p.name}')));
+          await tester.pumpAndSettle();
           await tester.tap(find.byKey(Key('heatmap_period_${p.name}')));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: p.name);
@@ -131,6 +133,8 @@ void main() {
     testWidgets('the week view starts on the locale\'s first day',
         (tester) async {
       await pump(tester);
+      await tester.ensureVisible(find.byKey(const Key('heatmap_period_week')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('heatmap_period_week')));
       await tester.pumpAndSettle();
       // English weeks start on Sunday: Nov 29 – Dec 5.

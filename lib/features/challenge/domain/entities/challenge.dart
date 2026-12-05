@@ -119,15 +119,33 @@ class Challenge {
         for (final p in portions) ...p.readRanges,
       ];
 
+  /// Every mushaf page read so far, whatever day it was scheduled on.
+  Set<int> get readPages => {
+        for (final r in readRanges)
+          for (var page = r.start; page <= r.end; page++) page,
+      };
+
   /// Pages (out of the plan's total) read so far.
-  int get pagesRead {
-    final pages = <int>{};
-    for (final r in readRanges) {
-      for (var page = r.start; page <= r.end; page++) {
-        pages.add(page);
+  int get pagesRead => readPages.length;
+
+  /// Juz read from cover to cover. Counts actual reading (bookmarks and
+  /// ticked sittings included), not days ticked off.
+  int get juzRead {
+    final pages = readPages;
+    var count = 0;
+    for (var j = 1; j <= KhatmahPlan.totalJuz; j++) {
+      var whole = true;
+      for (var p = KhatmahPlan.juzStartPage(j);
+          p <= KhatmahPlan.juzEndPage(j);
+          p++) {
+        if (!pages.contains(p)) {
+          whole = false;
+          break;
+        }
       }
+      if (whole) count++;
     }
-    return pages.length;
+    return count;
   }
 
   /// Total pages in this khatmah's plan.

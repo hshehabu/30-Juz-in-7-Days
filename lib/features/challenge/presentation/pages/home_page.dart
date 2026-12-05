@@ -5,6 +5,7 @@ import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/reading_format.dart';
 import '../../../../core/widgets/app_confirmation_sheet.dart';
@@ -38,7 +39,28 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   final ScrollController _scrollController = ScrollController();
-  bool _isBehindScheduleBannerDismissed = false;
+  /// Folded away for this khatmah at this many missed days; kept across
+  /// launches so "Continue today" sticks until another day is missed.
+  String? _dismissedToken;
+  bool _dismissedLoaded = false;
+
+  bool _bannerDismissed(Challenge c) {
+    if (!_dismissedLoaded) {
+      _dismissedLoaded = true;
+      try {
+        _dismissedToken =
+            ref.read(storageServiceProvider).behindBannerDismissedFor;
+      } catch (_) {} // No storage (tests): remember for this session only.
+    }
+    return _dismissedToken == '${c.id}:${c.missedPortionsCount}';
+  }
+
+  void _setBannerDismissed(Challenge c, bool dismissed) {
+    _dismissedToken = dismissed ? '${c.id}:${c.missedPortionsCount}' : null;
+    try {
+      ref.read(storageServiceProvider).setBehindBannerDismissedFor(_dismissedToken);
+    } catch (_) {}
+  }
   bool _celebrationOpen = false;
 
   @override
@@ -101,7 +123,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         notifier.adjustRemainingPlan(newPortions);
         if (mounted) {
           setState(() {
-            _isBehindScheduleBannerDismissed = false;
+            _setBannerDismissed(challenge, false);
           });
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -188,7 +210,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     final isBehindSchedule =
-        challenge.isBehindSchedule && !_isBehindScheduleBannerDismissed;
+        challenge.isBehindSchedule && !_bannerDismissed(challenge);
     final readingPlanOn = state.isReadingPlanOn;
 
     return Scaffold(
@@ -268,7 +290,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       if (!confirmed || !context.mounted) return;
 
                       setState(() {
-                        _isBehindScheduleBannerDismissed = true;
+                        _setBannerDismissed(challenge, true);
                       });
                       _scrollController.animateTo(
                         100.0,
@@ -281,7 +303,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                         undoLabel: LocaleKeys.confirmation.undo_action.tr(),
                         onUndo: () {
                           setState(() {
-                            _isBehindScheduleBannerDismissed = false;
+                            _setBannerDismissed(challenge, false);
                           });
                         },
                       );
@@ -290,7 +312,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                   const SizedBox(height: 20),
                 ] else if (challenge.isBehindSchedule &&
-                    _isBehindScheduleBannerDismissed) ...[
+                    _bannerDismissed(challenge)) ...[
                   // Collapsed bar: user never loses access to adjust plan
                   _buildCollapsedBehindBar(context, challenge),
                   const SizedBox(height: 20),
@@ -354,14 +376,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     String locale,
   ) {
     final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.controlSurface,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        border: Border.all(color: AppColors.mistGray),
-      ),
+    return SoftCard(
+      gradient: true,
+      padding: const EdgeInsets.all(22),
       child: Column(
         children: [
           const Icon(Icons.event_available_rounded,
@@ -407,14 +424,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     String locale,
   ) {
     final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.controlSurface,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        border: Border.all(color: AppColors.ink, width: 1.5),
-      ),
+    return SoftCard(
+      gradient: true,
+      padding: const EdgeInsets.all(22),
       child: Column(
         children: [
           const Icon(Icons.stars_rounded, color: AppColors.ink, size: 38),
@@ -432,7 +444,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           const SizedBox(height: 6),
           Text(
-            '${AppDateUtils.formatDate(challenge.startDate, locale)} • ${AppDateUtils.formatDate(challenge.endDate, locale)}',
+            '${AppDateUtils.formatDate(challenge.startDate, locale)} – ${AppDateUtils.formatDate(challenge.endDate, locale)}',
             style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
           ),
           if (_nextKhatmahNote() case final note?) ...[
@@ -488,14 +500,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget _buildExpiredCard(
       BuildContext context, Challenge challenge, bool isAr) {
     final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.controlSurface,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        border: Border.all(color: AppColors.mistGray, width: 1.0),
-      ),
+    return SoftCard(
+      gradient: true,
+      padding: const EdgeInsets.all(22),
       child: Column(
         children: [
           const Icon(Icons.history_edu_rounded, color: AppColors.ink, size: 36),
@@ -536,14 +543,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Widget _buildCollapsedBehindBar(BuildContext context, Challenge challenge) {
     final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.only(left: 14, right: 4, top: 2, bottom: 2),
-      decoration: BoxDecoration(
-        color: AppColors.controlSurface,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        border: Border.all(color: AppColors.mistGray),
-      ),
+    return SoftCard(
+      padding: const EdgeInsetsDirectional.only(start: 16, end: 4, top: 4, bottom: 4),
       child: Row(
         children: [
           const Icon(Icons.schedule_rounded, color: AppColors.dustyGreen, size: 16),
@@ -570,7 +571,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             color: AppColors.bodyGray,
             onPressed: () {
               setState(() {
-                _isBehindScheduleBannerDismissed = false;
+                _setBannerDismissed(challenge, false);
               });
             },
           ),

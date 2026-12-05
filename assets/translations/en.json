@@ -171,8 +171,12 @@
     "reading_time_pages": "{} pages • {}",
     "length_days": "Khatmah in {}",
     "past_partial": "{} of {}",
-    "all_title": "ALL KHATMAHS",
-    "not_finished": "Not finished"
+    "all_title": "All khatmahs",
+    "not_finished": "Not finished",
+    "of_quran": "of the Quran",
+    "juz_read": "{} of 30 juz read",
+    "stat_pages": "Pages read",
+    "restarted_early": "{} restarted early"
   },
   "day_detail": {
     "portion_title": "Day {} Portion",

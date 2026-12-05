@@ -6,7 +6,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/reading_format.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../domain/entities/day_portion.dart';
+import '../../../../core/widgets/pull_down_sheet.dart';
 import 'reading_plan.dart';
 
 class DayDetailSheet extends StatelessWidget {
@@ -70,14 +72,8 @@ class DayDetailSheet extends StatelessWidget {
     bool showReadingPlan = true,
     int totalDays = 7,
   }) {
-    return showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-      ),
+    return showPullDownSheet(
+      context,
       builder: (_) => DayDetailSheet(
         portion: portion,
         portionDate: portionDate,
@@ -109,127 +105,100 @@ class DayDetailSheet extends StatelessWidget {
 
     return SingleChildScrollView(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Drag handle
-            Center(
-              child: Container(
-                width: 32,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.mistGray,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const SheetHandle(),
             const SizedBox(height: 18),
 
-            // Header
+            // Which day, and its state in one pill or word.
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Text(
-                    LocaleKeys.common.day_x_of_n.tr(args: [portion.dayNumber.toString(), totalDays.toString()]),
-                    style: AppTypography.appBarTitle(AppColors.signalBlack, isAr),
+                    LocaleKeys.common.day_x_of_n.tr(args: [
+                      portion.dayNumber.toString(),
+                      totalDays.toString(),
+                    ]),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isCompleted
-                        ? AppColors.secondaryNeutral
-                        : (isToday ? AppColors.ink : AppColors.controlSurface),
-                    borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                    border: Border.all(
-                      color: isCompleted || isToday
-                          ? AppColors.ink
-                          : AppColors.mistGray,
-                    ),
-                  ),
-                  child: Text(
-                    isCompleted
-                        ? LocaleKeys.common.completed_check.tr()
-                        : (isToday
-                            ? LocaleKeys.common.today.tr()
-                            : (isMissed
-                                ? LocaleKeys.common.missed.tr()
-                                : AppDateUtils.formatShortDate(portionDate, locale))),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: isToday && !isCompleted
-                          ? AppColors.buttonText
-                          : (isMissed && !isCompleted
-                              ? AppColors.textMuted
-                              : AppColors.ink),
-                      fontSize: 11,
+                if (isCompleted)
+                  SoftPill(LocaleKeys.common.completed_check.tr(), strong: false)
+                else if (isToday)
+                  SoftPill(LocaleKeys.common.today.tr())
+                else
+                  Text(
+                    isMissed
+                        ? LocaleKeys.common.missed.tr()
+                        : AppDateUtils.formatShortDate(portionDate, locale),
+                    style: const TextStyle(
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
                     ),
                   ),
-                ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
 
-            // Portions display
             Text(
               primaryRange,
               style: isAr
-                  ? AppTypography.arabicSurahTitle(AppColors.ink, 24)
-                  : theme.textTheme.headlineMedium?.copyWith(
-                      color: AppColors.signalBlack,
+                  ? AppTypography.arabicSurahTitle(AppColors.signalBlack, 24)
+                  : const TextStyle(
+                      fontSize: 24,
                       fontWeight: FontWeight.w700,
+                      color: AppColors.signalBlack,
+                      height: 1.2,
                     ),
             ),
             if (secondaryRange.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
                 secondaryRange,
-                style: isAr
-                    ? theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textMuted,
-                      )
-                    : AppTypography.scholarlyQuote(AppColors.textMuted, false).copyWith(
-                        fontSize: 15,
-                        fontStyle: FontStyle.normal,
-                      ),
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  color: AppColors.textMuted,
+                ),
               ),
             ],
             const SizedBox(height: 18),
 
-            // Info rows
-            _buildInfoRow(
-              context,
-              label: LocaleKeys.common.surahs.tr(),
-              value: ReadingFormat.surahs(portion.surahCount),
-            ),
-            const Divider(height: 18),
-            _buildInfoRow(
-              context,
-              label: LocaleKeys.day_detail.pages_label.tr(),
-              value:
-                  '${ReadingFormat.pages(portion.pageCount)} (${LocaleKeys.common.page_range.tr(args: [
-                        portion.startPage.toString(),
-                        portion.endPage.toString()
-                      ])})',
-            ),
-            const Divider(height: 18),
-            _buildInfoRow(
-              context,
-              label: LocaleKeys.day_detail.reading_time.tr(),
-              value: ReadingFormat.duration(portion.estimatedMinutes),
-            ),
-            const Divider(height: 18),
-            _buildInfoRow(
-              context,
-              label: LocaleKeys.day_detail.scheduled_date.tr(),
-              value: AppDateUtils.formatDate(portionDate, locale),
+            // Pages, time and date at a glance.
+            SoftCard(
+              gradient: true,
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _stat(
+                    LocaleKeys.common.page_range.tr(args: [
+                      portion.startPage.toString(),
+                      portion.endPage.toString(),
+                    ]),
+                    ReadingFormat.pages(portion.pageCount),
+                  ),
+                  _stat(
+                    ReadingFormat.duration(portion.estimatedMinutes),
+                    LocaleKeys.day_detail.reading_time.tr(),
+                  ),
+                  _stat(
+                    AppDateUtils.formatShortDate(portionDate, locale),
+                    LocaleKeys.day_detail.scheduled_date.tr(),
+                  ),
+                ],
+              ),
             ),
             if (portion.isCompleted && portion.completedAt != null) ...[
-              const Divider(height: 18),
+              const SizedBox(height: 12),
               _buildInfoRow(
                 context,
                 label: LocaleKeys.day_detail.completed_on.tr(),
@@ -237,7 +206,7 @@ class DayDetailSheet extends StatelessWidget {
               ),
             ],
             if (portion.isAdjusted) ...[
-              const Divider(height: 18),
+              const SizedBox(height: 12),
               _buildInfoRow(
                 context,
                 label: LocaleKeys.day_detail.schedule_status.tr(),
@@ -245,7 +214,7 @@ class DayDetailSheet extends StatelessWidget {
               ),
             ],
             if (rescheduledToDay != null && !isCompleted) ...[
-              const Divider(height: 18),
+              const SizedBox(height: 12),
               _buildInfoRow(
                 context,
                 label: LocaleKeys.day_detail.schedule_status.tr(),
@@ -325,6 +294,29 @@ class DayDetailSheet extends StatelessWidget {
       ),
     );
   }
+
+  /// A value over its small label, a third of the row.
+  Widget _stat(String value, String label) => Expanded(
+        child: Column(
+          children: [
+            Text(
+              value,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.signalBlack,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+            ),
+          ],
+        ),
+      );
 
   Widget _buildInfoRow(
     BuildContext context, {

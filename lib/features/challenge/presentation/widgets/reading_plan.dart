@@ -4,6 +4,7 @@ import '../../../../core/constants/quran_data.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../domain/entities/day_portion.dart';
 
 /// The day's portion split into five roughly equal parts (one per prayer).
@@ -106,9 +107,9 @@ class ReadingPlan extends StatelessWidget {
         Container(
           decoration: boxed
               ? BoxDecoration(
-                  color: AppColors.controlSurface,
-                  borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                  border: Border.all(color: AppColors.mistGray),
+                  color: AppColors.paper,
+                  borderRadius: BorderRadius.circular(AppColors.listRadius),
+                  border: Border.all(color: AppColors.secondaryNeutral),
                 )
               : null,
           clipBehavior: boxed ? Clip.antiAlias : Clip.none,
@@ -116,7 +117,7 @@ class ReadingPlan extends StatelessWidget {
             children: [
               for (final part in parts) ...[
                 if (part.index > 0 || !boxed)
-                  const Divider(height: 1, color: AppColors.mistGray),
+                  const Divider(height: 1, color: AppColors.secondaryNeutral),
                 _PartRow(
                   key: ValueKey('reading_part_${part.index}'),
                   label: _labelFor(part.index, parts.length),
@@ -126,7 +127,7 @@ class ReadingPlan extends StatelessWidget {
                   surah: _surahSpan(part, isAr),
                   isDone: read.contains(part.index),
                   onTap: interactive ? () => onToggle!(part.index) : null,
-                  horizontalPadding: boxed ? 12 : 0,
+                  horizontalPadding: boxed ? 14 : 0,
                 ),
               ],
             ],
@@ -162,16 +163,15 @@ class _PartRow extends StatelessWidget {
 
     Widget leading;
     if (isDone) {
-      leading = const Icon(
-        Icons.check_circle_rounded,
-        size: 22,
-        color: AppColors.dustyGreen,
-      );
+      leading = const RoundMark(icon: Icons.check_rounded, filled: true, size: 26);
     } else if (interactive) {
-      leading = const Icon(
-        Icons.radio_button_unchecked_rounded,
-        size: 22,
-        color: AppColors.secondaryBorder,
+      leading = Container(
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.mistGray, width: 1.5),
+        ),
       );
     } else {
       leading = const Icon(
@@ -197,8 +197,8 @@ class _PartRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                SizedBox(width: 26, child: Center(child: leading)),
-                const SizedBox(width: 10),
+                SizedBox(width: 28, child: Center(child: leading)),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,7 +207,7 @@ class _PartRow extends StatelessWidget {
                       Text(
                         label,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: isDone
                               ? AppColors.textMuted
                               : AppColors.signalBlack,

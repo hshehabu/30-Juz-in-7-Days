@@ -13,8 +13,8 @@ import '../notifiers/challenge_notifier.dart';
 import '../notifiers/challenge_providers.dart';
 import '../widgets/circular_progress_badge.dart';
 import '../widgets/lifetime_stats_card.dart';
-import '../widgets/mosque_silhouette_painter.dart';
 import '../widgets/portion_actions.dart';
+import '../../../../core/widgets/soft_ui.dart';
 
 enum DayStatus { completed, today, upcoming, missed }
 
@@ -48,6 +48,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
   late JourneyStep _currentStep;
   bool _openedFromHome = false;
   final Set<String> _expandedCycleIds = <String>{};
+  final Set<DateTime> _openFolds = <DateTime>{};
 
   @override
   void initState() {
@@ -176,7 +177,11 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         appBar: _buildAppBar(context, isAr),
         body: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
-              20, 14, 20, 14 + MediaQuery.paddingOf(context).bottom),
+            20,
+            14,
+            20,
+            14 + MediaQuery.paddingOf(context).bottom,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -262,8 +267,9 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                   const SizedBox(height: 2),
                   Text(
                     switch (ref.read(challengeStateProvider).challenge) {
-                      final c? => LocaleKeys.progress.length_days
-                          .tr(args: [ReadingFormat.days(c.totalDays)]),
+                      final c? => LocaleKeys.progress.length_days.tr(
+                        args: [ReadingFormat.days(c.totalDays)],
+                      ),
                       null => '',
                     },
                     maxLines: 1,
@@ -286,6 +292,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             child: Tooltip(
               message: LocaleKeys.progress.plan_details.tr(),
               child: InkWell(
+                key: const Key('journey_full_plan_button'),
                 onTap: () {
                   setState(() {
                     _currentStep = JourneyStep.whereAmIInThePlan;
@@ -365,465 +372,165 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
   }) {
     // Same count as the Today header: days after today.
     final daysRemaining = challenge.daysRemaining;
+    final quranPercent = challenge.isAllPortionsCompleted
+        ? 100
+        : challenge.totalPages == 0
+        ? 0
+        : (challenge.pagesRead * 100 ~/ challenge.totalPages).clamp(0, 99);
+    final daysLeft = daysRemaining > 1
+        ? LocaleKeys.progress.days_remaining_count.tr(
+            args: [ReadingFormat.days(daysRemaining)],
+          )
+        : daysRemaining == 1
+        ? LocaleKeys.progress.day_remaining_single.tr()
+        : LocaleKeys.progress.ends_today.tr();
+    final daysRead = LocaleKeys.progress.days_read.tr(
+      args: ['$completedCount', ReadingFormat.days(challenge.totalDays)],
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 1. Warm Hero Greeting Card with Mosque Silhouette & Tappable Current Cycle Card
-        Container(
-          width: double.infinity,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFFAF7EE), Color(0xFFF4EFE3), Color(0xFFEFF5F1)],
-            ),
-            borderRadius: BorderRadius.circular(AppColors.standardRadius),
-            border: Border.all(color: const Color(0xFFE4DDD0)),
-          ),
-          child: Stack(
-            children: [
-              // Mosque Skyline Silhouette Graphic
-              Positioned(
-                right: isAr ? null : 0,
-                left: isAr ? 0 : null,
-                bottom: 0,
-                top: 0,
-                child: IgnorePointer(
-                  child: Transform.flip(
-                    flipX: isAr,
-                    child: SizedBox(
-                      width: 275,
-                      child: CustomPaint(
-                        painter: MosqueSilhouettePainter(
-                          color: const Color(0xFFD6C8AF),
-                        ),
-                      ),
-                    ),
-                  ),
+        // This khatmah at a glance; a tap opens the full Journey.
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const Key('journey_summary_card'),
+            onTap: () =>
+                setState(() => _currentStep = JourneyStep.whereAmIInThePlan),
+            borderRadius: BorderRadius.circular(20),
+            child: Ink(
+              padding: const EdgeInsets.fromLTRB(16, 16, 10, 16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [Color(0xFFEFF6F2), Color(0xFFF8F5EC)],
                 ),
+                borderRadius: BorderRadius.circular(20),
               ),
-
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Row(
+                children: [
+                  // How much of the Quran is actually read: pages, bookmarks
+                  // and sittings included, not days ticked off.
+                  CircularProgressBadge(
+                    completed: quranPercent,
+                    total: 100,
+                    centerLabel: '$quranPercent%',
+                    // Just the share read; the card says what of.
+                    sublabel: '',
+                    size: 68,
+                    strokeWidth: 6.0,
+                    progressColor: AppColors.dustyGreenDark,
+                    trackColor: Colors.white,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                LocaleKeys.progress.greeting_assalamu_alaikum
-                                    .tr(),
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.signalBlack,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                LocaleKeys.progress.greeting_keep_going.tr(),
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w400,
-                                  color: AppColors.secondaryText,
-                                ),
-                              ),
-                            ],
+                        Text(
+                          LocaleKeys.progress.current_cycle.tr(),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.signalBlack,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        // Intuitive top-right navigation indicator chip
-                        InkWell(
-                          onTap: () {
-                            setState(() {
-                              _currentStep = JourneyStep.whereAmIInThePlan;
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(
-                            AppColors.standardRadius,
+                        const SizedBox(height: 4),
+                        Text(
+                          LocaleKeys.progress.juz_read.tr(
+                            args: ['${challenge.juzRead}'],
                           ),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.paper.withValues(alpha: 0.95),
-                              borderRadius: BorderRadius.circular(
-                                AppColors.standardRadius,
-                              ),
-                              border: Border.all(
-                                color: const Color(0xFFC3D8CE),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.04),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  LocaleKeys.progress.plan_details.tr(),
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.dustyGreenDark,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 13,
-                                  color: AppColors.dustyGreenDark,
-                                ),
-                              ],
-                            ),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.dustyGreenDark,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          challenge.isAllPortionsCompleted
+                              ? daysRead
+                              : '$daysRead · $daysLeft',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.secondaryText,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-
-                    // Tappable Current Cycle Card (Answers "Where am I in the plan?" when clicked)
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _currentStep = JourneyStep.whereAmIInThePlan;
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(
-                        AppColors.standardRadius,
-                      ),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.paper,
-                          borderRadius: BorderRadius.circular(
-                            AppColors.standardRadius,
-                          ),
-                          border: Border.all(color: AppColors.mistGray),
-                        ),
-                        child: Row(
-                          children: [
-                            // Circular Progress Ring (e.g. 5/7 Today)
-                            CircularProgressBadge(
-                              completed: completedCount,
-                              total: challenge.totalDays,
-                              sublabel: LocaleKeys.progress.stat_portions.tr(),
-                              size: 70,
-                              strokeWidth: 6.0,
-                              progressColor: AppColors.dustyGreenDark,
-                              trackColor: AppColors.secondaryNeutral,
-                            ),
-                            const SizedBox(width: 16),
-
-                            // Right Details Column
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        LocaleKeys.progress.current_cycle.tr(),
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.signalBlack,
-                                        ),
-                                      ),
-                                      // Status Pill Badge
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFEAF2EE),
-                                          borderRadius: BorderRadius.circular(
-                                            AppColors.standardRadius,
-                                          ),
-                                          border: Border.all(
-                                            color: const Color(0xFFC3D8CE),
-                                          ),
-                                        ),
-                                        child: Text(
-                                          challenge.isAllPortionsCompleted
-                                              ? LocaleKeys.common.completed.tr()
-                                              : LocaleKeys.progress.in_progress
-                                                    .tr(),
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.dustyGreenDark,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${AppDateUtils.formatShortDate(challenge.startDate, locale)} – ${AppDateUtils.formatShortDate(challenge.endDate, locale)}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w400,
-                                      color: AppColors.secondaryText,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-
-                                  // Linear progress bar
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      AppColors.standardRadius,
-                                    ),
-                                    child: LinearProgressIndicator(
-                                      value: challenge.completionPercentage
-                                          .clamp(0.0, 1.0),
-                                      minHeight: 6,
-                                      backgroundColor:
-                                          AppColors.secondaryNeutral,
-                                      valueColor:
-                                          const AlwaysStoppedAnimation<Color>(
-                                            AppColors.dustyGreenDark,
-                                          ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-
-                                  // Days remaining label
-                                  Text(
-                                    daysRemaining > 1
-                                        ? LocaleKeys
-                                              .progress
-                                              .days_remaining_count
-                                              .tr(
-                                                args: [
-                                                  ReadingFormat.days(daysRemaining),
-                                                ],
-                                              )
-                                        : (daysRemaining == 1
-                                              ? LocaleKeys
-                                                    .progress
-                                                    .day_remaining_single
-                                                    .tr()
-                                              : LocaleKeys.progress.ends_today
-                                                    .tr()),
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.secondaryText,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.dustyGreenDark,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-        const SizedBox(height: 20),
-
-        // 2. Horizontal 7-Day Week / Cycle Strip
-        _buildHorizontalWeekStrip(challenge, currentDay, isAr, locale),
         const SizedBox(height: 26),
 
-        // 3. "Today's Journey" Section Header
         Text(
           LocaleKeys.progress.todays_journey.tr(),
           style: const TextStyle(
-            fontSize: 18,
+            fontSize: 17,
             fontWeight: FontWeight.w700,
             color: AppColors.signalBlack,
           ),
         ),
-        const SizedBox(height: 3),
-        Text(
-          LocaleKeys.progress.todays_journey_sub.tr(),
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w400,
-            color: AppColors.secondaryText,
+        const SizedBox(height: 10),
+
+        // Every day in one soft list; today is tinted.
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.paper,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.secondaryNeutral),
           ),
-        ),
-        const SizedBox(height: 14),
-
-        // 4. Portions List (Days 1 to 7) with prominent Today card
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: challenge.portions.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            final portion = challenge.portions[index];
-            final portionDate = challenge.dateForDay(index + 1);
-
-            DayStatus status;
-            if (portion.isCompleted) {
-              status = DayStatus.completed;
-            } else if (portion.dayNumber == currentDay && challenge.isActive) {
-              status = DayStatus.today;
-            } else if (portion.dayNumber < currentDay) {
-              status = DayStatus.missed;
-            } else {
-              status = DayStatus.upcoming;
-            }
-
-            return _buildStep1PortionCard(
-              context,
-              portion: portion,
-              portionDate: portionDate,
-              status: status,
-              isAr: isAr,
-              locale: locale,
-              onTap: () {
-                _openPortionDetail(context, portion, challenge);
-              },
-            );
-          },
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < challenge.portions.length; i++) ...[
+                if (i > 0)
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: 64,
+                    color: AppColors.secondaryNeutral,
+                  ),
+                _buildStep1PortionCard(
+                  context,
+                  portion: challenge.portions[i],
+                  portionDate: challenge.dateForDay(i + 1),
+                  status: challenge.portions[i].isCompleted
+                      ? DayStatus.completed
+                      : challenge.portions[i].dayNumber == currentDay &&
+                            challenge.isActive
+                      ? DayStatus.today
+                      : challenge.portions[i].dayNumber < currentDay
+                      ? DayStatus.missed
+                      : DayStatus.upcoming,
+                  isAr: isAr,
+                  locale: locale,
+                  onTap: () => _openPortionDetail(
+                    context,
+                    challenge.portions[i],
+                    challenge,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: 24),
       ],
     );
   }
 
-  /// Week strip: every day for a 7-day khatmah, otherwise a 7-day window
-  /// around today so it stays readable for long khatmahs.
-  Widget _buildHorizontalWeekStrip(
-    Challenge challenge,
-    int currentDay,
-    bool isAr,
-    String locale,
-  ) {
-    final window = visibleDayWindow(challenge.portions.length, currentDay);
-    return Row(
-      children: List.generate(window.length, (i) {
-        final index = window.first + i;
-        final portion = challenge.portions[index];
-        final portionDate = challenge.dateForDay(index + 1);
-        final isToday = challenge.isActive && portion.dayNumber == currentDay;
-        final isCompleted = portion.isCompleted;
-
-        final weekday = AppDateUtils.formatWeekday(portionDate, locale);
-        final shortDate = AppDateUtils.formatShortDate(portionDate, locale);
-
-        return Expanded(
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 2.5),
-            padding: EdgeInsets.symmetric(
-              vertical: isToday ? 8 : 6,
-              horizontal: 2,
-            ),
-            decoration: BoxDecoration(
-              color: isToday ? AppColors.dustyGreenDark : AppColors.paper,
-              borderRadius: BorderRadius.circular(AppColors.standardRadius),
-              border: Border.all(
-                color: isToday ? AppColors.dustyGreenDark : AppColors.mistGray,
-                width: 1.0,
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  weekday,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                    color: isToday ? Colors.white : AppColors.secondaryText,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  shortDate,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: isToday ? FontWeight.w600 : FontWeight.w400,
-                    color: isToday
-                        ? Colors.white.withValues(alpha: 0.9)
-                        : const Color(0xFF8A9C94),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
-
-                // Icon / Status indicator
-                if (isToday)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: Text(
-                      LocaleKeys.common.today.tr(),
-                      style: const TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.dustyGreenDark,
-                      ),
-                    ),
-                  )
-                else if (isCompleted)
-                  Container(
-                    width: 18,
-                    height: 18,
-                    decoration: const BoxDecoration(
-                      color: AppColors.dustyGreenDark,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.check,
-                      size: 12,
-                      color: Colors.white,
-                    ),
-                  )
-                else
-                  Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.mistGray, width: 1.5),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      }),
-    );
-  }
-
-  /// Step 1 Portion Card (with numbered circle on left and prominent Today focus)
+  /// One day: a round mark (number, or a check once read), what to read,
+  /// and when. Only today and missed days carry a word.
   Widget _buildStep1PortionCard(
     BuildContext context, {
     required DayPortion portion,
@@ -835,44 +542,41 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
   }) {
     final isToday = status == DayStatus.today;
     final isCompleted = status == DayStatus.completed;
+    final isMissed = status == DayStatus.missed;
 
-    // Card background & border
-    final bgColor = isToday ? const Color(0xFFF1F6F3) : AppColors.paper;
-    final borderColor = isToday ? AppColors.dustyGreenDark : AppColors.mistGray;
-    final borderWidth = isToday ? 1.5 : 1.0;
-
-    // Status Badge on the right
-    Widget statusBadge;
-    if (isCompleted) {
-      statusBadge = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEAF2EE),
-          borderRadius: BorderRadius.circular(AppColors.standardRadius),
-          border: Border.all(color: const Color(0xFFC3D8CE)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.check, size: 12, color: AppColors.dustyGreenDark),
-            const SizedBox(width: 4),
-            Text(
-              LocaleKeys.common.completed.tr(),
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.dustyGreenDark,
+    final Widget mark = Container(
+      width: 34,
+      height: 34,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: isToday || isCompleted
+            ? AppColors.dustyGreenDark
+            : const Color(0xFFF2F5F3),
+      ),
+      child: isCompleted
+          ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
+          : Text(
+              '${portion.dayNumber}',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: isToday
+                    ? Colors.white
+                    : isMissed
+                    ? AppColors.textMuted
+                    : AppColors.signalBlack,
               ),
             ),
-          ],
-        ),
-      );
-    } else if (isToday) {
-      statusBadge = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    );
+
+    Widget? trailing;
+    if (isToday) {
+      trailing = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         decoration: BoxDecoration(
           color: AppColors.dustyGreenDark,
-          borderRadius: BorderRadius.circular(AppColors.standardRadius),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
           LocaleKeys.common.today.tr(),
@@ -883,142 +587,54 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
           ),
         ),
       );
-    } else if (status == DayStatus.missed) {
-      statusBadge = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: AppColors.controlSurface,
-          borderRadius: BorderRadius.circular(AppColors.standardRadius),
-          border: Border.all(color: AppColors.mistGray),
-        ),
-        child: Text(
-          LocaleKeys.common.missed.tr(),
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            color: AppColors.secondaryText,
-          ),
-        ),
-      );
-    } else {
-      // Upcoming
-      statusBadge = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF7FAF8),
-          borderRadius: BorderRadius.circular(AppColors.standardRadius),
-          border: Border.all(color: AppColors.mistGray),
-        ),
-        child: Text(
-          LocaleKeys.common.upcoming.tr(),
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w400,
-            color: AppColors.secondaryText,
-          ),
+    } else if (isMissed) {
+      trailing = Text(
+        LocaleKeys.common.missed.tr(),
+        style: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textMuted,
         ),
       );
     }
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppColors.standardRadius),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(AppColors.standardRadius),
-          border: Border.all(color: borderColor, width: borderWidth),
-        ),
+        color: isToday ? const Color(0xFFF1F7F3) : null,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Row(
           children: [
-            // Left Numbered Circle
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isToday
-                    ? AppColors.dustyGreenDark
-                    : (isCompleted
-                          ? const Color(0xFFEAF2EE)
-                          : const Color(0xFFF5F8F6)),
-                border: Border.all(
-                  color: isToday
-                      ? AppColors.dustyGreenDark
-                      : (isCompleted
-                            ? const Color(0xFFBCCDC5)
-                            : AppColors.mistGray),
-                ),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '${portion.dayNumber}',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: isToday
-                      ? Colors.white
-                      : (isCompleted
-                            ? AppColors.dustyGreenDark
-                            : AppColors.signalBlack),
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-
-            // Middle: Date, Surah Range & Sub-details
+            mark,
+            const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    AppDateUtils.formatDate(portionDate, locale),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w400,
-                      color: Color(0xFF8A9C94),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
                     isAr ? portion.rangeDisplayAr : portion.rangeDisplay,
                     style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.signalBlack,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: isCompleted || isMissed
+                          ? AppColors.secondaryText
+                          : AppColors.signalBlack,
                       fontFamily: isAr ? 'Tajawal' : null,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${ReadingFormat.surahs(portion.surahCount)} • ${ReadingFormat.pagesAndTime(portion.pageCount, portion.estimatedMinutes)}',
+                    '${AppDateUtils.formatShortDate(portionDate, locale)} • '
+                    '${ReadingFormat.pagesAndTime(portion.pageCount, portion.estimatedMinutes)}',
                     style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.secondaryText,
+                      fontSize: 12,
+                      color: AppColors.textMuted,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-
-            // Right: Status badge & Chevron
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                statusBadge,
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: isToday
-                      ? AppColors.dustyGreenDark
-                      : const Color(0xFFB0BFB8),
-                ),
-              ],
-            ),
+            if (trailing != null) ...[const SizedBox(width: 8), trailing],
           ],
         ),
       ),
@@ -1048,39 +664,129 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     final numberOf = {
       for (var i = 0; i < chronological.length; i++) chronological[i].id: i + 1,
     };
+    // A khatmah left unfinished when a newer one began ends the day before
+    // that one, so the dates in the list don't overlap.
+    final endOf = <String, DateTime>{};
+    for (var i = 0; i < chronological.length; i++) {
+      final c = chronological[i];
+      var end = c.dateForDay(c.totalDays);
+      if (i + 1 < chronological.length && !c.isAllPortionsCompleted) {
+        final nextStart = chronological[i + 1].startDate;
+        final dayBefore = DateTime(
+          nextStart.year,
+          nextStart.month,
+          nextStart.day - 1,
+        );
+        if (dayBefore.isBefore(end)) {
+          end = dayBefore.isBefore(c.startDate) ? c.startDate : dayBefore;
+        }
+      }
+      endOf[c.id] = end;
+    }
     final newestFirst = chronological.reversed.toList();
     final currentId = ref.read(challengeStateProvider).challenge?.id;
+
+    // Started and left before reading anything.
+    bool earlyRestart(Challenge c) =>
+        c.id != currentId && !c.isAllPortionsCompleted && c.pagesRead == 0;
+    final byMonth = <DateTime, List<Challenge>>{};
+    for (final c in newestFirst) {
+      byMonth
+          .putIfAbsent(DateTime(c.startDate.year, c.startDate.month), () => [])
+          .add(c);
+    }
+    final months = byMonth.keys.toList();
+    Widget cycleRow(Challenge cycle) => _buildExpandableCycleCard(
+          context: context,
+          cycle: cycle,
+          cycleNumber: numberOf[cycle.id]!,
+          shownEnd: endOf[cycle.id]!,
+          isCurrent: cycle.id == currentId,
+          isExpanded: _expandedCycleIds.contains(cycle.id),
+          onToggle: () => _toggleCycleExpansion(cycle.id),
+          notifier: notifier,
+          isAr: isAr,
+          locale: locale,
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         LifetimeStatsCard(challenges: allChallenges),
-        const SizedBox(height: 22),
-        Text(
-          LocaleKeys.progress.all_title.tr(),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: AppColors.textMuted,
-                letterSpacing: 0.8,
-                fontWeight: FontWeight.w600,
-              ),
-        ),
-        const SizedBox(height: 8),
-        for (final cycle in newestFirst) ...[
-          _buildExpandableCycleCard(
-            context: context,
-            cycle: cycle,
-            cycleNumber: numberOf[cycle.id]!,
-            isCurrent: cycle.id == currentId,
-            isExpanded: _expandedCycleIds.contains(cycle.id),
-            onToggle: () => _toggleCycleExpansion(cycle.id),
-            notifier: notifier,
-            isAr: isAr,
-            locale: locale,
+        const SizedBox(height: 26),
+        SectionTitle(LocaleKeys.progress.all_title.tr()),
+        // By the month each began, newest first. Khatmahs left before any
+        // reading fold into one line per month.
+        for (final month in months) ...[
+          GroupLabel(AppDateUtils.formatMonthYear(month, locale)),
+          SoftGroup(
+            dividerIndent: 62,
+            children: [
+              for (final cycle in byMonth[month]!.where((c) => !earlyRestart(c)))
+                cycleRow(cycle),
+              if (byMonth[month]!.where(earlyRestart).toList()
+                  case final restarts when restarts.isNotEmpty) ...[
+                _restartsFold(
+                  key: Key('journey_restarts_${month.year}_${month.month}'),
+                  count: restarts.length,
+                  open: _openFolds.contains(month),
+                  onTap: () => setState(() {
+                    if (!_openFolds.remove(month)) _openFolds.add(month);
+                  }),
+                ),
+                if (_openFolds.contains(month))
+                  for (final cycle in restarts) cycleRow(cycle),
+              ],
+            ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 18),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 24),
       ],
+    );
+  }
+
+  /// "4 restarted early", opening to show them.
+  Widget _restartsFold({
+    required Key key,
+    required int count,
+    required bool open,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      key: key,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 34,
+              child: Center(
+                child: RoundMark(
+                    icon: Icons.replay_rounded, muted: true, size: 30),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                LocaleKeys.progress.restarted_early.tr(args: ['$count']),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
+            AnimatedRotation(
+              turns: open ? 0.5 : 0,
+              duration: const Duration(milliseconds: 220),
+              child: const Icon(Icons.keyboard_arrow_down_rounded,
+                  size: 20, color: AppColors.secondaryText),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1090,6 +796,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     required BuildContext context,
     required Challenge cycle,
     required int cycleNumber,
+    required DateTime shownEnd,
     required bool isCurrent,
     required bool isExpanded,
     required VoidCallback onToggle,
@@ -1109,28 +816,32 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     final String status = done
         ? LocaleKeys.common.completed.tr()
         : running
-            ? LocaleKeys.progress.in_progress.tr()
-            : upcoming
-                ? LocaleKeys.progress.not_started.tr()
-                : LocaleKeys.progress.not_finished.tr();
+        ? LocaleKeys.progress.in_progress.tr()
+        : upcoming
+        ? LocaleKeys.progress.not_started.tr()
+        : LocaleKeys.progress.not_finished.tr();
     final String? count = done || upcoming
         ? null
-        : LocaleKeys.progress.past_partial.tr(args: [
-            '${cycle.completedPortionsCount}',
-            ReadingFormat.days(cycle.totalDays),
-          ]);
+        : LocaleKeys.progress.past_partial.tr(
+            args: [
+              '${cycle.completedPortionsCount}',
+              ReadingFormat.days(cycle.totalDays),
+            ],
+          );
 
     final Widget mark = done
-        ? const Icon(Icons.check_circle_rounded,
-            size: 26, color: AppColors.dustyGreen)
+        ? const RoundMark(icon: Icons.check_rounded, filled: true, size: 34)
         : SizedBox.square(
-            dimension: 24,
+            dimension: 30,
             child: CircularProgressIndicator(
               value: cycle.totalPages == 0
                   ? 0
                   : cycle.pagesRead / cycle.totalPages,
-              strokeWidth: 3,
-              color: running ? AppColors.dustyGreenDark : AppColors.statusMissed,
+              strokeWidth: 3.5,
+              strokeCap: StrokeCap.round,
+              color: running
+                  ? AppColors.dustyGreenDark
+                  : AppColors.statusMissed,
               backgroundColor: AppColors.secondaryNeutral,
             ),
           );
@@ -1138,32 +849,27 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     return Container(
       key: Key('journey_cycle_${cycle.id}'),
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        border: Border.all(
-          color: isExpanded ? AppColors.dustyGreen : AppColors.mistGray,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
+      // Finished khatmahs are tinted, like today's row on the Journey.
+      color: done ? AppColors.softTint : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
             onTap: onToggle,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               child: Row(
                 children: [
-                  mark,
-                  const SizedBox(width: 12),
+                  SizedBox(width: 34, child: Center(child: mark)),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          LocaleKeys.progress.cycle_label
-                              .tr(args: [cycleNumber.toString()]),
+                          LocaleKeys.progress.cycle_label.tr(
+                            args: [cycleNumber.toString()],
+                          ),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: AppColors.signalBlack,
                             fontWeight: FontWeight.w700,
@@ -1171,10 +877,17 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          '${AppDateUtils.formatShortDate(cycle.startDate, locale)} – '
-                          '${AppDateUtils.formatShortDate(cycle.dateForDay(cycle.totalDays), locale)}',
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textMuted),
+                          AppDateUtils.dateOnly(shownEnd) ==
+                                  AppDateUtils.dateOnly(cycle.startDate)
+                              ? AppDateUtils.formatShortDate(
+                                  cycle.startDate,
+                                  locale,
+                                )
+                              : '${AppDateUtils.formatShortDate(cycle.startDate, locale)} – '
+                                    '${AppDateUtils.formatShortDate(shownEnd, locale)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -1194,8 +907,9 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                       if (count != null)
                         Text(
                           count,
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: AppColors.textMuted),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.textMuted,
+                          ),
                         ),
                     ],
                   ),
@@ -1228,7 +942,9 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 4),
+                          horizontal: 14,
+                          vertical: 4,
+                        ),
                         child: Column(
                           children: [
                             for (var i = 0; i < cycle.portions.length; i++) ...[
@@ -1285,8 +1001,9 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
       portion: portion,
       portionDate: cycle.dateForDay(portion.dayNumber),
       status: status,
-      movedTo:
-          status == DayStatus.missed ? cycle.rescheduledToDay(portion) : null,
+      movedTo: status == DayStatus.missed
+          ? cycle.rescheduledToDay(portion)
+          : null,
       isAr: isAr,
       locale: locale,
       onTap: () => _openPortionDetail(context, portion, cycle),
@@ -1309,63 +1026,25 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     final isCompleted = status == DayStatus.completed;
     final isMissed = status == DayStatus.missed;
 
-    final Widget indicator;
-    if (isCompleted) {
-      indicator = Container(
-        width: 18,
-        height: 18,
-        decoration: const BoxDecoration(
-          color: AppColors.dustyGreen,
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(Icons.check, size: 11, color: Colors.white),
-      );
-    } else if (isToday) {
-      indicator = Container(
-        width: 18,
-        height: 18,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: AppColors.dustyGreen, width: 2),
-        ),
-        alignment: Alignment.center,
-        child: Container(
-          width: 6,
-          height: 6,
-          decoration: const BoxDecoration(
-            color: AppColors.dustyGreen,
-            shape: BoxShape.circle,
-          ),
-        ),
-      );
-    } else if (movedTo != null) {
-      indicator = const SizedBox.square(
-        dimension: 18,
-        child: Icon(Icons.redo_rounded, size: 15, color: AppColors.textMuted),
-      );
-    } else {
-      indicator = Container(
-        width: 18,
-        height: 18,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: isMissed
-                ? AppColors.secondaryText.withValues(alpha: 0.4)
-                : AppColors.mistGray,
-            width: 1.5,
-          ),
-        ),
-      );
-    }
+    final Widget indicator = isCompleted
+        ? const RoundMark(icon: Icons.check_rounded, filled: true, size: 28)
+        : movedTo != null
+        ? const RoundMark(icon: Icons.redo_rounded, muted: true, size: 28)
+        : RoundMark(
+            text: '${portion.dayNumber}',
+            filled: isToday,
+            muted: isMissed,
+            size: 28,
+          );
 
     final String? tag = isToday
         ? LocaleKeys.common.today.tr()
         : movedTo != null
-            ? LocaleKeys.day_detail.rescheduled_to.tr(args: ['$movedTo'])
-            : null;
-    final dayLabel =
-        LocaleKeys.common.day_number.tr(args: ['${portion.dayNumber}']);
+        ? LocaleKeys.day_detail.rescheduled_to.tr(args: ['$movedTo'])
+        : null;
+    final dayLabel = LocaleKeys.common.day_number.tr(
+      args: ['${portion.dayNumber}'],
+    );
 
     return InkWell(
       onTap: onTap,
@@ -1374,7 +1053,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         child: Row(
           children: [
             indicator,
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1407,8 +1086,9 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
               children: [
                 Text(
                   ReadingFormat.pages(portion.pageCount),
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: AppColors.textMuted),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textMuted,
+                  ),
                 ),
                 if (tag != null)
                   Text(
@@ -1440,19 +1120,9 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
   ) {
     final theme = Theme.of(context);
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.controlSurface,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        border: Border.all(
-          color: challenge.isAllPortionsCompleted
-              ? AppColors.ink
-              : AppColors.mistGray,
-          width: challenge.isAllPortionsCompleted ? 1.5 : 1.0,
-        ),
-      ),
+    return SoftCard(
+      gradient: true,
+      padding: const EdgeInsets.all(22),
       child: Column(
         children: [
           Text(

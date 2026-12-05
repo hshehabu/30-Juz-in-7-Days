@@ -6,6 +6,7 @@ import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/reading_format.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
 import 'reading_plan.dart';
@@ -58,44 +59,32 @@ class PortionCard extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.paper,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
         border: Border.all(
-          color: isCompleted ? AppColors.dustyGreen : AppColors.mistGray,
-          width: 1.0,
+          color: isCompleted ? AppColors.dustyGreen : AppColors.secondaryNeutral,
         ),
       ),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Eyebrow label
+          // What this is, in one quiet line.
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(
-                child: Text(
-                  "${eyebrow ?? LocaleKeys.home.today_portion.tr()} • ${LocaleKeys.common.day_number.tr(args: [portion.dayNumber.toString()])}",
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    letterSpacing: 0.8,
-                    color: AppColors.textMuted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              SoftPill(
+                LocaleKeys.common.day_number
+                    .tr(args: [portion.dayNumber.toString()]),
+                strong: !isCompleted,
               ),
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.controlSurface,
-                  borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                  border: Border.all(color: AppColors.mistGray, width: 0.8),
-                ),
+              Flexible(
                 child: Text(
-                  ReadingFormat.surahs(portion.surahCount),
+                  eyebrow ?? LocaleKeys.home.today_portion.tr(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textMuted,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.bodyGray,
-                    fontSize: 11,
                   ),
                 ),
               ),
@@ -134,17 +123,15 @@ class PortionCard extends StatelessWidget {
           // Size of the day's reading: pages and realistic time
           Row(
             children: [
-              const Icon(Icons.auto_stories_outlined,
-                  size: 15, color: AppColors.textMuted),
-              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   [
                     if (Challenge.juzLabelFor(portion) case final juz?)
                       LocaleKeys.common.juz_label.tr(args: [juz]),
+                    ReadingFormat.surahs(portion.surahCount),
                     ReadingFormat.pagesAndTime(
                         portion.pageCount, portion.estimatedMinutes),
-                  ].join(' · '),
+                  ].join(' • '),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: AppColors.secondaryText,
                     fontWeight: FontWeight.w500,
@@ -177,7 +164,7 @@ class PortionCard extends StatelessWidget {
           if (showCompletionAction)
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: 50,
             child: isCompleted
                 ? OutlinedButton.icon(
                     onPressed: onUndoCompleted,
@@ -194,23 +181,12 @@ class PortionCard extends StatelessWidget {
                         fontSize: 14,
                       ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: AppColors.controlSurface,
-                      side: const BorderSide(color: AppColors.dustyGreen, width: 1.2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                      ),
-                    ),
+
                   )
                 : ElevatedButton.icon(
                     onPressed: onMarkCompleted,
                     icon: const Icon(Icons.check_rounded, size: 18),
                     label: Text(LocaleKeys.home.mark_as_completed.tr()),
-                    style: ElevatedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                      ),
-                    ),
                   ),
           ),
         ],
@@ -268,18 +244,13 @@ class PortionProgress extends StatelessWidget {
         if (onBookmark != null)
           SizedBox(
             width: double.infinity,
-            height: 44,
             child: OutlinedButton(
               key: const ValueKey('bookmark_button'),
               onPressed: onBookmark,
               style: OutlinedButton.styleFrom(
                 backgroundColor: AppColors.controlSurface,
-                foregroundColor: AppColors.dustyGreenDark,
-                side: const BorderSide(color: AppColors.secondaryBorder),
+                minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                ),
               ),
               child: Row(
                 children: [

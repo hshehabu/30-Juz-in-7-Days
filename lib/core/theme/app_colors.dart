@@ -49,7 +49,19 @@ class AppColors {
   static const Color statusMissed = Color(0xFF8A9C94);
   static const Color statusUpcoming = mistGray;
 
+  // Soft surfaces (the Journey page look)
+  static const Color softTint = Color(0xFFF1F7F3); // today's row
+  static const Color softMark = Color(0xFFF2F5F3); // round marks
+  static const LinearGradient softGradient = LinearGradient(
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
+    colors: [Color(0xFFEFF6F2), Color(0xFFF8F5EC)],
+  );
+
   // Geometry
-  static const double standardRadius = 4.8;
+  static const double standardRadius = 14;
+  static const double cardRadius = 20;
+  static const double listRadius = 18;
+  static const double sheetRadius = 24;
   static const double microRadius = 0.0;
 }

@@ -11,6 +11,8 @@ import '../../../../core/utils/reading_format.dart';
 import '../../../../core/constants/khatmah_plan.dart';
 import '../../../../core/constants/quran_data.dart';
 import '../../../../core/widgets/app_confirmation_sheet.dart';
+import '../../../../core/widgets/pull_down_sheet.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../../challenge/presentation/notifiers/challenge_providers.dart';
 
 class OnboardingFlowPage extends ConsumerStatefulWidget {
@@ -223,8 +225,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.controlSurface,
-                        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                        border: Border.all(color: AppColors.secondaryBorder),
+                        borderRadius: BorderRadius.circular(AppColors.cardRadius),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -335,41 +336,6 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 24),
-
-                  // Hadith reference banner
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.controlSurface,
-                      borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                      border: Border.all(color: AppColors.mistGray),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          LocaleKeys.onboarding.hadith_quote.tr(),
-                          style: AppTypography.scholarlyQuote(
-                            AppColors.ink,
-                            true,
-                          ).copyWith(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            fontStyle: FontStyle.normal,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          LocaleKeys.onboarding.hadith_ref.tr(),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.secondaryText,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   const Spacer(),
                   const SizedBox(height: 16),
 
@@ -436,22 +402,22 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
                         color: isToday
-                            ? AppColors.paper
+                            ? AppColors.softTint
                             : AppColors.controlSurface,
                         borderRadius: BorderRadius.circular(AppColors.standardRadius),
                         border: Border.all(
                           color: isToday
-                              ? AppColors.ink
-                              : AppColors.mistGray,
-                          width: isToday ? 1.5 : 1.0,
+                              ? AppColors.dustyGreenDark
+                              : Colors.transparent,
+                          width: 1.5,
                         ),
                       ),
                       child: Row(
                         children: [
                           Icon(
                             isToday
-                                ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_off_rounded,
+                                ? Icons.check_circle_rounded
+                                : Icons.circle_outlined,
                             color: isToday
                                 ? AppColors.ink
                                 : AppColors.secondaryText,
@@ -491,22 +457,22 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
                         color: !isToday
-                            ? AppColors.paper
+                            ? AppColors.softTint
                             : AppColors.controlSurface,
                         borderRadius: BorderRadius.circular(AppColors.standardRadius),
                         border: Border.all(
                           color: !isToday
-                              ? AppColors.ink
-                              : AppColors.mistGray,
-                          width: !isToday ? 1.5 : 1.0,
+                              ? AppColors.dustyGreenDark
+                              : Colors.transparent,
+                          width: 1.5,
                         ),
                       ),
                       child: Row(
                         children: [
                           Icon(
                             !isToday
-                                ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_off_rounded,
+                                ? Icons.check_circle_rounded
+                                : Icons.circle_outlined,
                             color: !isToday
                                 ? AppColors.ink
                                 : AppColors.secondaryText,
@@ -583,11 +549,11 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
           width: 96,
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
           decoration: BoxDecoration(
-            color: selected ? AppColors.secondaryNeutral : AppColors.paper,
+            color: selected ? AppColors.softTint : AppColors.controlSurface,
             borderRadius: BorderRadius.circular(AppColors.standardRadius),
             border: Border.all(
-              color: selected ? AppColors.ink : AppColors.mistGray,
-              width: selected ? 1.5 : 1,
+              color: selected ? AppColors.dustyGreenDark : Colors.transparent,
+              width: 1.5,
             ),
           ),
           child: Column(
@@ -680,8 +646,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: AppColors.controlSurface,
-                      borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                      border: Border.all(color: AppColors.mistGray),
+                      borderRadius: BorderRadius.circular(AppColors.cardRadius),
                     ),
                     child: Text(
                       LocaleKeys.onboarding.duration_per_day.tr(args: [
@@ -713,14 +678,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 
   Future<void> _pickCustomDays() async {
-    final result = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+    final result = await showPullDownSheet<int>(
+      context,
       builder: (_) => _CustomDaysSheet(initial: _selectedDays),
     );
     if (result != null && mounted) setState(() => _selectedDays = result);
@@ -764,11 +723,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
                         color: AppColors.controlSurface,
-                        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                        border: Border.all(
-                          color: AppColors.mistGray,
-                          width: 1.0,
-                        ),
+                        borderRadius: BorderRadius.circular(AppColors.cardRadius),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -803,7 +758,6 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                             decoration: BoxDecoration(
                               color: AppColors.paper,
                               borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                              border: Border.all(color: AppColors.secondaryBorder),
                             ),
                             child: Text(
                               AppDateUtils.formatTimeOfDay(_selectedReminderTime, context.locale.languageCode),
@@ -824,8 +778,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: AppColors.controlSurface,
-                      borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                      border: Border.all(color: AppColors.mistGray),
+                      borderRadius: BorderRadius.circular(AppColors.cardRadius),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -907,9 +860,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: AppColors.paper,
-                      borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                      border: Border.all(color: AppColors.mistGray),
+                      gradient: AppColors.softGradient,
+                      borderRadius: BorderRadius.circular(AppColors.cardRadius),
                     ),
                     child: Column(
                       children: [
@@ -1034,30 +986,15 @@ class _CustomDaysSheetState extends State<_CustomDaysSheet> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.mistGray,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+              SheetHeader(
+                title: LocaleKeys.onboarding.duration_custom_title.tr(),
               ),
-              const SizedBox(height: 16),
-              Text(
-                LocaleKeys.onboarding.duration_custom_title.tr(),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppColors.signalBlack,
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               TextField(
                 key: const ValueKey('duration_custom_field'),
                 controller: _controller,

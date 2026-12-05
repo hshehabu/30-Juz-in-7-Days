@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../localization/locale_keys.g.dart';
 import '../theme/app_colors.dart';
+import 'soft_ui.dart';
 
 /// Time and date choosers as bottom sheets, in place of the system popups,
 /// so every choice in the app opens the same way.
@@ -15,9 +16,6 @@ class PickerSheets {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (_) => child,
     );
   }
@@ -65,32 +63,13 @@ class _SheetFrame extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.mistGray,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            if (title != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                title!,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppColors.signalBlack,
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-            ],
-            const SizedBox(height: 8),
+            SheetHeader(title: title),
+            const SizedBox(height: 10),
             child,
             if (actions.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -137,8 +116,12 @@ class _TimeSheetState extends State<_TimeSheet> {
           ),
         ),
       ],
-      child: SizedBox(
+      child: Container(
         height: 200,
+        decoration: BoxDecoration(
+          color: AppColors.controlSurface,
+          borderRadius: BorderRadius.circular(AppColors.listRadius),
+        ),
         child: CupertinoTheme(
           data: const CupertinoThemeData(
             textTheme: CupertinoTextThemeData(

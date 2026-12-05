@@ -279,7 +279,7 @@ void main() {
     test('Arabic notifications use Arabic text and ranges', () {
       final copy = NotificationCopy.of('ar');
       expect(copy.portionBody(3, 'يونس ← النحل', from: 208, to: 281),
-          'اليوم 3 · الصفحات 208–281 · يونس ← النحل');
+          'اليوم 3 · الصفحات \u2066208–281\u2069 · يونس ← النحل');
       expect(NotificationCopy.of('en').portionTitle, contains('Portion'));
     });
   });

@@ -5,11 +5,12 @@ import 'package:flutter/services.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/reading_format.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
+import '../../../../core/widgets/pull_down_sheet.dart';
 import '../../domain/entities/plan_adjuster.dart';
 
 /// "Catch up" as a bottom sheet. The unread pages come already shared out
@@ -31,14 +32,8 @@ class AdjustPlanSheet extends StatefulWidget {
     required Challenge challenge,
     required void Function(List<DayPortion> updatedPortions) onConfirm,
   }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+    return showPullDownSheet<void>(
+      context,
       builder: (_) => AdjustPlanSheet(challenge: challenge, onConfirm: onConfirm),
     );
   }
@@ -59,7 +54,13 @@ class AdjustPlanSheet extends StatefulWidget {
       start = prev = d;
     }
     parts.add(start == prev ? '$start' : '$start–$prev');
-    return parts.join(isAr ? '، ' : ', ');
+    // Ranges stay left to right inside Arabic text ("2–4", not "4–2").
+    if (isAr) {
+      return parts
+          .map((r) => r.contains('–') ? '\u2066$r\u2069' : r)
+          .join('، ');
+    }
+    return parts.join(', ');
   }
 
   @override
@@ -145,32 +146,14 @@ class _AdjustPlanSheetState extends State<AdjustPlanSheet> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.mistGray,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    LocaleKeys.adjust_plan.title.tr(),
-                    style: AppTypography.appBarTitle(AppColors.signalBlack, isAr),
-                  ),
-                ),
-                _StatusPill(left: _left, total: _total),
-              ],
+            SheetHeader(
+              title: LocaleKeys.adjust_plan.title.tr(),
+              trailing: _StatusPill(left: _left, total: _total),
             ),
             if (even.missedDays.isNotEmpty) ...[
               const SizedBox(height: 4),
@@ -189,16 +172,22 @@ class _AdjustPlanSheetState extends State<AdjustPlanSheet> {
                     ?.copyWith(color: AppColors.textMuted),
               ),
             ],
-            const SizedBox(height: 12),
-            const Divider(height: 1, color: AppColors.secondaryNeutral),
+            const SizedBox(height: 14),
+            // The days in one soft box.
             Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                children: rows,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.controlSurface,
+                  borderRadius: BorderRadius.circular(AppColors.listRadius),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(12, 6, 14, 6),
+                  children: rows,
+                ),
               ),
             ),
-            const Divider(height: 1, color: AppColors.secondaryNeutral),
             if (current?.clearsProgress ?? false) ...[
               const SizedBox(height: 8),
               Text(
@@ -218,26 +207,12 @@ class _AdjustPlanSheetState extends State<AdjustPlanSheet> {
                       onPressed: _isEven ? null : _evenOut,
                       icon: const Icon(Icons.balance_rounded, size: 18),
                       label: Text(LocaleKeys.adjust_plan.even_out.tr()),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppColors.standardRadius),
-                        ),
-                      ),
                     ),
                   )
                 else
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppColors.standardRadius),
-                        ),
-                      ),
                       child: Text(LocaleKeys.adjust_plan.cancel.tr()),
                     ),
                   ),
@@ -251,13 +226,6 @@ class _AdjustPlanSheetState extends State<AdjustPlanSheet> {
                             widget.onConfirm(current.portions);
                             Navigator.of(context).pop();
                           },
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(AppColors.standardRadius),
-                      ),
-                    ),
                     child: Text(LocaleKeys.adjust_plan.apply_plan.tr()),
                   ),
                 ),
@@ -270,25 +238,17 @@ class _AdjustPlanSheetState extends State<AdjustPlanSheet> {
   }
 
   Widget _nothingToAdjust(BuildContext context) {
-    final theme = Theme.of(context);
-    final isAr = AppLanguage.isArabic(context);
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              LocaleKeys.adjust_plan.concluded_title.tr(),
-              style: AppTypography.appBarTitle(AppColors.signalBlack, isAr),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              LocaleKeys.adjust_plan.concluded_desc.tr(),
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.bodyGray, height: 1.45),
+            SheetHeader(
+              title: LocaleKeys.adjust_plan.concluded_title.tr(),
+              subtitle: LocaleKeys.adjust_plan.concluded_desc.tr(),
             ),
             const SizedBox(height: 16),
             ElevatedButton(
@@ -324,7 +284,6 @@ class _StatusPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -389,36 +348,23 @@ class _DayRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          SizedBox(
-            width: 84,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  LocaleKeys.common.day_number.tr(args: [dayNumber.toString()]),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: AppColors.signalBlack,
-                    fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  dateLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: small?.copyWith(
-                    color: isToday ? AppColors.dustyGreenDark : null,
-                    fontWeight: isToday ? FontWeight.w700 : null,
-                  ),
-                ),
-              ],
+          Semantics(
+            label: LocaleKeys.common.day_number.tr(args: [dayNumber.toString()]),
+            excludeSemantics: true,
+            child: RoundMark(
+              text: '$dayNumber',
+              filled: isToday,
+              size: 32,
             ),
           ),
           Expanded(
             child: onChanged == null
-                ? Text(
-                    LocaleKeys.adjust_plan.pages_short
-                        .tr(args: [firstPage.toString(), lastPage.toString()]),
-                    style: small,
+                ? Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 14),
+                    child: Text(
+                      '$dateLabel · ${LocaleKeys.adjust_plan.pages_short.tr(args: [firstPage.toString(), lastPage.toString()])}',
+                      style: small,
+                    ),
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -446,9 +392,12 @@ class _DayRow extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Text(
-                          LocaleKeys.adjust_plan.pages_short.tr(
-                              args: [firstPage.toString(), lastPage.toString()]),
-                          style: small?.copyWith(fontSize: 11),
+                          '$dateLabel · ${LocaleKeys.adjust_plan.pages_short.tr(args: [firstPage.toString(), lastPage.toString()])}',
+                          style: small?.copyWith(
+                            fontSize: 11.5,
+                            color: isToday ? AppColors.dustyGreenDark : null,
+                            fontWeight: isToday ? FontWeight.w600 : null,
+                          ),
                         ),
                       ),
                     ],

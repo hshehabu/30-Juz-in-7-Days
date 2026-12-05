@@ -9,6 +9,9 @@ class CircularProgressBadge extends StatelessWidget {
   final int completed;
   final int total;
   final String sublabel;
+
+  /// Text in the middle; defaults to "completed/total".
+  final String? centerLabel;
   final double size;
   final double strokeWidth;
   final Color progressColor;
@@ -19,6 +22,7 @@ class CircularProgressBadge extends StatelessWidget {
     required this.completed,
     required this.total,
     required this.sublabel,
+    this.centerLabel,
     this.size = 72,
     this.strokeWidth = 6.0,
     this.progressColor = AppColors.dustyGreenDark,
@@ -49,30 +53,38 @@ class CircularProgressBadge extends StatelessWidget {
                 trackColor: trackColor,
               ),
             ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '$completed/$total',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.signalBlack,
-                    height: 1.1,
-                  ),
+            // The label always fits inside the ring.
+            Padding(
+              padding: EdgeInsets.all(strokeWidth + 8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      centerLabel ?? '$completed/$total',
+                      style: TextStyle(
+                        fontSize: sublabel.isEmpty ? 18 : 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.signalBlack,
+                        height: 1.1,
+                      ),
+                    ),
+                    if (sublabel.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        sublabel,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.secondaryText,
+                          height: 1.0,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  sublabel,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.secondaryText,
-                    height: 1.0,
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),

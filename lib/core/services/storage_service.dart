@@ -261,6 +261,16 @@ class StorageService {
   /// outside the widget tree (and in background isolates).
   String get languageCode => _prefs.getString(_keyLanguageCode) ?? 'en';
 
+  /// The "behind schedule" banner folded away for a khatmah at a given
+  /// number of missed days ("id:missed"). It opens again when more days
+  /// are missed.
+  String? get behindBannerDismissedFor =>
+      _prefs.getString('behind_banner_dismissed');
+
+  Future<bool> setBehindBannerDismissedFor(String? token) => token == null
+      ? _prefs.remove('behind_banner_dismissed')
+      : _prefs.setString('behind_banner_dismissed', token);
+
   Future<bool> setLanguageCode(String code) {
     return _prefs.setString(_keyLanguageCode, code);
   }

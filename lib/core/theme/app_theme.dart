@@ -29,9 +29,9 @@ class AppTheme {
         elevation: 0,
         color: AppColors.paper,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppColors.standardRadius),
+          borderRadius: BorderRadius.circular(AppColors.cardRadius),
           side: const BorderSide(
-            color: AppColors.mistGray,
+            color: AppColors.secondaryNeutral,
             width: 1,
           ),
         ),
@@ -55,28 +55,30 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           elevation: 0,
           shadowColor: Colors.transparent,
-          backgroundColor: AppColors.dustyGreen,
+          backgroundColor: AppColors.dustyGreenDark,
           foregroundColor: AppColors.buttonText,
           disabledBackgroundColor: AppColors.controlSurface,
           disabledForegroundColor: AppColors.secondaryText,
+          minimumSize: const Size(0, 50),
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppColors.standardRadius),
           ),
           textStyle: const TextStyle(
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
         ),
       ),
 
-      // Secondary CTA button: Light sage neutral (#E4ECE7), dark text, muted border
+      // Secondary button: a soft sage fill, no border
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           elevation: 0,
-          backgroundColor: AppColors.controlSurface,
-          foregroundColor: AppColors.secondaryText,
-          side: const BorderSide(color: AppColors.secondaryBorder, width: 1),
+          backgroundColor: AppColors.secondaryNeutral,
+          foregroundColor: AppColors.dustyGreenDark,
+          side: BorderSide.none,
+          minimumSize: const Size(0, 50),
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppColors.standardRadius),
@@ -104,18 +106,17 @@ class AppTheme {
         backgroundColor: AppColors.paper,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppColors.standardRadius),
-          side: const BorderSide(color: AppColors.mistGray, width: 1),
+          borderRadius: BorderRadius.circular(AppColors.sheetRadius),
         ),
       ),
 
-      // Bottom Sheets: Clean flat surface with subtle radius
+      // Bottom sheets: rounded, borderless
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.paper,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-          side: BorderSide(color: AppColors.mistGray, width: 1),
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppColors.sheetRadius)),
         ),
       ),
 
@@ -154,7 +155,7 @@ class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.standardRadius),
-          borderSide: const BorderSide(color: AppColors.mistGray),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.standardRadius),

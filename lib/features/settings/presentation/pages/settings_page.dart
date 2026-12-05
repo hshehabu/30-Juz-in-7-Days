@@ -11,6 +11,7 @@ import '../../../../core/widgets/picker_sheets.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/widgets/app_confirmation_sheet.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../../challenge/domain/entities/challenge.dart';
 import '../../../backup/backup_actions.dart';
 import '../../../challenge/presentation/notifiers/challenge_providers.dart';
@@ -141,93 +142,66 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
 
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-      ),
       backgroundColor: AppColors.paper,
       builder: (ctx) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  LocaleKeys.settings.choose_language.tr(),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.signalBlack,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                ...AppLanguage.supportedLocales.map((locale) {
-                  final isSelected = locale.languageCode == currentCode;
-                  final name =
-                      AppLanguage.languageNames[locale.languageCode] ??
-                      locale.languageCode;
-                  return Semantics(
-                    selected: isSelected,
-                    button: true,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(
-                        AppColors.standardRadius,
-                      ),
-                      onTap: () async {
-                        Navigator.of(ctx).pop();
-                        if (!isSelected) {
-                          await AppLanguage.switchLanguage(context, locale);
-                        }
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.secondaryNeutral
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(
-                            AppColors.standardRadius,
-                          ),
-                          border: Border.all(
-                            color: isSelected
-                                ? AppColors.secondaryBorder
-                                : AppColors.mistGray,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              isSelected
-                                  ? Icons.check_circle_rounded
-                                  : Icons.radio_button_unchecked_rounded,
-                              color: isSelected
-                                  ? AppColors.ink
-                                  : AppColors.textMuted,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                name,
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(
-                                      fontWeight: isSelected
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                      color: AppColors.signalBlack,
+                SheetHeader(title: LocaleKeys.settings.choose_language.tr()),
+                const SizedBox(height: 16),
+                SoftGroup(
+                  children: [
+                    for (final locale in AppLanguage.supportedLocales)
+                      Builder(builder: (_) {
+                        final isSelected = locale.languageCode == currentCode;
+                        final name =
+                            AppLanguage.languageNames[locale.languageCode] ??
+                                locale.languageCode;
+                        return Semantics(
+                          selected: isSelected,
+                          button: true,
+                          child: InkWell(
+                            onTap: () async {
+                              Navigator.of(ctx).pop();
+                              if (!isSelected) {
+                                await AppLanguage.switchLanguage(
+                                    context, locale);
+                              }
+                            },
+                            child: Container(
+                              color: isSelected ? AppColors.softTint : null,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 14),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      name,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.signalBlack,
+                                      ),
                                     ),
+                                  ),
+                                  if (isSelected)
+                                    const RoundMark(
+                                      icon: Icons.check_rounded,
+                                      filled: true,
+                                      size: 24,
+                                    ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
+                          ),
+                        );
+                      }),
+                  ],
+                ),
               ],
             ),
           ),
@@ -423,11 +397,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             const SizedBox(height: 8),
             _card(
               ListTile(
-                leading: const Icon(
-                  Icons.translate_rounded,
-                  color: AppColors.ink,
-                  size: 20,
-                ),
+                leading: _lead(Icons.translate_rounded),
                 title: Text(
                   LocaleKeys.settings.app_language.tr(),
                   style: theme.textTheme.titleSmall?.copyWith(
@@ -454,13 +424,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             // Section 3: Current Khatmah Info & Management
             _sectionLabel(context, LocaleKeys.settings.management_section.tr()),
             const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.paper,
-                borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                border: Border.all(color: AppColors.mistGray),
-              ),
+            SoftCard(
+              gradient: true,
               child: challenge != null
                   ? Column(
                       children: [
@@ -472,7 +437,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                           ),
                           theme,
                         ),
-                        const Divider(height: 18),
+                        const SizedBox(height: 12),
                         _buildInfoItem(
                           LocaleKeys.settings.ends.tr(),
                           AppDateUtils.formatDateWithYear(
@@ -481,7 +446,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                           ),
                           theme,
                         ),
-                        const Divider(height: 18),
+                        const SizedBox(height: 12),
                         _buildInfoItem(
                           LocaleKeys.settings.progress_label.tr(),
                           challenge.isExpired
@@ -511,7 +476,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                                       )),
                           theme,
                         ),
-                        const Divider(height: 18),
+                        const SizedBox(height: 12),
                         _buildInfoItem(
                           LocaleKeys.progress.stat_khatmahs.tr(),
                           state.completedKhatmahCount.toString(),
@@ -558,11 +523,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 children: [
                   ListTile(
                     key: const Key('settings_reading_plan'),
-                    leading: const Icon(
-                      Icons.view_agenda_outlined,
-                      color: AppColors.ink,
-                      size: 20,
-                    ),
+                    leading: _lead(Icons.view_agenda_outlined),
                     title: Text(
                       LocaleKeys.reading.picker_title.tr(),
                       style: theme.textTheme.titleSmall?.copyWith(
@@ -613,11 +574,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                   Builder(
                     builder: (tileContext) => ListTile(
                       key: const Key('settings_save_backup_file'),
-                      leading: const Icon(
-                        Icons.save_alt_rounded,
-                        color: AppColors.ink,
-                        size: 20,
-                      ),
+                      leading: _lead(Icons.save_alt_rounded),
                       title: Text(
                         LocaleKeys.settings.save_backup_file.tr(),
                         style: theme.textTheme.titleSmall?.copyWith(
@@ -638,11 +595,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(
-                      Icons.restore_rounded,
-                      color: AppColors.ink,
-                      size: 20,
-                    ),
+                    leading: _lead(Icons.restore_rounded),
                     title: Text(
                       LocaleKeys.settings.import_backup.tr(),
                       style: theme.textTheme.titleSmall?.copyWith(
@@ -671,13 +624,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             // Section 6: About & Religious Basis
             _sectionLabel(context, LocaleKeys.settings.about_section.tr()),
             const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.paper,
-                borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                border: Border.all(color: AppColors.mistGray),
-              ),
+            SoftCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -724,7 +671,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
         text,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: AppColors.textMuted,
-          letterSpacing: 0.8,
+          letterSpacing: 0.6,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -735,13 +682,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     return Material(
       color: AppColors.paper,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        side: const BorderSide(color: AppColors.mistGray),
+        borderRadius: BorderRadius.circular(AppColors.listRadius),
+        side: const BorderSide(color: AppColors.secondaryNeutral),
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
     );
   }
+
+  /// A row's icon in a soft round mark.
+  Widget _lead(IconData icon) => RoundMark(icon: icon, size: 36);
 
   Widget _timeTile(
     BuildContext context, {
@@ -753,7 +703,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   }) {
     final theme = Theme.of(context);
     return ListTile(
-      leading: Icon(icon, size: 20, color: AppColors.ink),
+      leading: _lead(icon),
       title: Text(
         title,
         style: theme.textTheme.titleSmall?.copyWith(
@@ -783,8 +733,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       decoration: BoxDecoration(
         color: const Color(0xFFFBF1EC),
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        border: Border.all(color: AppColors.terracotta.withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -973,11 +922,10 @@ class _NextReminderRowState extends State<_NextReminderRow> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: AppColors.controlSurface,
-              borderRadius: BorderRadius.circular(AppColors.standardRadius),
-              border: Border.all(color: AppColors.mistGray),
+              color: AppColors.secondaryNeutral,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               _format(next, now),

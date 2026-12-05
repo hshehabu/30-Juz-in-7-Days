@@ -64,20 +64,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Step 1 Header & Greeting
+    // Step 1 header; no greeting, no week strip.
     expect(find.text('Your Journey'), findsOneWidget);
     expect(find.text('Khatmah in 7 days'), findsOneWidget);
-    expect(find.text('Assalamu Alaikum'), findsOneWidget);
-    expect(find.text('May Allah make it easy for you.'), findsOneWidget);
+    expect(find.text('Assalamu Alaikum'), findsNothing);
 
-    // Current Cycle Hero Card
+    // Summary card: the Quran actually read, and days done.
     expect(find.text('This khatmah'), findsOneWidget);
-    expect(find.text('In Progress'), findsOneWidget);
-    expect(find.text('2/7'), findsOneWidget); // 2 of 7 completed
+    expect(find.text('In Progress'), findsNothing);
+    expect(find.textContaining('%'), findsOneWidget); // the ring holds only the share
+    expect(find.textContaining('of 30 juz read'), findsOneWidget);
+    expect(find.textContaining('2 of 7 days read · '), findsOneWidget);
 
-    // Today's Journey Section Header
+    // Day by day, without the subtitle.
     expect(find.text('Day by day'), findsOneWidget);
-    expect(find.text('Every day of this khatmah, in mushaf order'), findsOneWidget);
+    expect(find.text('Every day of this khatmah, in mushaf order'), findsNothing);
 
     // Verify Surah ranges are visible
     expect(find.text('Al-Baqarah → An-Nisa'), findsOneWidget);
@@ -142,12 +143,11 @@ void main() {
 
     // Back to Step 1!
     expect(find.text('Your Journey'), findsOneWidget);
-    expect(find.text('Assalamu Alaikum'), findsOneWidget);
     expect(find.text('Day by day'), findsOneWidget);
   });
 
   testWidgets(
-      'Tapping "Full Plan →" opens the full Journey: every khatmah in one list, no month picker or calendar button',
+      'The full plan button opens the full Journey: every khatmah in one list, no month picker or calendar button',
       (tester) async {
     final now = DateTime.now();
     final challenge = Challenge(
@@ -180,9 +180,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Assalamu Alaikum greeting card has "Full Plan" chip affordance
-    expect(find.text('Full Plan'), findsOneWidget);
-    await tester.tap(find.text('Full Plan'));
+    // One way in from the app bar; the old "Full Plan" chip is gone.
+    expect(find.text('Full Plan'), findsNothing);
+    await tester.tap(find.byKey(const Key('journey_full_plan_button')));
     await tester.pumpAndSettle();
 
     // Now in Step 2:
@@ -190,7 +190,7 @@ void main() {
     expect(find.text('Khatmah 1'), findsOneWidget);
 
     // Plain status, no month picker, no calendar button.
-    expect(find.text('ALL KHATMAHS'), findsOneWidget);
+    expect(find.text('All khatmahs'), findsOneWidget);
     expect(find.text('In Progress'), findsOneWidget);
     expect(find.byKey(const Key('journey_prev_month_button')), findsNothing);
     expect(find.byIcon(Icons.calendar_today_rounded), findsNothing);

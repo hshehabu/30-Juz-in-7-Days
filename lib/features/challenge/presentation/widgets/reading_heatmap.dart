@@ -37,6 +37,7 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
     _anchor = _today;
   }
 
+
   int get _firstWeekday =>
       MaterialLocalizations.of(context).firstDayOfWeekIndex; // 0 = Sunday
 
@@ -122,7 +123,7 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
         return '${AppDateUtils.formatShortDate(start, _locale)} – '
             '${AppDateUtils.formatShortDate(end, _locale)}';
       case HeatmapPeriod.month:
-        return AppDateUtils.formatMonthYear(start, _locale);
+        return DateFormat('MMM y', _locale).format(start);
       case HeatmapPeriod.quarter:
         return LocaleKeys.activity.quarter_label.tr(args: [
           ((start.month - 1) ~/ 3 + 1).toString(),
@@ -174,67 +175,21 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
     return Container(
       key: const Key('reading_heatmap'),
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
       decoration: BoxDecoration(
         color: AppColors.controlSurface,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        border: Border.all(color: AppColors.mistGray),
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            LocaleKeys.activity.title.tr(),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: AppColors.textMuted,
-              letterSpacing: 0.8,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          // One strip: the periods, with the current one flanked by the
+          // periods before and after it.
+          _periodStrip(start, end),
           const SizedBox(height: 10),
-          _PeriodPicker(selected: _period, onSelect: _setPeriod),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              if (_period == HeatmapPeriod.all)
-                const SizedBox(width: 40, height: 40)
-              else
-              IconButton(
-                key: const Key('heatmap_prev'),
-                tooltip: LocaleKeys.activity.previous.tr(),
-                visualDensity: VisualDensity.compact,
-                onPressed: _canPrev ? () => _move(-1) : null,
-                icon: const Icon(Icons.chevron_left_rounded),
-                color: AppColors.dustyGreenDark,
-                disabledColor: AppColors.mistGray,
-              ),
-              Expanded(
-                child: Text(
-                  _title(start, end),
-                  key: const Key('heatmap_title'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: AppColors.signalBlack,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (_period == HeatmapPeriod.all)
-                const SizedBox(width: 40, height: 40)
-              else
-              IconButton(
-                key: const Key('heatmap_next'),
-                tooltip: LocaleKeys.activity.next.tr(),
-                visualDensity: VisualDensity.compact,
-                onPressed: _canNext ? () => _move(1) : null,
-                icon: const Icon(Icons.chevron_right_rounded),
-                color: AppColors.dustyGreenDark,
-                disabledColor: AppColors.mistGray,
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          GestureDetector(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: GestureDetector(
             behavior: HitTestBehavior.translucent,
             onHorizontalDragEnd: (d) {
               final v = d.primaryVelocity ?? 0;
@@ -267,8 +222,11 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
               ),
             ),
           ),
+          ),
           const SizedBox(height: 10),
-          Row(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
             children: [
               Expanded(
                 child: AnimatedSwitcher(
@@ -283,19 +241,89 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11.5,
                       color: _selected == null
                           ? AppColors.textMuted
                           : AppColors.signalBlack,
-                      fontWeight: FontWeight.w600,
+                      fontWeight:
+                          _selected == null ? FontWeight.w500 : FontWeight.w600,
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              const _Legend(),
+              // Not const: rebuilds with the language.
+              // ignore: prefer_const_constructors
+              _Legend(),
             ],
           ),
+          ),
         ],
+      ),
+    );
+  }
+
+
+  Widget _periodStrip(DateTime start, DateTime end) {
+    final labels = {
+      HeatmapPeriod.week: LocaleKeys.activity.week.tr(),
+      HeatmapPeriod.month: LocaleKeys.activity.month.tr(),
+      HeatmapPeriod.quarter: LocaleKeys.activity.quarter.tr(),
+      HeatmapPeriod.year: LocaleKeys.activity.year.tr(),
+      HeatmapPeriod.all: LocaleKeys.activity.all.tr(),
+    };
+    final chips = <Widget>[];
+    for (final p in HeatmapPeriod.values) {
+      if (p != _period) {
+        chips.add(_StripChip(
+          key: Key('heatmap_period_${p.name}'),
+          label: labels[p]!,
+          onTap: () => _setPeriod(p),
+        ));
+        continue;
+      }
+      if (p != HeatmapPeriod.all) {
+        chips.add(_StripChip(
+          key: const Key('heatmap_prev'),
+          label: '',
+          leading: Icons.chevron_left_rounded,
+          tooltip: LocaleKeys.activity.previous.tr(),
+          onTap: _canPrev ? () => _move(-1) : null,
+          tonal: true,
+        ));
+      }
+      chips.add(_StripChip(
+        chipKey: Key('heatmap_period_${p.name}'),
+        titleKey: const Key('heatmap_title'),
+        label: _title(start, end),
+        selected: true,
+        onTap: () {},
+      ));
+      if (p != HeatmapPeriod.all) {
+        chips.add(_StripChip(
+          key: const Key('heatmap_next'),
+          label: '',
+          trailing: Icons.chevron_right_rounded,
+          tooltip: LocaleKeys.activity.next.tr(),
+          onTap: _canNext ? () => _move(1) : null,
+          tonal: true,
+        ));
+      }
+    }
+    // Always whole: shrinks a little on narrow screens instead of being cut.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < chips.length; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              chips[i],
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -313,9 +341,9 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
 
   Widget _weekdayHeader({required String pattern}) {
     final style = TextStyle(
-      fontSize: 11,
+      fontSize: 10,
       color: AppColors.textMuted,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       fontFamily: DefaultTextStyle.of(context).style.fontFamily,
     );
     return Row(
@@ -342,14 +370,15 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
     return Column(
       children: [
         _weekdayHeader(pattern: 'EEE'),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Row(
           children: [
             for (final d in days)
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                  child: _dayCell(d, max, height: 60, showPages: true),
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: _dayCell(d, max,
+                      height: 40, showPages: true, radius: 10, bare: true),
                 ),
               ),
           ],
@@ -373,22 +402,25 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
       for (var d = start; !d.isAfter(end); d = DateTime(d.year, d.month, d.day + 1))
         widget.activity.pagesOn(d),
     ]);
+    // A calendar across the card: only days with reading get a colour,
+    // with their pages under the date.
     return Column(
       children: [
         _weekdayHeader(pattern: 'EEE'),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         for (final week in weeks)
           Padding(
-            padding: const EdgeInsets.only(bottom: 5),
+            padding: const EdgeInsets.only(bottom: 4),
             child: Row(
               children: [
                 for (final d in week)
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
                       child: d.month == start.month
-                          ? _dayCell(d, max, height: 42, showPages: true)
-                          : const SizedBox(height: 42),
+                          ? _dayCell(d, max,
+                              height: 36, showPages: true, radius: 10, bare: true)
+                          : const SizedBox(height: 36),
                     ),
                   ),
               ],
@@ -424,7 +456,7 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
     return LayoutBuilder(builder: (context, box) {
       const labelW = 30.0;
       const gap = 3.0;
-      final cell = ((box.maxWidth - labelW) / columns.length - gap).clamp(8.0, 22.0);
+      final cell = ((box.maxWidth - labelW) / columns.length - gap).clamp(8.0, 20.0);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -469,7 +501,7 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: gap),
                       child: !col[r].isBefore(start) && !col[r].isAfter(end)
-                          ? _dayCell(col[r], max, height: cell, width: cell, radius: 4)
+                          ? _dayCell(col[r], max, height: cell, width: cell, radius: 3)
                           : SizedBox.square(dimension: cell),
                     ),
                 ],
@@ -495,7 +527,7 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
     return LayoutBuilder(builder: (context, box) {
       final labelW = _locale == 'ar' ? 44.0 : 30.0;
       const gap = 2.0;
-      final cell = ((box.maxWidth - labelW) / 31 - gap).clamp(5.0, 18.0);
+      final cell = ((box.maxWidth - labelW) / 31 - gap).clamp(5.0, 10.0);
       return Column(
         children: [
           for (var m = 1; m <= 12; m++)
@@ -517,8 +549,8 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
                       padding: const EdgeInsetsDirectional.only(end: gap),
                       child: d <= DateTime(year, m + 1, 0).day
                           ? _dayCell(DateTime(year, m, d), max,
-                              height: cell * 1.25, width: cell, radius: 2)
-                          : SizedBox(width: cell, height: cell * 1.25),
+                              height: cell, width: cell, radius: 2)
+                          : SizedBox(width: cell, height: cell),
                     ),
                 ],
               ),
@@ -574,7 +606,7 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
                         day: DateTime(y, m, 1),
                         pages: widget.activity.pagesInMonth(y, m),
                         max: max,
-                        height: 26,
+                        height: 16,
                         isFuture: DateTime(y, m, 1).isAfter(_today),
                         isToday: y == _today.year && m == _today.month,
                         radius: 4,
@@ -595,8 +627,10 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
     double? width,
     bool showPages = false,
     double radius = 8,
+    bool bare = false,
   }) {
     return _cell(
+      bare: bare,
       key: Key('heatmap_day_${day.year}_${day.month}_${day.day}'),
       day: day,
       pages: widget.activity.pagesOn(day),
@@ -621,6 +655,7 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
     required bool isToday,
     String? label,
     double radius = 8,
+    bool bare = false,
   }) {
     final level = pages == 0 || max == 0 ? 0 : (pages * 4 / max).ceil().clamp(1, 4);
     final selected = _selected == day;
@@ -641,12 +676,15 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
           width: width,
           height: height,
           decoration: BoxDecoration(
-            color: isFuture
-                ? AppColors.secondaryNeutral.withValues(alpha: 0.4)
-                : _levelColor(level),
+            // Calendar days without reading are just their number.
+            color: bare && level == 0
+                ? Colors.transparent
+                : isFuture
+                    ? AppColors.secondaryNeutral.withValues(alpha: 0.4)
+                    : _levelColor(level),
             borderRadius: BorderRadius.circular(radius),
             border: selected
-                ? Border.all(color: AppColors.signalBlack, width: 2)
+                ? Border.all(color: AppColors.signalBlack, width: 1.5)
                 : isToday
                     ? Border.all(color: AppColors.dustyGreenDark, width: 1.5)
                     : null,
@@ -659,9 +697,9 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
                     Text(
                       label,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: bare ? 12 : 10,
                         height: 1.1,
-                        fontWeight: pages > 0 ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: pages > 0 ? FontWeight.w600 : FontWeight.w400,
                         color: isFuture
                             ? AppColors.mistGray
                             : pages > 0
@@ -669,12 +707,14 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
                                 : AppColors.textMuted,
                       ),
                     ),
-                    if (pages > 0 && height >= 40)
+                    // Pages read, small, under the date.
+                    if (bare && pages > 0)
                       Text(
                         '$pages',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 9,
                           height: 1.2,
+                          fontWeight: FontWeight.w600,
                           color: fg.withValues(alpha: 0.85),
                         ),
                       ),
@@ -687,9 +727,9 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
 }
 
 Color _levelColor(int level) => switch (level) {
-      0 => AppColors.secondaryNeutral,
-      1 => AppColors.dustyGreen.withValues(alpha: 0.28),
-      2 => AppColors.dustyGreen.withValues(alpha: 0.52),
+      0 => AppColors.secondaryNeutral.withValues(alpha: 0.7),
+      1 => AppColors.dustyGreen.withValues(alpha: 0.3),
+      2 => AppColors.dustyGreen.withValues(alpha: 0.55),
       3 => AppColors.dustyGreen.withValues(alpha: 0.8),
       _ => AppColors.dustyGreenDark,
     };
@@ -711,9 +751,9 @@ class _Legend extends StatelessWidget {
         const SizedBox(width: 4),
         for (var l = 0; l <= 4; l++)
           Container(
-            width: 10,
-            height: 10,
-            margin: const EdgeInsets.symmetric(horizontal: 1.5),
+            width: 8,
+            height: 8,
+            margin: const EdgeInsets.symmetric(horizontal: 1),
             decoration: BoxDecoration(
               color: _levelColor(l),
               borderRadius: BorderRadius.circular(2),
@@ -726,73 +766,89 @@ class _Legend extends StatelessWidget {
   }
 }
 
-class _PeriodPicker extends StatelessWidget {
-  final HeatmapPeriod selected;
-  final ValueChanged<HeatmapPeriod> onSelect;
+/// A chip in the period strip: a period to switch to, the chosen one
+/// (filled), or the period before or after it (with an arrow).
+class _StripChip extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final bool selected;
+  final bool tonal;
+  final IconData? leading;
+  final IconData? trailing;
+  final String? tooltip;
+  final Key? chipKey;
+  final Key? titleKey;
 
-  const _PeriodPicker({required this.selected, required this.onSelect});
+  const _StripChip({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+    this.tonal = false,
+    this.leading,
+    this.trailing,
+    this.tooltip,
+    this.chipKey,
+    this.titleKey,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final labels = {
-      HeatmapPeriod.week: LocaleKeys.activity.week.tr(),
-      HeatmapPeriod.month: LocaleKeys.activity.month.tr(),
-      HeatmapPeriod.quarter: LocaleKeys.activity.quarter.tr(),
-      HeatmapPeriod.year: LocaleKeys.activity.year.tr(),
-      HeatmapPeriod.all: LocaleKeys.activity.all.tr(),
-    };
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: AppColors.mistGray),
-      ),
-      child: Row(
-        children: [
-          for (final p in HeatmapPeriod.values)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: p == selected,
-                child: GestureDetector(
-                  key: Key('heatmap_period_${p.name}'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onSelect(p),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: p == selected
-                          ? AppColors.secondaryNeutral
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        labels[p]!,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: p == selected
-                              ? AppColors.dustyGreenDark
-                              : AppColors.secondaryText,
-                          fontWeight:
-                              p == selected ? FontWeight.w700 : FontWeight.w500,
-                          fontFamily:
-                              DefaultTextStyle.of(context).style.fontFamily,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+    final enabled = onTap != null;
+    final fg = selected
+        ? Colors.white
+        : !enabled
+            ? AppColors.mistGray
+            : tonal
+                ? AppColors.dustyGreenDark
+                : AppColors.secondaryText;
+    final style = TextStyle(
+      fontSize: 13,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+      color: fg,
+      fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+    );
+    Widget chip = Semantics(
+      button: true,
+      selected: selected,
+      enabled: enabled,
+      label: tooltip,
+      child: GestureDetector(
+        key: chipKey,
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled
+            ? () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              }
+            : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          height: 32,
+          padding: label.isEmpty
+              ? const EdgeInsets.symmetric(horizontal: 6)
+              : const EdgeInsets.symmetric(horizontal: 11),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.dustyGreenDark
+                : tonal
+                    ? AppColors.paper
+                    : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (leading != null) Icon(leading, size: 20, color: fg),
+              if (label.isNotEmpty)
+                Text(label, key: titleKey, maxLines: 1, style: style),
+              if (trailing != null) Icon(trailing, size: 20, color: fg),
+            ],
+          ),
+        ),
       ),
     );
+    return chip;
   }
 }

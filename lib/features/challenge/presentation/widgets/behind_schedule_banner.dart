@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/reading_format.dart';
+import '../../../../core/widgets/soft_ui.dart';
 
 class BehindScheduleBanner extends StatelessWidget {
   final int missedCount;
@@ -24,17 +25,7 @@ class BehindScheduleBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.controlSurface,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        border: Border.all(
-          color: AppColors.mistGray,
-          width: 1,
-        ),
-      ),
+    return SoftCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -76,22 +67,17 @@ class BehindScheduleBanner extends StatelessWidget {
               OutlinedButton(
                 onPressed: onContinueToday,
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                  ),
+                  backgroundColor: AppColors.paper,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
                 child: Text(LocaleKeys.home.catch_up.tr()),
               ),
               ElevatedButton(
                 onPressed: onAdjustPlan,
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                  ),
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
                 child: Text(LocaleKeys.home.adjust_plan.tr()),
               ),

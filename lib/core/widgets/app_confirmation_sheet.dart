@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../localization/app_language.dart';
 import '../localization/locale_keys.g.dart';
 import '../theme/app_colors.dart';
+import 'soft_ui.dart';
 import '../theme/app_typography.dart';
 
 /// Reusable minimal, sleek bottom sheet for confirming user actions across the app.
@@ -84,48 +85,30 @@ class AppConfirmationSheet extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.paper,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        border: Border(
-          top: BorderSide(color: AppColors.mistGray, width: 1),
-          left: BorderSide(color: AppColors.mistGray, width: 1),
-          right: BorderSide(color: AppColors.mistGray, width: 1),
-        ),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(AppColors.sheetRadius)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Sleek Drag Handle
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.mistGray,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
+              const SheetHandle(),
+              const SizedBox(height: 20),
 
               // Icon badge + Title
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Container(
-                    width: 42,
-                    height: 42,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
                       color: effectiveIconBg,
-                      borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                      border: Border.all(
-                        color: effectiveIconColor.withValues(alpha: 0.25),
-                        width: 1,
-                      ),
+                      shape: BoxShape.circle,
                     ),
                     child: Icon(
                       effectiveIcon,
@@ -142,7 +125,7 @@ class AppConfirmationSheet extends StatelessWidget {
                           : theme.textTheme.titleMedium?.copyWith(
                               color: AppColors.signalBlack,
                               fontWeight: FontWeight.w700,
-                              fontSize: 17,
+                              fontSize: 19,
                             ),
                     ),
                   ),
@@ -154,7 +137,7 @@ class AppConfirmationSheet extends StatelessWidget {
               Text(
                 message,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.bodyGray,
+                  color: AppColors.secondaryText,
                   height: 1.5,
                   fontSize: 14,
                 ),
@@ -174,20 +157,7 @@ class AppConfirmationSheet extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.of(context).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        side: const BorderSide(color: AppColors.mistGray),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                        ),
-                      ),
-                      child: Text(
-                        effectiveCancelLabel,
-                        style: const TextStyle(
-                          color: AppColors.bodyGray,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      child: Text(effectiveCancelLabel),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -197,13 +167,8 @@ class AppConfirmationSheet extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isDestructive
                             ? AppColors.terracotta
-                            : AppColors.ink,
+                            : AppColors.dustyGreenDark,
                         foregroundColor: AppColors.buttonText,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                        ),
                       ),
                       child: Text(
                         effectiveConfirmLabel,

@@ -82,11 +82,11 @@ class _WidgetCopy {
 
   static const ar = _WidgetCopy(
     dayOf: 'اليوم {d} من {n}',
-    pages: 'الصفحات {a}–{b}',
+    pages: 'الصفحات \u2066{a}–{b}\u2069',
     continueFrom: 'تابع من الصفحة {p}',
     pagesLeft: 'بقيت {p} صفحة',
     readToday: 'تمت قراءة ورد اليوم ✓',
-    next: 'التالي: الصفحات {a}–{b}',
+    next: 'التالي: الصفحات \u2066{a}–{b}\u2069',
     markDone: 'تمت القراءة',
     beginsSoon: 'ختمتك تبدأ قريباً',
     startsOn: 'تبدأ في {date}',

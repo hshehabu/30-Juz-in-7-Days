@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/localization/locale_keys.g.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/soft_ui.dart';
 import '../challenge/presentation/notifiers/challenge_providers.dart';
 
 /// Manual backup: save progress as a small JSON file through the system share
@@ -53,53 +54,63 @@ class BackupActions {
     return showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-      ),
       builder: (sheetContext) {
-        final theme = Theme.of(sheetContext);
+        Widget option(Key key, IconData icon, String label, VoidCallback go) =>
+            InkWell(
+              key: key,
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                go();
+              },
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    RoundMark(icon: icon, size: 36),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.signalBlack,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  LocaleKeys.settings.import_backup.tr(),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.signalBlack,
-                  ),
+                SheetHeader(
+                  title: LocaleKeys.settings.import_backup.tr(),
+                  subtitle: LocaleKeys.settings.import_warning.tr(),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  LocaleKeys.settings.import_warning.tr(),
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: AppColors.terracotta),
-                ),
-                const SizedBox(height: 8),
-                ListTile(
-                  key: const Key('restore_from_file'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.folder_open_rounded,
-                      color: AppColors.ink),
-                  title: Text(LocaleKeys.settings.restore_from_file.tr()),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    restoreFromFile(context, ref);
-                  },
-                ),
-                ListTile(
-                  key: const Key('restore_from_text'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.content_paste_rounded,
-                      color: AppColors.ink),
-                  title: Text(LocaleKeys.settings.restore_from_text.tr()),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    restoreFromText(context, ref);
-                  },
+                const SizedBox(height: 16),
+                SoftGroup(
+                  dividerIndent: 64,
+                  children: [
+                    option(
+                      const Key('restore_from_file'),
+                      Icons.folder_open_rounded,
+                      LocaleKeys.settings.restore_from_file.tr(),
+                      () => restoreFromFile(context, ref),
+                    ),
+                    option(
+                      const Key('restore_from_text'),
+                      Icons.content_paste_rounded,
+                      LocaleKeys.settings.restore_from_text.tr(),
+                      () => restoreFromText(context, ref),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -131,9 +142,6 @@ class BackupActions {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (_) => const _PasteBackupSheet(),
     );
     if (raw == null || raw.trim().isEmpty || !context.mounted) return;
@@ -192,30 +200,13 @@ class _PasteBackupSheetState extends State<_PasteBackupSheet> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.mistGray,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                LocaleKeys.settings.restore_from_text.tr(),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppColors.signalBlack,
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: 12),
+              SheetHeader(title: LocaleKeys.settings.restore_from_text.tr()),
+              const SizedBox(height: 14),
               TextField(
                 controller: _controller,
                 autofocus: true,
@@ -223,7 +214,6 @@ class _PasteBackupSheetState extends State<_PasteBackupSheet> {
                 minLines: 3,
                 decoration: InputDecoration(
                   hintText: LocaleKeys.settings.import_hint.tr(),
-                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 14),

@@ -202,7 +202,11 @@ class _ProgressKeys {
   final String length_days = 'progress.length_days';
   final String all_title = 'progress.all_title';
   final String not_finished = 'progress.not_finished';
+  final String of_quran = 'progress.of_quran';
+  final String juz_read = 'progress.juz_read';
   final String past_partial = 'progress.past_partial';
+  final String stat_pages = 'progress.stat_pages';
+  final String restarted_early = 'progress.restarted_early';
 }
 
 class _DayDetailKeys {

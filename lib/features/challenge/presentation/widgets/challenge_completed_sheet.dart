@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/pull_down_sheet.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../../../core/theme/app_typography.dart';
 
 /// The celebration when a khatmah is finished, as a bottom sheet. Closing it
@@ -32,14 +34,8 @@ class ChallengeCompletedSheet extends StatelessWidget {
     VoidCallback? onShare,
     String? nextNote,
   }) {
-    return showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+    return showPullDownSheet<bool>(
+      context,
       builder: (_) => ChallengeCompletedSheet(
         onStartAnother: onStartAnother,
         onDismiss: onDismiss,
@@ -68,34 +64,14 @@ class ChallengeCompletedSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.mistGray,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
+            const SheetHandle(),
+            const SizedBox(height: 22),
             Column(
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.controlSurface,
-                    borderRadius: BorderRadius.circular(
-                      AppColors.standardRadius,
-                    ),
-                    border: Border.all(color: AppColors.mistGray, width: 1.0),
-                  ),
-                  child: const Icon(
-                    Icons.check_rounded,
-                    color: AppColors.ink,
-                    size: 28,
-                  ),
+                const RoundMark(
+                  icon: Icons.check_rounded,
+                  filled: true,
+                  size: 60,
                 ),
                 const SizedBox(height: 14),
                 Text(
@@ -125,10 +101,7 @@ class ChallengeCompletedSheet extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.secondaryNeutral,
-                    borderRadius: BorderRadius.circular(
-                      AppColors.standardRadius,
-                    ),
-                    border: Border.all(color: AppColors.secondaryBorder),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
                     LocaleKeys.completion_dialog.badge.tr(),
@@ -165,11 +138,6 @@ class ChallengeCompletedSheet extends StatelessWidget {
             const SizedBox(height: 18),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
-              style: ElevatedButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                ),
-              ),
               child: Text(LocaleKeys.completion_dialog.start_another.tr()),
             ),
             if (onShare != null) ...[

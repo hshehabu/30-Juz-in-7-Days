@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../domain/entities/day_portion.dart';
 import '../notifiers/challenge_providers.dart';
 
@@ -100,43 +101,31 @@ class ReadingPlanPicker {
     return showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-      ),
       builder: (sheetContext) {
-        final theme = Theme.of(sheetContext);
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.signalBlack,
-                  ),
+                SheetHeader(title: title, subtitle: description),
+                const SizedBox(height: 16),
+                SoftGroup(
+                  children: [
+                    for (final tile in tiles)
+                      _OptionTile(
+                        key: ValueKey(tile.key),
+                        title: tile.title,
+                        subtitle: tile.subtitle,
+                        selected: tile.selected,
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          tile.onSelect?.call();
+                        },
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  description,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: AppColors.textMuted),
-                ),
-                const SizedBox(height: 14),
-                for (final tile in tiles)
-                  _OptionTile(
-                    key: ValueKey(tile.key),
-                    title: tile.title,
-                    subtitle: tile.subtitle,
-                    selected: tile.selected,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      tile.onSelect?.call();
-                    },
-                  ),
               ],
             ),
           ),
@@ -167,28 +156,12 @@ class _OptionTile extends StatelessWidget {
       selected: selected,
       button: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
         onTap: onTap,
         child: Container(
-          margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.secondaryNeutral : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppColors.standardRadius),
-            border: Border.all(
-              color: selected ? AppColors.secondaryBorder : AppColors.mistGray,
-            ),
-          ),
+          color: selected ? AppColors.softTint : null,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              Icon(
-                selected
-                    ? Icons.check_circle_rounded
-                    : Icons.radio_button_unchecked_rounded,
-                color: selected ? AppColors.ink : AppColors.textMuted,
-                size: 20,
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,10 +169,11 @@ class _OptionTile extends StatelessWidget {
                     Text(
                       title,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.signalBlack,
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       subtitle,
                       style: theme.textTheme.bodySmall
@@ -207,6 +181,14 @@ class _OptionTile extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(width: 12),
+              // A check on the chosen one only.
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 150),
+                opacity: selected ? 1 : 0,
+                child: const RoundMark(
+                    icon: Icons.check_rounded, filled: true, size: 24),
               ),
             ],
           ),

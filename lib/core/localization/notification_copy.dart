@@ -52,9 +52,9 @@ class NotificationCopy {
   static const NotificationCopy ar = NotificationCopy._(
     languageCode: 'ar',
     portionTitle: 'ورد اليوم من القرآن 📖',
-    portionBodyTemplate: 'اليوم {day} · الصفحات {from}–{to} · {range}',
+    portionBodyTemplate: 'اليوم {day} · الصفحات \u2066{from}–{to}\u2069 · {range}',
     followUpTitle: 'لم يكتمل ورد اليوم 🌙',
-    followUpBodyTemplate: 'اليوم {day} · الصفحات {from}–{to} · {range}',
+    followUpBodyTemplate: 'اليوم {day} · الصفحات \u2066{from}–{to}\u2069 · {range}',
     followUpPagesTemplate: 'بقيت {pages} صفحة · تابع من الصفحة {next}',
     habitTitle: 'وردك اليومي 📖',
     habitBody: '«أحبّ الأعمال إلى الله أدومها وإن قلّ» (البخاري 6464)',

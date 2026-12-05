@@ -7,6 +7,7 @@ import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_confirmation_sheet.dart';
 import '../../../../core/widgets/countdown_undo_toast.dart';
+import '../../../../core/widgets/soft_ui.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
 import '../notifiers/challenge_providers.dart';
@@ -56,34 +57,22 @@ class PortionActions {
     final result = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-      ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setLocal) {
           final theme = Theme.of(sheetContext);
           return SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 12),
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    LocaleKeys.home.bookmark_title.tr(),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.signalBlack,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    LocaleKeys.home.bookmark_desc
+                  SheetHeader(
+                    title: LocaleKeys.home.bookmark_title.tr(),
+                    subtitle: LocaleKeys.home.bookmark_desc
                         .tr(args: [first.toString(), last.toString()]),
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: AppColors.textMuted),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 22),
                   Center(
                     child: Text(
                       LocaleKeys.home.bookmark_page.tr(args: [page.toString()]),
@@ -151,11 +140,12 @@ class PortionActions {
                           onPressed: () => Navigator.of(sheetContext).pop(-1),
                           child: Text(LocaleKeys.home.bookmark_clear.tr()),
                         ),
-                      const Spacer(),
-                      ElevatedButton(
-                        key: const ValueKey('bookmark_save'),
-                        onPressed: () => Navigator.of(sheetContext).pop(page),
-                        child: Text(LocaleKeys.common.save.tr()),
+                      Expanded(
+                        child: ElevatedButton(
+                          key: const ValueKey('bookmark_save'),
+                          onPressed: () => Navigator.of(sheetContext).pop(page),
+                          child: Text(LocaleKeys.common.save.tr()),
+                        ),
                       ),
                     ],
                   ),
