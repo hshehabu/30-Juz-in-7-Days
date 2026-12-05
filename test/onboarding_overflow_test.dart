@@ -42,12 +42,9 @@ void main() {
     expect(find.text('Start a khatmah'), findsOneWidget);
     await tapText(tester, 'Start a khatmah');
 
-    // Length (7 days preselected)
-    expect(find.text('In how many days will you finish?'), findsOneWidget);
+    // Plan: length, dates and khatmahs on one page (7 days preselected)
+    expect(find.text('Plan your khatmah'), findsOneWidget);
     expect(find.byKey(const ValueKey('duration_per_day')), findsOneWidget);
-    await tapText(tester, 'Continue');
-
-    // Start date
     await tapText(tester, 'Continue');
 
     // Reminder time
@@ -58,7 +55,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Day 1 Portion'), findsOneWidget);
     expect(find.textContaining('Al-Baqarah → An-Nisa'), findsOneWidget);
-    expect(find.text('7 days'), findsOneWidget);
+    expect(find.text('7 days'), findsWidgets);
     expect(find.text('Start Khatmah'), findsOneWidget);
   });
 
@@ -73,11 +70,10 @@ void main() {
     expect(find.textContaining('About 21 pages a day'), findsOneWidget);
 
     await tapText(tester, 'Continue');
-    await tapText(tester, 'Continue');
     await tapText(tester, 'Review Plan');
 
     expect(tester.takeException(), isNull);
-    expect(find.text('30 days'), findsOneWidget);
+    expect(find.text('30 days'), findsWidgets);
     // Day 1 of a 30-day plan is Juz 1: Al-Fatihah to Al-Baqarah.
     expect(find.textContaining('Al-Fatihah → Al-Baqarah'), findsOneWidget);
   });
@@ -102,5 +98,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('duration_custom_field')), findsNothing);
     expect(find.text('20 days'), findsOneWidget);
+  });
+
+  testWidgets('three khatmahs in 30 days: 10 days each, carried to the review',
+      (tester) async {
+    await pumpOnboarding(tester);
+    await tapText(tester, 'Start a khatmah');
+
+    await tester.ensureVisible(find.byKey(const ValueKey('duration_30')));
+    await tester.tap(find.byKey(const ValueKey('duration_30')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await tester.ensureVisible(find.byKey(const ValueKey('plan_count_plus')));
+      await tester.tap(find.byKey(const ValueKey('plan_count_plus')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('3 khatmahs, 10 days each'), findsOneWidget);
+    // 10 days a khatmah: about 61 pages a day.
+    expect(find.textContaining('About 61 pages a day'), findsOneWidget);
+
+    await tapText(tester, 'Continue');
+    await tapText(tester, 'Review Plan');
+    expect(tester.takeException(), isNull);
+    expect(find.text('10 days each'), findsOneWidget);
+    expect(find.text('Khatmahs'), findsOneWidget);
+  });
+
+  testWidgets('fewer khatmahs is off when one would be over 60 days',
+      (tester) async {
+    await pumpOnboarding(tester);
+    await tapText(tester, 'Start a khatmah');
+    // One khatmah: no fewer possible.
+    final minus = tester.widget<IconButton>(
+        find.byKey(const ValueKey('plan_count_minus')));
+    expect(minus.onPressed, isNull);
   });
 }

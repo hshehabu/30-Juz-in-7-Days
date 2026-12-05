@@ -8,8 +8,6 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/soft_ui.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/reading_format.dart';
-import '../../../../core/widgets/app_confirmation_sheet.dart';
-import '../../../../core/widgets/countdown_undo_toast.dart';
 import '../../../backup/backup_actions.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
@@ -28,9 +26,13 @@ import '../widgets/share_actions.dart';
 class HomePage extends ConsumerStatefulWidget {
   final VoidCallback onStartNewKhatmah;
 
+  /// Put on Today's card so the quick tour can light it up.
+  final Key? todayCardKey;
+
   const HomePage({
     super.key,
     required this.onStartNewKhatmah,
+    this.todayCardKey,
   });
 
   @override
@@ -86,6 +88,12 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// With continuous khatmah on, says when the next one begins on its own.
   String? _nextKhatmahNote() {
     final state = ref.read(challengeStateProvider);
+    // In a series the next khatmah follows by itself.
+    final series = state.series;
+    if (series != null && series.hasNext) {
+      return LocaleKeys.home.series_next
+          .tr(args: ['${series.index + 1}', '${series.total}']);
+    }
     if (!state.autoContinue) return null;
     final challenge = state.challenge;
     if (challenge == null) return null;
@@ -195,7 +203,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     } else {
       final currentDay = challenge.currentDayNumber;
       final daysRemaining = challenge.daysRemaining;
-      subtitleText =
+      final series = state.series;
+      subtitleText = series != null
+          ? '${LocaleKeys.home.series_label.tr(args: ['${series.index}', '${series.total}'])} • ${LocaleKeys.common.day_x_of_n.tr(args: [currentDay.toString(), challenge.totalDays.toString()])}'
+          :
           '${LocaleKeys.common.day_x_of_n.tr(args: [currentDay.toString(), challenge.totalDays.toString()])} • ${daysRemaining == 0 ? LocaleKeys.progress.ends_today.tr() : LocaleKeys.progress.days_left.tr(args: [ReadingFormat.days(daysRemaining)])}';
     }
 
@@ -261,6 +272,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 _buildUpcomingCard(context, challenge, isAr, locale),
                 const SizedBox(height: 16),
                 PortionCard(
+                  key: widget.todayCardKey,
                   portion: todayPortion,
                   currentDayNumber: 0,
                   eyebrow: LocaleKeys.home.first_portion.tr(),
@@ -277,36 +289,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                     missedCount: challenge.missedPortionsCount,
                     missedPages: challenge.missedPagesCount,
                     daysRemaining: challenge.daysRemaining,
-                    onContinueToday: () async {
-                      final confirmed = await AppConfirmationSheet.show(
-                        context,
-                        title: LocaleKeys.confirmation.continue_today_title.tr(),
-                        message: LocaleKeys.confirmation.continue_today_desc.tr(),
-                        confirmLabel: LocaleKeys.home.catch_up.tr(),
-                        cancelLabel: LocaleKeys.common.cancel.tr(),
-                        icon: Icons.schedule_rounded,
-                        iconColor: AppColors.dustyGreen,
-                      );
-                      if (!confirmed || !context.mounted) return;
-
-                      setState(() {
-                        _setBannerDismissed(challenge, true);
-                      });
-                      _scrollController.animateTo(
-                        100.0,
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOut,
-                      );
-                      CountdownUndoToast.show(
-                        context,
-                        message: LocaleKeys.confirmation.continue_today_toast.tr(),
-                        undoLabel: LocaleKeys.confirmation.undo_action.tr(),
-                        onUndo: () {
-                          setState(() {
-                            _setBannerDismissed(challenge, false);
-                          });
-                        },
-                      );
+                    // Folds the banner away; the slim bar keeps it one tap
+                    // away, so no confirmation or undo is needed.
+                    onContinueToday: () {
+                      setState(() => _setBannerDismissed(challenge, true));
                     },
                     onAdjustPlan: () => _openAdjustPlan(challenge),
                   ),
@@ -320,6 +306,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
                 // Today's Portion Main Card
                 PortionCard(
+                  key: widget.todayCardKey,
                   portion: todayPortion,
                   currentDayNumber: displayDay,
                   onTogglePart: readingPlanOn

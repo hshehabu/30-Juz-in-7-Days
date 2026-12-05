@@ -18,6 +18,7 @@ import 'features/challenge/presentation/notifiers/challenge_state.dart';
 import 'features/home_widget/home_widget_service.dart';
 import 'features/navigation/main_navigation_shell.dart';
 import 'features/onboarding/presentation/pages/onboarding_flow_page.dart';
+import 'core/widgets/app_logo.dart';
 
 /// App-wide messenger so errors can be surfaced from any screen.
 final GlobalKey<ScaffoldMessengerState> appScaffoldMessengerKey =
@@ -174,7 +175,11 @@ class _ThirtyJuzAppState extends ConsumerState<ThirtyJuzApp>
         _showSnack(LocaleKeys.errors.generic.tr());
       }
       if (next.autoStartedNewCycle && !(prev?.autoStartedNewCycle ?? false)) {
-        _showSnack(LocaleKeys.settings.auto_continue_started.tr());
+        final series = next.series;
+        _showSnack(series != null
+            ? LocaleKeys.settings.series_started
+                .tr(args: ['${series.index}', '${series.total}'])
+            : LocaleKeys.settings.auto_continue_started.tr());
       }
       // Keep the home-screen widget in sync with every progress change.
       if (next.isInitialized && !identical(prev?.challenge, next.challenge)) {
@@ -226,30 +231,7 @@ class _SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppColors.standardRadius),
-              child: Image.asset(
-                'assets/images/app_logo.png',
-                width: 72,
-                height: 72,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    borderRadius:
-                        BorderRadius.circular(AppColors.standardRadius),
-                    color: AppColors.controlSurface,
-                    border: Border.all(color: AppColors.mistGray, width: 1.0),
-                  ),
-                  child: const Icon(
-                    Icons.auto_stories_rounded,
-                    color: AppColors.ink,
-                    size: 30,
-                  ),
-                ),
-              ),
-            ),
+            const AppLogo(size: 72),
             const SizedBox(height: 18),
             Text(
               LocaleKeys.common.app_name.tr(),

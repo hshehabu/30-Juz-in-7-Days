@@ -18,6 +18,7 @@ abstract class LocaleKeys {
   static const a11y = _A11yKeys();
   static const share = _ShareKeys();
   static const activity = _ActivityKeys();
+  static const tour = _TourKeys();
 }
 
 class _CommonKeys {
@@ -71,6 +72,22 @@ class _NavigationKeys {
 
 class _OnboardingKeys {
   const _OnboardingKeys();
+  final String welcome_point1 = 'onboarding.welcome_point1';
+  final String welcome_point2 = 'onboarding.welcome_point2';
+  final String welcome_point3 = 'onboarding.welcome_point3';
+  final String plan_title = 'onboarding.plan_title';
+  final String plan_desc = 'onboarding.plan_desc';
+  final String how_long = 'onboarding.how_long';
+  final String dates = 'onboarding.dates';
+  final String starts = 'onboarding.starts';
+  final String ends = 'onboarding.ends';
+  final String khatmahs = 'onboarding.khatmahs';
+  final String khatmahs_hint = 'onboarding.khatmahs_hint';
+  final String series_each = 'onboarding.series_each';
+  final String length_each = 'onboarding.length_each';
+  final String fewer_khatmahs = 'onboarding.fewer_khatmahs';
+  final String more_khatmahs = 'onboarding.more_khatmahs';
+  final String tap_to_change = 'onboarding.tap_to_change';
   final String step1_title = 'onboarding.step1_title';
   final String step1_tagline = 'onboarding.step1_tagline';
   final String hadith_quote = 'onboarding.hadith_quote';
@@ -108,6 +125,8 @@ class _OnboardingKeys {
 
 class _HomeKeys {
   const _HomeKeys();
+  final String series_label = 'home.series_label';
+  final String series_next = 'home.series_next';
   final String today_portion = 'home.today_portion';
   final String mark_as_completed = 'home.mark_as_completed';
   final String completed_status = 'home.completed_status';
@@ -277,6 +296,7 @@ class _CompletionDialogKeys {
 
 class _SettingsKeys {
   const _SettingsKeys();
+  final String series_started = 'settings.series_started';
   final String title = 'settings.title';
   final String notifications_section = 'settings.notifications_section';
   final String daily_reminder = 'settings.daily_reminder';
@@ -427,4 +447,26 @@ class _ActivityKeys {
   final String more = 'activity.more';
   final String previous = 'activity.previous';
   final String next = 'activity.next';
+}
+
+class _TourKeys {
+  const _TourKeys();
+  final String first_title = 'tour.first_title';
+  final String first_body = 'tour.first_body';
+  final String sittings_title = 'tour.sittings_title';
+  final String sittings_body = 'tour.sittings_body';
+  final String card_title = 'tour.card_title';
+  final String card_body = 'tour.card_body';
+  final String bookmark_title = 'tour.bookmark_title';
+  final String bookmark_body = 'tour.bookmark_body';
+  final String journey_title = 'tour.journey_title';
+  final String journey_body = 'tour.journey_body';
+  final String settings_title = 'tour.settings_title';
+  final String settings_body = 'tour.settings_body';
+  final String next = 'tour.next';
+  final String skip = 'tour.skip';
+  final String done = 'tour.done';
+  final String step = 'tour.step';
+  final String replay = 'tour.replay';
+  final String replay_desc = 'tour.replay_desc';
 }

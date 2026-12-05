@@ -16,9 +16,13 @@ import '../../../challenge/domain/entities/challenge.dart';
 import '../../../backup/backup_actions.dart';
 import '../../../challenge/presentation/notifiers/challenge_providers.dart';
 import '../../../challenge/presentation/widgets/reading_plan_picker.dart';
+import '../../../../core/widgets/app_logo.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   final VoidCallback onStartNewKhatmah;
+
+  /// Replays the quick tour on the Today page.
+  final VoidCallback? onShowTour;
 
   /// Whether this tab is visible; the live countdown only ticks while it is.
   final bool isCurrentTab;
@@ -27,6 +31,7 @@ class SettingsPage extends ConsumerStatefulWidget {
     super.key,
     required this.onStartNewKhatmah,
     this.isCurrentTab = true,
+    this.onShowTour,
   });
 
   @override
@@ -560,6 +565,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                         .read(challengeStateProvider.notifier)
                         .setAutoContinue(val),
                   ),
+                  if (widget.onShowTour != null) ...[
+                    const Divider(height: 1),
+                    ListTile(
+                      key: const Key('settings_quick_tour'),
+                      leading: _lead(Icons.auto_awesome_outlined),
+                      title: Text(
+                        LocaleKeys.tour.replay.tr(),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        LocaleKeys.tour.replay_desc.tr(),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      onTap: widget.onShowTour,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -629,18 +652,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(
-                        AppColors.standardRadius,
-                      ),
-                      child: Image.asset(
-                        'assets/images/app_logo.png',
-                        width: 56,
-                        height: 56,
-                        fit: BoxFit.contain,
-                        semanticLabel: LocaleKeys.common.app_name.tr(),
-                      ),
-                    ),
+                    child: const AppLogo(size: 56),
                   ),
                   const SizedBox(height: 12),
                   Center(

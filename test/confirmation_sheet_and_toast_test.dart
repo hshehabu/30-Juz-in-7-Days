@@ -210,7 +210,7 @@ void main() {
   });
 
   group('BehindScheduleBanner Confirmations & Restored Bar', () {
-    testWidgets('Tapping Continue Today prompts confirmation and collapsing into accessible bar', (tester) async {
+    testWidgets('Tapping Continue Today folds into the accessible bar without confirmation', (tester) async {
       final start = DateTime.now().subtract(const Duration(days: 2)); // Day 3
       final challenge = Challenge(
         id: 'test_behind_schedule',
@@ -277,17 +277,10 @@ void main() {
       expect(find.text('Continue today'), findsOneWidget);
       expect(find.text('Spread missed pages'), findsOneWidget);
 
-      // Tap "Continue Today" on banner
+      // Tap "Continue Today": it folds at once, no confirmation.
       await tester.tap(find.text('Continue today'));
       await tester.pumpAndSettle();
-
-      // Confirmation sheet MUST appear!
-      expect(find.text("Continue Today's Portion?"), findsOneWidget);
-      expect(find.text("Earlier days are still unread. Continue with today's portion and keep the plan as it is?"), findsOneWidget);
-
-      // Confirm
-      await tester.tap(find.text('Continue today').last);
-      await tester.pumpAndSettle();
+      expect(find.text("Continue Today's Portion?"), findsNothing);
 
       // Collapsed bar appears so user never loses adjust plan banner
       expect(find.text('Spread missed pages'), findsOneWidget);

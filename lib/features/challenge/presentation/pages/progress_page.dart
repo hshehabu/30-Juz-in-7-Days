@@ -286,40 +286,6 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             ),
           ],
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 18),
-            child: Tooltip(
-              message: LocaleKeys.progress.plan_details.tr(),
-              child: InkWell(
-                key: const Key('journey_full_plan_button'),
-                onTap: () {
-                  setState(() {
-                    _currentStep = JourneyStep.whereAmIInThePlan;
-                  });
-                },
-                borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.paper,
-                    borderRadius: BorderRadius.circular(
-                      AppColors.standardRadius,
-                    ),
-                    border: Border.all(color: AppColors.mistGray),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.calendar_view_month_rounded,
-                    color: AppColors.signalBlack,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
       );
     } else {
       // Step 2 AppBar: centred title with a back arrow.
@@ -430,7 +396,11 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          LocaleKeys.progress.current_cycle.tr(),
+                          switch (ref.read(challengeStateProvider).series) {
+                            final s? => LocaleKeys.home.series_label
+                                .tr(args: ['${s.index}', '${s.total}']),
+                            null => LocaleKeys.progress.current_cycle.tr(),
+                          },
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,

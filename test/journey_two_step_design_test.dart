@@ -180,9 +180,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // One way in from the app bar; the old "Full Plan" chip is gone.
+    // The summary card is the way in; no chip or app-bar button.
     expect(find.text('Full Plan'), findsNothing);
-    await tester.tap(find.byKey(const Key('journey_full_plan_button')));
+    expect(find.byKey(const Key('journey_full_plan_button')), findsNothing);
+    await tester.tap(find.byKey(const Key('journey_summary_card')));
     await tester.pumpAndSettle();
 
     // Now in Step 2:

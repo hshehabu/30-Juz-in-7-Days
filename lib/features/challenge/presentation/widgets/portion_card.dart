@@ -184,6 +184,7 @@ class PortionCard extends StatelessWidget {
 
                   )
                 : ElevatedButton.icon(
+                    key: const ValueKey('mark_completed_button'),
                     onPressed: onMarkCompleted,
                     icon: const Icon(Icons.check_rounded, size: 18),
                     label: Text(LocaleKeys.home.mark_as_completed.tr()),

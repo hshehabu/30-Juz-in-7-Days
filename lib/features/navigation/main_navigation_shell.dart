@@ -1,24 +1,110 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import '../../core/localization/locale_keys.g.dart';
+import '../../core/widgets/spotlight_tour.dart';
+import '../challenge/presentation/notifiers/challenge_providers.dart';
 import 'floating_nav_bar.dart';
 import '../challenge/presentation/pages/home_page.dart';
 import '../challenge/presentation/pages/progress_page.dart';
 import '../onboarding/presentation/pages/onboarding_flow_page.dart';
 import '../settings/presentation/pages/settings_page.dart';
 
-class MainNavigationShell extends StatefulWidget {
+class MainNavigationShell extends ConsumerStatefulWidget {
   const MainNavigationShell({super.key});
 
   @override
-  State<MainNavigationShell> createState() => _MainNavigationShellState();
+  ConsumerState<MainNavigationShell> createState() =>
+      _MainNavigationShellState();
 }
 
-class _MainNavigationShellState extends State<MainNavigationShell> {
+class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
   int _currentIndex = 0;
   final GlobalKey _pagesKey = GlobalKey();
   final GlobalKey<ProgressPageState> _progressPageKey =
       GlobalKey<ProgressPageState>();
+
+  // What the quick tour lights up.
+  final GlobalKey _todayCardKey = GlobalKey();
+  final GlobalKey _journeyTabKey = GlobalKey();
+  final GlobalKey _settingsTabKey = GlobalKey();
+  bool _touring = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // A new user lands here right after setup: show the tour once, after
+    // the page has settled.
+    bool pending = false;
+    try {
+      pending = ref.read(storageServiceProvider).isTourPending;
+    } catch (_) {} // No storage (tests).
+    if (pending) {
+      Future.delayed(const Duration(milliseconds: 700), () {
+        if (mounted) _startTour();
+      });
+    }
+  }
+
+  Future<void> _startTour() async {
+    if (_touring) return;
+    _touring = true;
+    if (_currentIndex != 0) setState(() => _currentIndex = 0);
+    // Let Today build before measuring it.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    BuildContext? inCard(String key) =>
+        SpotlightTour.find(_todayCardKey.currentContext, ValueKey(key));
+    await SpotlightTour.show(context, [
+      // Not started yet: the card shows the first portion, with no actions.
+      TourStep(
+        target: () => inCard('mark_completed_button') == null
+            ? _todayCardKey.currentContext
+            : null,
+        title: LocaleKeys.tour.first_title.tr(),
+        body: LocaleKeys.tour.first_body.tr(),
+        radius: 26,
+      ),
+      // Sittings can be ticked; the first row stands for all of them.
+      TourStep(
+        target: () => inCard('reading_part_0'),
+        title: LocaleKeys.tour.sittings_title.tr(),
+        body: LocaleKeys.tour.sittings_body.tr(),
+        radius: 16,
+        padding: 8,
+      ),
+      TourStep(
+        target: () => inCard('bookmark_button'),
+        title: LocaleKeys.tour.bookmark_title.tr(),
+        body: LocaleKeys.tour.bookmark_body.tr(),
+        radius: 16,
+      ),
+      TourStep(
+        target: () => inCard('mark_completed_button'),
+        title: LocaleKeys.tour.card_title.tr(),
+        body: LocaleKeys.tour.card_body.tr(),
+        radius: 20,
+      ),
+      TourStep(
+        target: () => _journeyTabKey.currentContext,
+        title: LocaleKeys.tour.journey_title.tr(),
+        body: LocaleKeys.tour.journey_body.tr(),
+        radius: 28,
+        padding: 4,
+      ),
+      TourStep(
+        target: () => _settingsTabKey.currentContext,
+        title: LocaleKeys.tour.settings_title.tr(),
+        body: LocaleKeys.tour.settings_body.tr(),
+        radius: 28,
+        padding: 4,
+      ),
+    ]);
+    _touring = false;
+    try {
+      await ref.read(storageServiceProvider).setTourPending(false);
+    } catch (_) {}
+  }
 
   void _navigateToTab(int index) {
     if (index == 1 && _currentIndex != 1) {
@@ -63,6 +149,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
     final pages = [
       HomePage(
+        todayCardKey: _todayCardKey,
         onStartNewKhatmah: _openStartNewKhatmahFlow,
       ),
       ProgressPage(
@@ -74,6 +161,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       SettingsPage(
         isCurrentTab: _currentIndex == 2,
         onStartNewKhatmah: _openStartNewKhatmahFlow,
+        onShowTour: _startTour,
       ),
     ];
 
@@ -83,10 +171,12 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         label: LocaleKeys.navigation.today.tr(context: context),
       ),
       FloatingNavItem(
+        key: _journeyTabKey,
         icon: Icons.timeline_rounded,
         label: LocaleKeys.navigation.journey.tr(context: context),
       ),
       FloatingNavItem(
+        key: _settingsTabKey,
         icon: Icons.tune_rounded,
         label: LocaleKeys.navigation.settings.tr(context: context),
       ),

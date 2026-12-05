@@ -45,6 +45,22 @@
     "settings": "Settings"
   },
   "onboarding": {
+    "welcome_point1": "A portion each day, sized to your plan",
+    "welcome_point2": "Reminders that name the pages to read",
+    "welcome_point3": "Missed a day? Catch up gently",
+    "plan_title": "Plan your khatmah",
+    "plan_desc": "Pick a length, or the dates you want to read between.",
+    "how_long": "How long",
+    "dates": "Dates",
+    "starts": "Starts",
+    "ends": "Ends",
+    "khatmahs": "Khatmahs",
+    "khatmahs_hint": "Finish more than once in these dates, as in Ramadan",
+    "series_each": "{} khatmahs, {} each",
+    "length_each": "{} each",
+    "fewer_khatmahs": "Fewer khatmahs",
+    "more_khatmahs": "More khatmahs",
+    "tap_to_change": "Tap to change",
     "step1_title": "ختمة",
     "step1_tagline": "Read the whole Qur'an at your own pace: in seven days, a month, or any length you choose.",
     "hadith_quote": "اقرأ القرآن في سبع ولا تزد على ذلك",
@@ -80,6 +96,8 @@
     "duration_label": "Length"
   },
   "home": {
+    "series_label": "Khatmah {} of {}",
+    "series_next": "Khatmah {} of {} begins tomorrow.",
     "today_portion": "TODAY'S PORTION",
     "mark_as_completed": "Mark as Completed",
     "completed_status": "Completed Today",
@@ -239,6 +257,7 @@
     "view_summary": "View Journey Summary"
   },
   "settings": {
+    "series_started": "Khatmah {} of {} has begun. May Allah bless it.",
     "title": "Settings",
     "notifications_section": "DAILY REMINDER",
     "daily_reminder": "Daily Reminder Notification",
@@ -375,5 +394,25 @@
     "more": "More",
     "previous": "Previous",
     "next": "Next"
+  },
+  "tour": {
+    "sittings_body": "Today's portion is split into sittings. Tick each one as you finish it.",
+    "sittings_title": "Read in sittings",
+    "first_body": "This is what you will read on day one. Your plan starts on the date you chose.",
+    "first_title": "Your first portion",
+    "card_body": "Tap here when you finish today's portion.",
+    "card_title": "Done for today?",
+    "bookmark_title": "Stopped midway?",
+    "bookmark_body": "Save the page you reached, and pick up from there next time.",
+    "journey_title": "Your journey",
+    "journey_body": "Every day of the plan, and how much of the Quran you have read.",
+    "settings_title": "Make it yours",
+    "settings_body": "Reminder time, language and backups are here.",
+    "next": "Next",
+    "skip": "Skip",
+    "done": "Start reading",
+    "step": "Tip {} of {}",
+    "replay": "Quick tour",
+    "replay_desc": "A short look at the main screens"
   }
 }

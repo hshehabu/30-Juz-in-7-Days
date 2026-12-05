@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
+import '../../domain/entities/khatmah_series.dart';
 import '../../domain/repositories/challenge_repository.dart';
 import 'challenge_state.dart';
 
@@ -36,8 +39,32 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
       var challenge = await repository.getActiveChallenge();
       var history = await repository.getHistory();
       var autoStarted = false;
+      var series = _readSeries();
 
-      if (challenge != null && _shouldAutoContinue(challenge)) {
+      // A series moves on by itself: the next khatmah starts the day after
+      // one is finished, or once its days have run out.
+      if (challenge != null && series != null && _isOver(challenge)) {
+        final today = AppDateUtils.dateOnly(DateTime.now());
+        // Past the last day (the app wasn't opened), nothing is left to plan.
+        if (series.hasNext && !today.isAfter(series.end)) {
+          final next = series.next();
+          await repository.endChallengeAndArchive();
+          challenge = await repository.startChallenge(
+            startDate: today,
+            reminderTime: challenge.reminderTime,
+            totalDays:
+                KhatmahSeries.lengthFor(today, next.end, next.total - next.index + 1),
+          );
+          history = await repository.getHistory();
+          await _saveSeries(next);
+          series = next;
+          autoStarted = true;
+        } else {
+          // The last one is done: the series ends here.
+          await _saveSeries(null);
+          series = null;
+        }
+      } else if (challenge != null && _shouldAutoContinue(challenge)) {
         await repository.endChallengeAndArchive();
         challenge = await repository.startChallenge(
           startDate: AppDateUtils.dateOnly(DateTime.now()),
@@ -59,6 +86,8 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         readingPlanParts: storageService.readingPlanParts,
         lastBackupAt: storageService.lastBackupAt,
         autoContinue: storageService.isAutoContinueEnabled,
+        series: series,
+        clearSeries: series == null,
       );
     } catch (e) {
       state = state.copyWith(
@@ -80,10 +109,13 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
   /// Continuous mode: once a khatmah is fully read and the day of its final
   /// completion has passed, the next 7-day cycle begins automatically.
   bool _shouldAutoContinue(Challenge challenge) {
-    if (!storageService.isAutoContinueEnabled ||
-        !challenge.isAllPortionsCompleted) {
-      return false;
-    }
+    if (!storageService.isAutoContinueEnabled) return false;
+    return _finishedBeforeToday(challenge);
+  }
+
+  /// Fully read, on a day before today.
+  bool _finishedBeforeToday(Challenge challenge) {
+    if (!challenge.isAllPortionsCompleted) return false;
     DateTime? lastCompletion;
     for (final p in challenge.portions) {
       final at = p.completedAt;
@@ -96,13 +128,47 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     return finishedOn.isBefore(today);
   }
 
+  /// A khatmah in a series is over once read (the day after) or once its
+  /// last day has passed.
+  bool _isOver(Challenge challenge) =>
+      _finishedBeforeToday(challenge) ||
+      (!challenge.isAllPortionsCompleted && challenge.isExpired);
+
+  KhatmahSeries? _readSeries() {
+    final raw = storageService.khatmahSeriesJson;
+    if (raw == null) return null;
+    try {
+      return KhatmahSeries.fromJson(jsonDecode(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveSeries(KhatmahSeries? series) async {
+    await storageService.setKhatmahSeriesJson(
+        series == null ? null : jsonEncode(series.toJson()));
+  }
+
+  /// [seriesCount] above 1 starts a series ending on [seriesEnd]; anything
+  /// else is a single khatmah and ends a series in progress.
+  Future<KhatmahSeries?> _beginSeries(int seriesCount, DateTime? seriesEnd) async {
+    final series = seriesCount > 1 && seriesEnd != null
+        ? KhatmahSeries(total: seriesCount, index: 1, end: seriesEnd)
+        : null;
+    await _saveSeries(series);
+    return series;
+  }
+
   Future<void> startChallenge({
     required DateTime startDate,
     required TimeOfDay reminderTime,
     int totalDays = 7,
+    int seriesCount = 1,
+    DateTime? seriesEnd,
   }) async {
     state = state.copyWith(isLoading: true);
     try {
+      final series = await _beginSeries(seriesCount, seriesEnd);
       final challenge = await repository.startChallenge(
         startDate: startDate,
         reminderTime: reminderTime,
@@ -113,6 +179,8 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         isInitialized: true,
         challenge: challenge,
         hasCompletedOnboarding: true,
+        series: series,
+        clearSeries: series == null,
       );
     } catch (e) {
       state = state.copyWith(
@@ -276,9 +344,12 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     required DateTime startDate,
     required TimeOfDay reminderTime,
     int totalDays = 7,
+    int seriesCount = 1,
+    DateTime? seriesEnd,
   }) async {
     state = state.copyWith(isLoading: true);
     try {
+      final series = await _beginSeries(seriesCount, seriesEnd);
       await repository.endChallengeAndArchive();
       final newChallenge = await repository.startChallenge(
         startDate: startDate,
@@ -291,6 +362,8 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         challenge: newChallenge,
         history: history,
         showCelebration: false,
+        series: series,
+        clearSeries: series == null,
       );
     } catch (e) {
       state = state.copyWith(

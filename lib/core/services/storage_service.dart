@@ -305,6 +305,26 @@ class StorageService {
     return _prefs.setBool(_keyHasCompletedOnboarding, completed);
   }
 
+  /// Several khatmahs within fixed dates (see KhatmahSeries), as JSON; null
+  /// when only one khatmah is planned.
+  String? get khatmahSeriesJson => _prefs.getString('khatmah_series');
+
+  Future<bool> setKhatmahSeriesJson(String? json) {
+    return json == null
+        ? _prefs.remove('khatmah_series')
+        : _prefs.setString('khatmah_series', json);
+  }
+
+  /// Set when a new user finishes setup; the quick tour shows once on the
+  /// Today page and clears it. Existing users never get it set.
+  bool get isTourPending => _prefs.getBool('tour_pending') ?? false;
+
+  Future<bool> setTourPending(bool pending) {
+    return pending
+        ? _prefs.setBool('tour_pending', true)
+        : _prefs.remove('tour_pending');
+  }
+
   // ───────────────────────────────────────────────────────────────────────────
   // CROSS-ISOLATE SYNC
   // ───────────────────────────────────────────────────────────────────────────
@@ -355,6 +375,7 @@ class StorageService {
         'autoContinue': isAutoContinueEnabled,
         'readingPlanParts': readingPlanParts,
       },
+      'series': khatmahSeriesJson == null ? null : jsonDecode(khatmahSeriesJson!),
     });
   }
 
@@ -414,6 +435,9 @@ class StorageService {
           await setReadingPlanParts(settings['readingPlanParts'] as int);
         }
       }
+      // A backup without a series (older, or a single khatmah) clears it.
+      final series = decoded['series'];
+      await setKhatmahSeriesJson(series is Map ? jsonEncode(series) : null);
       return true;
     } catch (_) {
       return false;

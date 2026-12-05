@@ -13,7 +13,9 @@ import '../../../../core/constants/quran_data.dart';
 import '../../../../core/widgets/app_confirmation_sheet.dart';
 import '../../../../core/widgets/pull_down_sheet.dart';
 import '../../../../core/widgets/soft_ui.dart';
+import '../../../challenge/domain/entities/khatmah_series.dart';
 import '../../../challenge/presentation/notifiers/challenge_providers.dart';
+import '../../../../core/widgets/app_logo.dart';
 
 class OnboardingFlowPage extends ConsumerStatefulWidget {
   final VoidCallback onCompleted;
@@ -32,18 +34,51 @@ class OnboardingFlowPage extends ConsumerStatefulWidget {
   ConsumerState<OnboardingFlowPage> createState() => _OnboardingFlowPageState();
 }
 
+/// Setting up a khatmah: welcome, plan, reminder, review. Every step has the
+/// same shape: a title and one line, soft content, and one button pinned at
+/// the bottom.
 class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   late final PageController _pageController;
   late int _currentPage;
 
-  DateTime _selectedStartDate = AppDateUtils.dateOnly(DateTime.now());
-  TimeOfDay _selectedReminderTime = const TimeOfDay(hour: 19, minute: 0);
-  int _selectedDays = KhatmahPlan.defaultDays;
+  DateTime _startDate = AppDateUtils.dateOnly(DateTime.now());
+  TimeOfDay _reminderTime = const TimeOfDay(hour: 19, minute: 0);
 
-  static const int _stepCount = 5;
+  /// The whole period in days: one khatmah, or all of a series.
+  int _periodDays = KhatmahPlan.defaultDays;
 
-  // First page shown; a returning user starts at the length choice.
+  /// How many khatmahs fit in the period.
+  int _count = 1;
+
+  static const int _stepCount = 4;
+  static const int _maxCount = 10;
+
+  /// Longest period that can be planned at all.
+  static const int _maxPeriod = 365;
+
+  // First page shown; a returning user starts at the plan.
   int get _firstPage => widget.returning ? 1 : 0;
+
+  DateTime get _endDate => DateTime(
+    _startDate.year,
+    _startDate.month,
+    _startDate.day + _periodDays - 1,
+  );
+
+  /// Length of the first (or only) khatmah.
+  int get _firstLength => KhatmahSeries.lengthFor(_startDate, _endDate, _count);
+
+  /// Longest period the current number of khatmahs allows.
+  int get _periodMax => (KhatmahPlan.maxDays * _count).clamp(1, _maxPeriod);
+
+  /// Shortest period the current number of khatmahs allows.
+  int get _periodMin => KhatmahPlan.minDays * _count;
+
+  bool get _canAddKhatmah =>
+      _count < _maxCount && _periodDays >= KhatmahPlan.minDays * (_count + 1);
+
+  bool get _canRemoveKhatmah =>
+      _count > 1 && _periodDays <= KhatmahPlan.maxDays * (_count - 1);
 
   @override
   void initState() {
@@ -52,11 +87,12 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     _pageController = PageController(initialPage: _firstPage);
     if (widget.returning) {
       final state = ref.read(challengeStateProvider);
-      final previous = state.challenge ??
+      final previous =
+          state.challenge ??
           (state.history.isEmpty ? null : state.history.first);
       if (previous != null) {
-        _selectedDays = KhatmahPlan.clampDays(previous.totalDays);
-        _selectedReminderTime = previous.reminderTime;
+        _periodDays = KhatmahPlan.clampDays(previous.totalDays);
+        _reminderTime = previous.reminderTime;
       }
     }
   }
@@ -81,41 +117,60 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       Navigator.of(context).maybePop();
       return;
     }
-    if (_currentPage > 0) {
-      _pageController.previousPage(
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeInOut,
-      );
-    }
+    _pageController.previousPage(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInOut,
+    );
   }
 
   Future<void> _pickStartDate() async {
     final now = AppDateUtils.dateOnly(DateTime.now());
     final picked = await PickerSheets.date(
       context,
-      initial: _selectedStartDate,
+      initial: _startDate,
       first: now,
       last: now.add(const Duration(days: 365)),
     );
-
+    // The length stays; the end moves with the start.
     if (picked != null) {
-      setState(() {
-        _selectedStartDate = AppDateUtils.dateOnly(picked);
-      });
+      setState(() => _startDate = AppDateUtils.dateOnly(picked));
+    }
+  }
+
+  Future<void> _pickEndDate() async {
+    DateTime day(int offset) =>
+        DateTime(_startDate.year, _startDate.month, _startDate.day + offset);
+    final picked = await PickerSheets.date(
+      context,
+      initial: _endDate,
+      first: day(_periodMin - 1),
+      last: day(_periodMax - 1),
+    );
+    if (picked != null) {
+      setState(
+        () => _periodDays = KhatmahSeries.daysInclusive(
+          _startDate,
+          picked,
+        ).clamp(_periodMin, _periodMax),
+      );
     }
   }
 
   Future<void> _pickReminderTime() async {
-    final picked = await PickerSheets.time(
-      context,
-      initial: _selectedReminderTime,
-    );
+    final picked = await PickerSheets.time(context, initial: _reminderTime);
+    if (picked != null) setState(() => _reminderTime = picked);
+  }
 
-    if (picked != null) {
-      setState(() {
-        _selectedReminderTime = picked;
-      });
-    }
+  Future<void> _pickCustomDays() async {
+    final result = await showPullDownSheet<int>(
+      context,
+      builder: (_) => _CustomDaysSheet(
+        initial: _periodDays,
+        min: _periodMin,
+        max: _periodMax,
+      ),
+    );
+    if (result != null && mounted) setState(() => _periodDays = result);
   }
 
   Future<void> _finishAndStart() async {
@@ -140,6 +195,19 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     } catch (_) {}
     if (!mounted) return;
 
+    // A first khatmah gets the quick tour once the Today page is up.
+    if (!widget.returning) {
+      try {
+        await ref.read(storageServiceProvider).setTourPending(true);
+      } catch (_) {}
+      if (!mounted) return;
+    }
+
+    final startDate = _startDate;
+    final totalDays = _firstLength;
+    final count = _count;
+    final end = _endDate;
+
     // Trigger completion callback first to pop the dialog gracefully
     // before the global loading state unmounts the navigation shell.
     widget.onCompleted();
@@ -149,15 +217,19 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
     if (challengeState.challenge != null) {
       await notifier.startNewChallenge(
-        startDate: _selectedStartDate,
-        reminderTime: _selectedReminderTime,
-        totalDays: _selectedDays,
+        startDate: startDate,
+        reminderTime: _reminderTime,
+        totalDays: totalDays,
+        seriesCount: count,
+        seriesEnd: end,
       );
     } else {
       await notifier.startChallenge(
-        startDate: _selectedStartDate,
-        reminderTime: _selectedReminderTime,
-        totalDays: _selectedDays,
+        startDate: startDate,
+        reminderTime: _reminderTime,
+        totalDays: totalDays,
+        seriesCount: count,
+        seriesEnd: end,
       );
     }
   }
@@ -171,771 +243,765 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final isAr = AppLanguage.isArabic(context);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Top Bar: Step Indicator & Language Switcher
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Row(
-                children: [
-                  if (_currentPage > 0)
-                    IconButton(
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        size: 18,
-                      ),
-                      onPressed: _prevPage,
-                      color: AppColors.ink,
-                      tooltip: LocaleKeys.common.back.tr(),
-                    )
-                  else
-                    const SizedBox(width: 18),
-                  const Spacer(),
-                  // Step Indicator Bars
-                  Row(
-                    children: List.generate(_stepCount, (index) {
-                      final isActive = index == _currentPage;
-                      return Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        width: isActive ? 20 : 6,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: isActive
-                              ? AppColors.ink
-                              : AppColors.secondaryNeutral,
-                          borderRadius: BorderRadius.circular(AppColors.standardRadius),
+    // The phone's back button steps back through the pages, like the
+    // arrow, and leaves only from the first one.
+    return PopScope(
+      canPop: _currentPage <= _firstPage,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _prevPage();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.paper,
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Back, where we are, and the language.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      child: _currentPage > 0
+                          ? IconButton(
+                              icon: const Icon(
+                                Icons.arrow_back_rounded,
+                                size: 22,
+                              ),
+                              onPressed: _prevPage,
+                              color: AppColors.signalBlack,
+                              tooltip: LocaleKeys.common.back.tr(),
+                            )
+                          : null,
+                    ),
+                    Expanded(
+                      child: _currentPage == 0
+                          ? const SizedBox.shrink()
+                          : Center(child: _progress()),
+                    ),
+                    Material(
+                      color: AppColors.controlSurface,
+                      shape: const StadiumBorder(),
+                      child: InkWell(
+                        onTap: _toggleLanguage,
+                        customBorder: const StadiumBorder(),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.translate_rounded,
+                                size: 14,
+                                color: AppColors.dustyGreenDark,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isAr ? 'English' : 'العربية',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.dustyGreenDark,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      );
-                    }),
-                  ),
-                  const Spacer(),
-                  // Language quick toggle
-                  InkWell(
-                    onTap: _toggleLanguage,
-                    borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.controlSurface,
-                        borderRadius: BorderRadius.circular(AppColors.cardRadius),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.translate_rounded,
-                            size: 14,
-                            color: AppColors.ink,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            isAr ? 'English' : 'العربية',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: AppColors.ink,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-
-            // Page View
-            Expanded(
-              child: PageView(
-                controller: _pageController,
-                physics: const NeverScrollableScrollPhysics(),
-                onPageChanged: (index) {
-                  setState(() {
-                    _currentPage = index;
-                  });
-                },
-                children: [
-                  _buildWelcomeStep(theme),
-                  _buildDurationStep(theme),
-                  _buildStartDateStep(theme),
-                  _buildReminderStep(theme),
-                  _buildConfirmStep(theme),
-                ],
+              Expanded(
+                child: PageView(
+                  controller: _pageController,
+                  physics: const NeverScrollableScrollPhysics(),
+                  onPageChanged: (index) =>
+                      setState(() => _currentPage = index),
+                  children: [
+                    _welcomeStep(),
+                    _planStep(),
+                    _reminderStep(),
+                    _reviewStep(),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // --- Step 1: Welcome ---
-  Widget _buildWelcomeStep(ThemeData theme) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
-            child: IntrinsicHeight(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const Spacer(),
-                  // Scholarly app logo
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                    child: Image.asset(
-                      'assets/images/app_logo.png',
-                      width: 88,
-                      height: 88,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => Container(
-                        width: 88,
-                        height: 88,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                          color: AppColors.controlSurface,
-                          border: Border.all(
-                            color: AppColors.mistGray,
-                            width: 1.0,
-                          ),
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.auto_stories_rounded,
-                            size: 38,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-
-                  Text(
-                    LocaleKeys.onboarding.step1_title.tr(),
-                    style: AppTypography.appName(AppColors.signalBlack, size: 44),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 14),
-
-                  Text(
-                    LocaleKeys.onboarding.step1_tagline.tr(),
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: AppColors.secondaryText,
-                      height: 1.5,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const Spacer(),
-                  const SizedBox(height: 16),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _nextPage,
-                      child: Text(LocaleKeys.onboarding.step1_cta.tr()),
-                    ),
-                  ),
-                ],
+  /// Three short bars for plan, reminder and review.
+  Widget _progress() {
+    return SizedBox(
+      width: 120,
+      child: Row(
+        children: [
+          for (var i = 1; i < _stepCount; i++) ...[
+            if (i > 1) const SizedBox(width: 6),
+            Expanded(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                height: 4,
+                decoration: BoxDecoration(
+                  color: i <= _currentPage
+                      ? AppColors.dustyGreenDark
+                      : AppColors.secondaryNeutral,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-          ),
-        );
-      },
+          ],
+        ],
+      ),
     );
   }
 
-  // --- Step 2: Choose Start Date ---
-  Widget _buildStartDateStep(ThemeData theme) {
-    final isToday = _selectedStartDate.day == DateTime.now().day &&
-        _selectedStartDate.month == DateTime.now().month &&
-        _selectedStartDate.year == DateTime.now().year;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
-                  Text(
-                    LocaleKeys.onboarding.step2_title.tr(),
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.signalBlack,
-                    ),
+  /// The shape every step shares.
+  Widget _step({
+    required String title,
+    String? subtitle,
+    required List<Widget> children,
+    required String button,
+    required VoidCallback? onPressed,
+  }) {
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.signalBlack,
+                    height: 1.2,
                   ),
-                  const SizedBox(height: 10),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 8),
                   Text(
-                    LocaleKeys.onboarding.step2_desc
-                        .tr(args: [ReadingFormat.days(_selectedDays)]),
-                    style: theme.textTheme.bodyMedium?.copyWith(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 15,
                       color: AppColors.secondaryText,
                       height: 1.45,
                     ),
                   ),
-                  const SizedBox(height: 32),
-
-                  // Option: Today
-                  InkWell(
-                    onTap: () {
-                      setState(() {
-                        _selectedStartDate = AppDateUtils.dateOnly(DateTime.now());
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                    child: Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: isToday
-                            ? AppColors.softTint
-                            : AppColors.controlSurface,
-                        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                        border: Border.all(
-                          color: isToday
-                              ? AppColors.dustyGreenDark
-                              : Colors.transparent,
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            isToday
-                                ? Icons.check_circle_rounded
-                                : Icons.circle_outlined,
-                            color: isToday
-                                ? AppColors.ink
-                                : AppColors.secondaryText,
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  LocaleKeys.onboarding.option_today.tr(),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.ink,
-                                  ),
-                                ),
-                                Text(
-                                  AppDateUtils.formatDate(DateTime.now(), context.locale.languageCode),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppColors.secondaryText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Option: Pick Future Date
-                  InkWell(
-                    onTap: _pickStartDate,
-                    borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                    child: Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: !isToday
-                            ? AppColors.softTint
-                            : AppColors.controlSurface,
-                        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                        border: Border.all(
-                          color: !isToday
-                              ? AppColors.dustyGreenDark
-                              : Colors.transparent,
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            !isToday
-                                ? Icons.check_circle_rounded
-                                : Icons.circle_outlined,
-                            color: !isToday
-                                ? AppColors.ink
-                                : AppColors.secondaryText,
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  LocaleKeys.onboarding.option_future.tr(),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.ink,
-                                  ),
-                                ),
-                                Text(
-                                  !isToday
-                                      ? AppDateUtils.formatDate(_selectedStartDate, context.locale.languageCode)
-                                      : LocaleKeys.onboarding.select_future_date.tr(),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: !isToday
-                                        ? AppColors.ink
-                                        : AppColors.secondaryText,
-                                    fontWeight: !isToday
-                                        ? FontWeight.w600
-                                        : FontWeight.w400,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(
-                            Icons.calendar_today_rounded,
-                            color: AppColors.ink,
-                            size: 20,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const Spacer(),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _nextPage,
-                      child: Text(LocaleKeys.onboarding.continue_button.tr()),
-                    ),
-                  ),
                 ],
-              ),
+                const SizedBox(height: 24),
+                ...children,
+              ],
             ),
           ),
-        );
-      },
+        ),
+        _bottomButton(button, onPressed),
+      ],
     );
   }
 
-  // --- Step 2: Length ---
-  Widget _buildDurationStep(ThemeData theme) {
-    final isAr = AppLanguage.isArabic(context);
-    final isCustom = !KhatmahPlan.presets.contains(_selectedDays);
-    final perDay = (QuranData.totalPages / _selectedDays).ceil();
+  Widget _bottomButton(String label, VoidCallback? onPressed) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+      child: SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: ElevatedButton(onPressed: onPressed, child: Text(label)),
+      ),
+    );
+  }
 
-    Widget chip(String label, bool selected, VoidCallback onTap,
-        {String? sub, Key? key}) {
+  // --- Welcome ---
+  Widget _welcomeStep() {
+    Widget point(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+      child: Row(
+        children: [
+          RoundMark(icon: icon, size: 36),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.signalBlack,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+            child: Column(
+              children: [
+                Container(
+                  width: 128,
+                  height: 128,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: AppColors.softGradient,
+                  ),
+                  child: const AppLogo(size: 84),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  LocaleKeys.onboarding.step1_title.tr(),
+                  style: AppTypography.appName(AppColors.signalBlack, size: 44),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  LocaleKeys.onboarding.step1_tagline.tr(),
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    color: AppColors.secondaryText,
+                    height: 1.5,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 28),
+                SoftGroup(
+                  dividerIndent: 66,
+                  children: [
+                    point(
+                      Icons.menu_book_rounded,
+                      LocaleKeys.onboarding.welcome_point1.tr(),
+                    ),
+                    point(
+                      Icons.notifications_none_rounded,
+                      LocaleKeys.onboarding.welcome_point2.tr(),
+                    ),
+                    point(
+                      Icons.favorite_border_rounded,
+                      LocaleKeys.onboarding.welcome_point3.tr(),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        _bottomButton(LocaleKeys.onboarding.step1_cta.tr(), _nextPage),
+      ],
+    );
+  }
+
+  // --- Plan: how long, which dates, how many khatmahs ---
+  Widget _planStep() {
+    final isAr = AppLanguage.isArabic(context);
+    final locale = context.locale.languageCode;
+    final isCustom = !KhatmahPlan.presets.contains(_periodDays);
+    final perDay = (QuranData.totalPages / _firstLength).ceil();
+
+    Widget chip(
+      String label,
+      bool selected,
+      VoidCallback onTap, {
+      String? sub,
+      Key? key,
+    }) {
+      return Material(
+        key: key,
+        color: selected ? AppColors.softTint : AppColors.controlSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppColors.standardRadius),
+          side: BorderSide(
+            color: selected ? AppColors.dustyGreenDark : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppColors.standardRadius),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected
+                        ? AppColors.dustyGreenDark
+                        : AppColors.signalBlack,
+                  ),
+                ),
+                if (sub != null)
+                  Text(
+                    sub,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: AppColors.dustyGreenDark,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final chips = [
+      for (final d in KhatmahPlan.presets)
+        chip(
+          ReadingFormat.days(d),
+          !isCustom && _periodDays == d,
+          () => setState(() => _periodDays = d.clamp(_periodMin, _periodMax)),
+          sub: d == KhatmahPlan.defaultDays
+              ? LocaleKeys.onboarding.duration_sunnah.tr()
+              : null,
+          key: ValueKey('duration_$d'),
+        ),
+      chip(
+        isCustom
+            ? ReadingFormat.days(_periodDays)
+            : LocaleKeys.onboarding.duration_custom.tr(),
+        isCustom,
+        _pickCustomDays,
+        key: const ValueKey('duration_custom'),
+      ),
+    ];
+
+    Widget dateRow(String label, DateTime date, VoidCallback onTap, Key key) {
       return InkWell(
         key: key,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppColors.standardRadius),
-        child: Container(
-          width: 96,
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.softTint : AppColors.controlSurface,
-            borderRadius: BorderRadius.circular(AppColors.standardRadius),
-            border: Border.all(
-              color: selected ? AppColors.dustyGreenDark : Colors.transparent,
-              width: 1.5,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
             children: [
               Text(
                 label,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.dustyGreenDark : AppColors.signalBlack,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.signalBlack,
                 ),
               ),
-              if (sub != null)
-                Text(
-                  sub,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.dustyGreenDark,
-                    fontSize: 10,
+              const SizedBox(width: 12),
+              // A long date at a large font shrinks rather than overflows.
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _valuePill(
+                      AppDateUtils.formatDateWithYear(date, locale),
+                    ),
                   ),
                 ),
+              ),
             ],
           ),
         ),
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    Widget roundButton(
+      IconData icon,
+      String tooltip,
+      VoidCallback? onTap,
+      Key key,
+    ) {
+      return IconButton(
+        key: key,
+        onPressed: onTap,
+        tooltip: tooltip,
+        icon: Icon(icon, size: 20),
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.controlSurface,
+          foregroundColor: AppColors.dustyGreenDark,
+          disabledBackgroundColor: AppColors.controlSurface,
+          disabledForegroundColor: AppColors.mistGray,
+          minimumSize: const Size(40, 40),
+        ),
+      );
+    }
+
+    return _step(
+      title: LocaleKeys.onboarding.plan_title.tr(),
+      subtitle: LocaleKeys.onboarding.plan_desc.tr(),
+      button: LocaleKeys.onboarding.continue_button.tr(),
+      onPressed: _nextPage,
+      children: [
+        GroupLabel(LocaleKeys.onboarding.how_long.tr()),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 10.0;
+            final width = (constraints.maxWidth - gap * 2) / 3;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final c in chips) SizedBox(width: width, child: c),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        Text(
+          '${LocaleKeys.onboarding.duration_hadith.tr()}  '
+          '${LocaleKeys.onboarding.duration_hadith_ref.tr()}',
+          style: AppTypography.scholarlyQuote(
+            AppColors.textMuted,
+            isAr,
+          ).copyWith(fontSize: isAr ? 14 : 12.5, height: 1.5),
+        ),
+        const SizedBox(height: 24),
+        GroupLabel(LocaleKeys.onboarding.dates.tr()),
+        SoftGroup(
+          children: [
+            dateRow(
+              LocaleKeys.onboarding.starts.tr(),
+              _startDate,
+              _pickStartDate,
+              const ValueKey('plan_start'),
+            ),
+            dateRow(
+              LocaleKeys.onboarding.ends.tr(),
+              _endDate,
+              _pickEndDate,
+              const ValueKey('plan_end'),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 10, 12),
+              child: Row(
                 children: [
-                  const SizedBox(height: 20),
-                  Text(
-                    LocaleKeys.onboarding.duration_title.tr(),
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.signalBlack,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    LocaleKeys.onboarding.duration_hadith.tr(),
-                    style: AppTypography.scholarlyQuote(AppColors.bodyGray, isAr)
-                        .copyWith(fontSize: isAr ? 16 : 14.5, height: 1.5),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    LocaleKeys.onboarding.duration_hadith_ref.tr(),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      for (final d in KhatmahPlan.presets)
-                        chip(
-                          ReadingFormat.days(d),
-                          _selectedDays == d,
-                          () => setState(() => _selectedDays = d),
-                          sub: d == KhatmahPlan.defaultDays
-                              ? LocaleKeys.onboarding.duration_sunnah.tr()
-                              : null,
-                          key: ValueKey('duration_$d'),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          LocaleKeys.onboarding.khatmahs.tr(),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.signalBlack,
+                          ),
                         ),
-                      chip(
-                        isCustom
-                            ? ReadingFormat.days(_selectedDays)
-                            : LocaleKeys.onboarding.duration_custom.tr(),
-                        isCustom,
-                        _pickCustomDays,
-                        key: const ValueKey('duration_custom'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  Container(
-                    key: const ValueKey('duration_per_day'),
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.controlSurface,
-                      borderRadius: BorderRadius.circular(AppColors.cardRadius),
-                    ),
-                    child: Text(
-                      LocaleKeys.onboarding.duration_per_day.tr(args: [
-                        ReadingFormat.pages(perDay),
-                        ReadingFormat.duration(QuranData.estimatedMinutes(perDay)),
-                      ]),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.signalBlack,
-                        fontWeight: FontWeight.w600,
-                      ),
+                        const SizedBox(height: 2),
+                        Text(
+                          LocaleKeys.onboarding.khatmahs_hint.tr(),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textMuted,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const Spacer(),
-                  const SizedBox(height: 16),
+                  const SizedBox(width: 8),
+                  roundButton(
+                    Icons.remove_rounded,
+                    LocaleKeys.onboarding.fewer_khatmahs.tr(),
+                    _canRemoveKhatmah ? () => setState(() => _count--) : null,
+                    const ValueKey('plan_count_minus'),
+                  ),
                   SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _nextPage,
-                      child: Text(LocaleKeys.onboarding.continue_button.tr()),
+                    width: 34,
+                    child: Text(
+                      '$_count',
+                      key: const ValueKey('plan_count'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.signalBlack,
+                      ),
                     ),
+                  ),
+                  roundButton(
+                    Icons.add_rounded,
+                    LocaleKeys.onboarding.more_khatmahs.tr(),
+                    _canAddKhatmah ? () => setState(() => _count++) : null,
+                    const ValueKey('plan_count_plus'),
                   ),
                 ],
               ),
             ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        // What this plan asks of each day.
+        SoftCard(
+          gradient: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                LocaleKeys.onboarding.duration_per_day.tr(
+                  args: [
+                    ReadingFormat.pages(perDay),
+                    ReadingFormat.duration(QuranData.estimatedMinutes(perDay)),
+                  ],
+                ),
+                key: const ValueKey('duration_per_day'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.signalBlack,
+                  height: 1.35,
+                ),
+              ),
+              if (_count > 1) ...[
+                const SizedBox(height: 4),
+                Text(
+                  LocaleKeys.onboarding.series_each.tr(
+                    args: ['$_count', ReadingFormat.days(_firstLength)],
+                  ),
+                  key: const ValueKey('plan_series_summary'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.dustyGreenDark,
+                  ),
+                ),
+              ],
+            ],
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 
-  Future<void> _pickCustomDays() async {
-    final result = await showPullDownSheet<int>(
-      context,
-      builder: (_) => _CustomDaysSheet(initial: _selectedDays),
+  /// A tappable value at the end of a row.
+  Widget _valuePill(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.controlSurface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.dustyGreenDark,
+        ),
+      ),
     );
-    if (result != null && mounted) setState(() => _selectedDays = result);
   }
 
-  // --- Step 3: Daily Reminder ---
-  Widget _buildReminderStep(ThemeData theme) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
-                  Text(
-                    LocaleKeys.onboarding.step3_title.tr(),
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.signalBlack,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    LocaleKeys.onboarding.step3_desc.tr(),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.secondaryText,
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
+  // --- Reminder ---
+  Widget _reminderStep() {
+    final locale = context.locale.languageCode;
+    Widget note(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: AppColors.dustyGreenDark),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: AppColors.secondaryText,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
 
-                  // Time selector tile
-                  InkWell(
-                    onTap: _pickReminderTime,
-                    borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                    child: Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: AppColors.controlSurface,
-                        borderRadius: BorderRadius.circular(AppColors.cardRadius),
+    return _step(
+      title: LocaleKeys.onboarding.step3_title.tr(),
+      subtitle: LocaleKeys.onboarding.step3_desc.tr(),
+      button: LocaleKeys.onboarding.review_plan.tr(),
+      onPressed: _nextPage,
+      children: [
+        SoftCard(
+          key: const ValueKey('reminder_time_card'),
+          gradient: true,
+          onTap: _pickReminderTime,
+          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 18),
+          child: Column(
+            children: [
+              const RoundMark(icon: Icons.alarm_rounded, size: 44),
+              const SizedBox(height: 12),
+              Text(
+                AppDateUtils.formatTimeOfDay(_reminderTime, locale),
+                style: const TextStyle(
+                  fontSize: 38,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.signalBlack,
+                  height: 1.1,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                LocaleKeys.onboarding.tap_to_change.tr(),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SoftGroup(
+          dividerIndent: 48,
+          children: [
+            note(
+              Icons.check_circle_outline_rounded,
+              LocaleKeys.onboarding.reminder_note.tr(),
+            ),
+            note(
+              Icons.notifications_none_rounded,
+              LocaleKeys.onboarding.permission_note.tr(),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // --- Review ---
+  Widget _reviewStep() {
+    final locale = context.locale.languageCode;
+    final isAr = AppLanguage.isArabic(context);
+    final length = _firstLength;
+    final firstSlot = KhatmahPlan.slots(length).first;
+    final firstFrom = QuranData.surahAtPage(firstSlot.start).name(isAr);
+    final firstTo = QuranData.surahAtPage(firstSlot.end).name(isAr);
+    final perDay = (QuranData.totalPages / length).ceil();
+
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 14.5,
+              color: AppColors.secondaryText,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.signalBlack,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return _step(
+      title: LocaleKeys.onboarding.step4_title.tr(),
+      subtitle: LocaleKeys.onboarding.step4_desc.tr(),
+      button: LocaleKeys.onboarding.start_khatmah.tr(),
+      onPressed: _finishAndStart,
+      children: [
+        SoftCard(
+          gradient: true,
+          child: Row(
+            children: [
+              const RoundMark(icon: Icons.auto_stories_rounded, size: 44),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _count > 1
+                          ? LocaleKeys.onboarding.series_each.tr(
+                              args: ['$_count', ReadingFormat.days(length)],
+                            )
+                          : ReadingFormat.days(length),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.signalBlack,
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.access_time_rounded,
-                                  color: AppColors.ink,
-                                  size: 24,
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Text(
-                                    LocaleKeys.onboarding.reminder_at.tr(),
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.ink,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.paper,
-                              borderRadius: BorderRadius.circular(AppColors.standardRadius),
-                            ),
-                            child: Text(
-                              AppDateUtils.formatTimeOfDay(_selectedReminderTime, context.locale.languageCode),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: AppColors.ink,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      LocaleKeys.onboarding.duration_per_day.tr(
+                        args: [
+                          ReadingFormat.pages(perDay),
+                          ReadingFormat.duration(
+                            QuranData.estimatedMinutes(perDay),
                           ),
                         ],
                       ),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.dustyGreenDark,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Explanation note
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.controlSurface,
-                      borderRadius: BorderRadius.circular(AppColors.cardRadius),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.notifications_active_outlined,
-                          color: AppColors.ink,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            '${LocaleKeys.onboarding.reminder_note.tr()}\n${LocaleKeys.onboarding.permission_note.tr()}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: AppColors.secondaryText,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const Spacer(),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _nextPage,
-                      child: Text(LocaleKeys.onboarding.review_plan.tr()),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  // --- Step 4: Confirm Summary ---
-  Widget _buildConfirmStep(ThemeData theme) {
-    final endDate = DateTime(_selectedStartDate.year, _selectedStartDate.month,
-        _selectedStartDate.day + _selectedDays - 1);
-    final firstSlot = KhatmahPlan.slots(_selectedDays).first;
-    final isAr = AppLanguage.isArabic(context);
-    final firstFrom = QuranData.surahAtPage(firstSlot.start).name(isAr);
-    final firstTo = QuranData.surahAtPage(firstSlot.end).name(isAr);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
-                  Text(
-                    LocaleKeys.onboarding.step4_title.tr(),
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.signalBlack,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    LocaleKeys.onboarding.step4_desc.tr(),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.secondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Summary Card
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: AppColors.softGradient,
-                      borderRadius: BorderRadius.circular(AppColors.cardRadius),
-                    ),
-                    child: Column(
-                      children: [
-                        _buildSummaryRow(
-                          LocaleKeys.onboarding.duration_label.tr(),
-                          ReadingFormat.days(_selectedDays),
-                          theme,
-                        ),
-                        const Divider(height: 22, color: AppColors.secondaryNeutral),
-                        _buildSummaryRow(
-                           LocaleKeys.onboarding.start_date.tr(),
-                          AppDateUtils.formatDateWithYear(_selectedStartDate, context.locale.languageCode),
-                          theme,
-                        ),
-                        const Divider(height: 22, color: AppColors.secondaryNeutral),
-                        _buildSummaryRow(
-                          LocaleKeys.onboarding.end_date.tr(),
-                          AppDateUtils.formatDateWithYear(endDate, context.locale.languageCode),
-                          theme,
-                        ),
-                        const Divider(height: 22, color: AppColors.secondaryNeutral),
-                        _buildSummaryRow(
-                          LocaleKeys.onboarding.day1_portion.tr(),
-                          '$firstFrom ${isAr ? "←" : "→"} $firstTo · ${ReadingFormat.pages(firstSlot.pageCount)}',
-                          theme,
-                        ),
-                        const Divider(height: 22, color: AppColors.secondaryNeutral),
-                        _buildSummaryRow(
-                          LocaleKeys.onboarding.daily_reminder.tr(),
-                          AppDateUtils.formatTimeOfDay(_selectedReminderTime, context.locale.languageCode),
-                          theme,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const Spacer(),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _finishAndStart,
-                      child: Text(LocaleKeys.onboarding.start_khatmah.tr()),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildSummaryRow(String label, String value, ThemeData theme) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: AppColors.secondaryText,
+            ],
           ),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: AppColors.ink,
+        const SizedBox(height: 16),
+        SoftGroup(
+          children: [
+            row(
+              LocaleKeys.onboarding.duration_label.tr(),
+              _count > 1
+                  ? LocaleKeys.onboarding.length_each.tr(
+                      args: [ReadingFormat.days(length)],
+                    )
+                  : ReadingFormat.days(length),
             ),
-          ),
+            if (_count > 1) row(LocaleKeys.onboarding.khatmahs.tr(), '$_count'),
+            row(
+              LocaleKeys.onboarding.start_date.tr(),
+              AppDateUtils.formatDateWithYear(_startDate, locale),
+            ),
+            row(
+              LocaleKeys.onboarding.end_date.tr(),
+              AppDateUtils.formatDateWithYear(_endDate, locale),
+            ),
+            row(
+              LocaleKeys.onboarding.day1_portion.tr(),
+              '$firstFrom ${isAr ? "←" : "→"} $firstTo · '
+              '${ReadingFormat.pages(firstSlot.pageCount)}',
+            ),
+            row(
+              LocaleKeys.onboarding.daily_reminder.tr(),
+              AppDateUtils.formatTimeOfDay(_reminderTime, locale),
+            ),
+          ],
         ),
       ],
     );
@@ -946,16 +1012,23 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 /// so it is disposed only after the sheet has fully closed.
 class _CustomDaysSheet extends StatefulWidget {
   final int initial;
+  final int min;
+  final int max;
 
-  const _CustomDaysSheet({required this.initial});
+  const _CustomDaysSheet({
+    required this.initial,
+    this.min = KhatmahPlan.minDays,
+    this.max = KhatmahPlan.maxDays,
+  });
 
   @override
   State<_CustomDaysSheet> createState() => _CustomDaysSheetState();
 }
 
 class _CustomDaysSheetState extends State<_CustomDaysSheet> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial.toString());
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial.toString(),
+  );
   String? _error;
 
   @override
@@ -964,14 +1037,13 @@ class _CustomDaysSheetState extends State<_CustomDaysSheet> {
     super.dispose();
   }
 
-  String get _rangeHint => LocaleKeys.onboarding.duration_range_hint.tr(args: [
-        KhatmahPlan.minDays.toString(),
-        KhatmahPlan.maxDays.toString(),
-      ]);
+  String get _rangeHint => LocaleKeys.onboarding.duration_range_hint.tr(
+    args: [widget.min.toString(), widget.max.toString()],
+  );
 
   void _save() {
     final n = int.tryParse(_controller.text.trim());
-    if (n == null || n < KhatmahPlan.minDays || n > KhatmahPlan.maxDays) {
+    if (n == null || n < widget.min || n > widget.max) {
       setState(() => _error = _rangeHint);
       return;
     }

@@ -1,4 +1,5 @@
 import '../../domain/entities/challenge.dart';
+import '../../domain/entities/khatmah_series.dart';
 
 class ChallengeState {
   /// True only while the very first load (or a full reset such as starting a
@@ -30,6 +31,9 @@ class ChallengeState {
   /// Continuous khatmah: the next one starts by itself after finishing.
   final bool autoContinue;
 
+  /// Several khatmahs within fixed dates; null for a single khatmah.
+  final KhatmahSeries? series;
+
   const ChallengeState({
     this.isLoading = false,
     this.isInitialized = false,
@@ -42,6 +46,7 @@ class ChallengeState {
     this.readingPlanParts = 5,
     this.lastBackupAt,
     this.autoContinue = false,
+    this.series,
   });
 
   /// Number of khatmahs fully completed (archived + active).
@@ -66,6 +71,8 @@ class ChallengeState {
     int? readingPlanParts,
     DateTime? lastBackupAt,
     bool? autoContinue,
+    KhatmahSeries? series,
+    bool clearSeries = false,
     bool clearChallenge = false,
   }) {
     return ChallengeState(
@@ -81,6 +88,7 @@ class ChallengeState {
       readingPlanParts: readingPlanParts ?? this.readingPlanParts,
       lastBackupAt: lastBackupAt ?? this.lastBackupAt,
       autoContinue: autoContinue ?? this.autoContinue,
+      series: clearSeries ? null : (series ?? this.series),
     );
   }
 }
