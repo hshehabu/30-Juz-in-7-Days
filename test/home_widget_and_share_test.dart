@@ -67,6 +67,8 @@ void main() {
       ]);
       final today = todayOf(await HomeWidgetService.buildPayload(c, 'en'));
       expect(today['range'], 'Continue from page 73');
+      expect(today['fromPage'], 'Page 73');
+      expect(today['fromName'], 'Aal-Imran');
       expect(today['detail'],
           'Day 1 of 7 · ${c.portions.first.pagesLeft} pages left');
     });
@@ -75,7 +77,11 @@ void main() {
       final c = _challenge(DateTime.now(), completedDays: 1);
       final today = todayOf(await HomeWidgetService.buildPayload(c, 'en'));
       final next = c.portions[1];
-      expect(today['range'], 'Read today ✓');
+      expect(today['range'], 'Completed today');
+      expect(today['done'], isTrue);
+      // The day's reading stays in view.
+      expect(today['fromName'], 'Al-Baqarah');
+      expect(today['toPage'], 'Page 105');
       expect(today['detail'], 'Next: pages ${next.startPage}–${next.endPage}');
       expect(today['canMark'], isFalse);
     });

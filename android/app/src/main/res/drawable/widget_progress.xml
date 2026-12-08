@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Thin khatmah progress bar: faint track, white fill. -->
+<!-- Khatmah progress bar with round ends. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
-            <corners android:radius="2dp" />
-            <solid android:color="#33FFFFFF" />
+            <corners android:radius="3dp" />
+            <solid android:color="@color/widget_track" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
-        <clip>
+        <scale android:scaleWidth="100%" android:scaleGravity="start|fill_vertical">
             <shape android:shape="rectangle">
-                <corners android:radius="2dp" />
-                <solid android:color="#FFFFFF" />
+                <corners android:radius="3dp" />
+                <solid android:color="@color/widget_accent" />
             </shape>
-        </clip>
+        </scale>
     </item>
 </layer-list>

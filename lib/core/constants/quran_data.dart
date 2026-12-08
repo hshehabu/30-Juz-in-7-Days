@@ -200,6 +200,28 @@ class QuranData {
     return result;
   }
 
+  /// The surah a reading that starts on [page] begins with: the one at the
+  /// top of the page, even when another starts further down.
+  static SurahInfo surahAtTopOf(int page) {
+    // The seven-day division starts its second day with al-Ma'idah, though
+    // the page opens with the last ayah of an-Nisa, read the day before.
+    if (page == 106) return surah(5);
+    for (final s in surahs) {
+      if (s.startPage == page) {
+        return _opensPage.contains(s.number) ? s : surah(s.number - 1);
+      }
+    }
+    return surahAtPage(page);
+  }
+
+  /// The surahs whose first ayah is the first on a page.
+  static const Set<int> _opensPage = {
+    1, 2, 3, 4, 6, 7, 8, 9, 10, 13, 15, 17, 19, 21, 22, 23, 24, 26, 27, 31, //
+    32, 33, 34, 37, 38, 41, 42, 44, 45, 47, 48, 50, 53, 58, 60, 62, 64, 65, //
+    66, 67, 72, 73, 78, 80, 81, 82, 85, 86, 89, 91, 95, 97, 103, 106, 109, //
+    112,
+  };
+
   /// Splits surahs [startSurah]..[endSurah] into [count] roughly equal
   /// page-based sittings.
   static List<ReadingSitting> splitIntoSittings(

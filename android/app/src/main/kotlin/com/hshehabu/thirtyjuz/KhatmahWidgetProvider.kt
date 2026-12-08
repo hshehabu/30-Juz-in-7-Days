@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetBackgroundIntent
@@ -18,12 +19,12 @@ import java.util.Locale
 import org.json.JSONObject
 
 /**
- * Home-screen widget. In one row: today's pages, the day and surahs, a round
- * "Mark done" button and the khatmah's progress as a thin bar. At two rows
- * or more the same things in a roomier layout, so a larger widget is filled
- * rather than padded. The Flutter side pre-computes localized content for
- * every date of the khatmah, so this provider only picks the entry for today
- * and the widget rolls over at midnight without the app running.
+ * Home-screen widget in the app's soft style (and a dark one at night). In one
+ * row: the khatmah's progress as a ring, today's pages and a round "Mark done"
+ * button. At two rows or more it is the app's Today card: where the reading
+ * starts and ends, over a progress bar. The Flutter side pre-computes localized
+ * content for every date of the khatmah, so this provider only picks the entry
+ * for today and the widget rolls over at midnight without the app running.
  */
 class KhatmahWidgetProvider : HomeWidgetProvider() {
 
@@ -41,12 +42,13 @@ class KhatmahWidgetProvider : HomeWidgetProvider() {
             // The launcher picks the layout that fits the widget's size.
             RemoteViews(
                 mapOf(
-                    SizeF(150f, 40f) to build(context, R.layout.khatmah_widget, entry, tall = false),
-                    SizeF(150f, 130f) to build(context, R.layout.khatmah_widget_tall, entry, tall = true),
+                    SizeF(150f, 40f) to build(context, entry, tall = false, narrow = true),
+                    SizeF(230f, 40f) to build(context, entry, tall = false),
+                    SizeF(150f, 144f) to build(context, entry, tall = true),
                 ),
             )
           } else {
-            build(context, R.layout.khatmah_widget, entry, tall = false)
+            build(context, entry, tall = false)
           }
       appWidgetManager.updateAppWidget(widgetId, views)
     }
@@ -63,65 +65,99 @@ class KhatmahWidgetProvider : HomeWidgetProvider() {
     onUpdate(context, appWidgetManager, intArrayOf(appWidgetId), prefs)
   }
 
-  private fun build(context: Context, layout: Int, entry: JSONObject, tall: Boolean): RemoteViews =
-      RemoteViews(context.packageName, layout).apply {
-        setOnClickPendingIntent(
-            android.R.id.background,
-            HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
-        )
-
-        setTextViewText(
-            R.id.widget_range,
-            entry.optString("range").ifBlank { context.getString(R.string.widget_open_app) },
-        )
-
-        // The tall layout has the day on its own line, so its subtitle
-        // leaves the day out.
-        val detail = entry.optString(if (tall) "sub" else "detail")
-        setTextViewText(R.id.widget_detail, detail)
-        setViewVisibility(R.id.widget_detail, if (detail.isBlank()) View.GONE else View.VISIBLE)
-        if (tall) {
-          setTextViewText(
-              R.id.widget_header,
-              entry.optString("header").ifBlank { context.getString(R.string.widget_name) },
+  /** [narrow]: no room for the ring beside the text. */
+  private fun build(
+      context: Context,
+      entry: JSONObject,
+      tall: Boolean,
+      narrow: Boolean = false,
+  ): RemoteViews =
+      RemoteViews(
+              context.packageName,
+              if (tall) R.layout.khatmah_widget_tall else R.layout.khatmah_widget,
           )
-        }
+          .apply {
+            setOnClickPendingIntent(
+                android.R.id.background,
+                HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
+            )
+            // Follow the app language, not the device locale.
+            setInt(
+                android.R.id.background,
+                "setLayoutDirection",
+                if (entry.optBoolean("rtl", false)) View.LAYOUT_DIRECTION_RTL
+                else View.LAYOUT_DIRECTION_LTR,
+            )
 
-        // Follow the app language, not the device locale.
-        setInt(
-            android.R.id.background,
-            "setLayoutDirection",
-            if (entry.optBoolean("rtl", false)) View.LAYOUT_DIRECTION_RTL
-            else View.LAYOUT_DIRECTION_LTR,
-        )
+            setTextViewText(
+                R.id.widget_range,
+                entry.optString("range").ifBlank { context.getString(R.string.widget_open_app) },
+            )
+            if (narrow) setTextViewTextSize(R.id.widget_range, TypedValue.COMPLEX_UNIT_SP, 14f)
+            // The tall layout has the day on its own line, so its subtitle
+            // leaves the day out.
+            val detail = entry.optString(if (tall) "sub" else "detail")
+            setTextViewText(R.id.widget_detail, detail)
+            show(R.id.widget_detail, detail.isNotBlank())
 
-        // Pages read in this khatmah, as a thin bar.
-        if (entry.optBoolean("showProgress", false)) {
-          setViewVisibility(R.id.widget_progress, View.VISIBLE)
-          setProgressBar(R.id.widget_progress, 100, entry.optInt("progress", 0), false)
-        } else {
-          setViewVisibility(R.id.widget_progress, View.GONE)
-        }
+            if (tall) bindRoute(context, entry)
 
-        val day = entry.optInt("day", 0)
-        if (entry.optBoolean("canMark", false) && day > 0) {
-          setViewVisibility(R.id.widget_mark_button, View.VISIBLE)
-          setContentDescription(
-              R.id.widget_mark_button,
-              entry.optString("markLabel").ifBlank { context.getString(R.string.widget_mark_done) },
-          )
-          setOnClickPendingIntent(
-              R.id.widget_mark_button,
-              HomeWidgetBackgroundIntent.getBroadcast(
-                  context,
-                  Uri.parse("thirtyjuz://markdone?day=$day"),
-              ),
-          )
-        } else {
-          // Keep the space in the tall layout so the header stays put.
-          setViewVisibility(R.id.widget_mark_button, if (tall) View.INVISIBLE else View.GONE)
-        }
-      }
+            // Pages read in this khatmah.
+            val progress = entry.optInt("progress", 0)
+            show(R.id.widget_progress_group, entry.optBoolean("showProgress", false) && !narrow)
+            setProgressBar(R.id.widget_progress, 100, progress, false)
+            setTextViewText(R.id.widget_percent, "$progress%")
+
+            bindButton(context, entry)
+          }
+
+  /** The tall layout: the day, then the two ends of the reading or a message. */
+  private fun RemoteViews.bindRoute(context: Context, entry: JSONObject) {
+    val hasRoute = entry.has("fromName")
+    // Before the start, the date is the news.
+    val header = entry.optString(if (hasRoute && entry.optInt("day", 0) == 0) "detail" else "header")
+    setTextViewText(R.id.widget_header, header.ifBlank { context.getString(R.string.widget_name) })
+    // "Khatmah completed" is the message itself: no need for it twice.
+    show(R.id.widget_top, header != entry.optString("range"))
+    show(R.id.widget_route, hasRoute)
+    show(R.id.widget_message, !hasRoute)
+    setTextViewText(R.id.widget_from_name, entry.optString("fromName"))
+    setTextViewText(R.id.widget_from_page, entry.optString("fromPage"))
+    setTextViewText(R.id.widget_to_name, entry.optString("toName"))
+    setTextViewText(R.id.widget_to_page, entry.optString("toPage"))
+  }
+
+  /** "Mark done", or a quiet check once the day is read. */
+  private fun RemoteViews.bindButton(context: Context, entry: JSONObject) {
+    val day = entry.optInt("day", 0)
+    val canMark = entry.optBoolean("canMark", false) && day > 0
+    val done = entry.optBoolean("done", false)
+    show(R.id.widget_mark_button, canMark || done)
+    if (canMark) {
+      setContentDescription(
+          R.id.widget_mark_button,
+          entry.optString("markLabel").ifBlank { context.getString(R.string.widget_mark_done) },
+      )
+      setOnClickPendingIntent(
+          R.id.widget_mark_button,
+          HomeWidgetBackgroundIntent.getBroadcast(
+              context,
+              Uri.parse("thirtyjuz://markdone?day=$day"),
+          ),
+      )
+    } else if (done) {
+      setImageViewResource(R.id.widget_mark_button, R.drawable.widget_ic_done)
+      setInt(
+          R.id.widget_mark_button,
+          "setBackgroundResource",
+          R.drawable.widget_done_background,
+      )
+      setContentDescription(R.id.widget_mark_button, entry.optString("range"))
+    }
+  }
+
+  private fun RemoteViews.show(id: Int, visible: Boolean) =
+      setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
 
   companion object {
     private const val DATA_KEY = "khatmah_widget"

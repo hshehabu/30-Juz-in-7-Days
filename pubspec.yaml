@@ -80,6 +80,13 @@ flutter:
     - assets/translations/
     - assets/google_fonts/
 
+  fonts:
+    # The Madinah mushaf's font (King Fahd Glorious Quran Printing Complex),
+    # for ayahs only. Its text uses the Complex's own encoding.
+    - family: UthmanicHafs
+      fonts:
+        - asset: assets/fonts/UthmanicHafs.ttf
+
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 

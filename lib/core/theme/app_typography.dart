@@ -131,11 +131,16 @@ class AppTypography {
 
   /// The app name "ختمة", always set in the Arabic typeface.
   static TextStyle appName(Color color, {double size = 22}) =>
-      GoogleFonts.tajawal(
+      GoogleFonts.plusJakartaSans(
         fontSize: size,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         color: color,
         height: 1.3,
+      ).copyWith(
+        // "ختمة" when the app is in Arabic.
+        fontFamilyFallback: [
+          GoogleFonts.tajawal(fontWeight: FontWeight.w700).fontFamily!,
+        ],
       );
 
   static TextStyle appBarTitle([

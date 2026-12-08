@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../localization/locale_keys.g.dart';
 import '../theme/app_colors.dart';
+import 'month_calendar.dart';
 import 'soft_ui.dart';
 
 /// Time and date choosers as bottom sheets, in place of the system popups,
@@ -32,17 +33,25 @@ class PickerSheets {
     );
   }
 
-  /// A month calendar; tapping a day picks it.
+  /// A month calendar; tapping a day picks it. It opens at [opensAt]'s month,
+  /// or the initial day's.
   static Future<DateTime?> date(
     BuildContext context, {
     required DateTime initial,
     required DateTime first,
     required DateTime last,
+    DateTime? opensAt,
     String? title,
   }) {
     return _show<DateTime>(
       context,
-      _DateSheet(initial: initial, first: first, last: last, title: title),
+      _DateSheet(
+        initial: initial,
+        first: first,
+        last: last,
+        opensAt: opensAt,
+        title: title,
+      ),
     );
   }
 }
@@ -150,12 +159,14 @@ class _DateSheet extends StatelessWidget {
   final DateTime initial;
   final DateTime first;
   final DateTime last;
+  final DateTime? opensAt;
   final String? title;
 
   const _DateSheet({
     required this.initial,
     required this.first,
     required this.last,
+    this.opensAt,
     this.title,
   });
 
@@ -163,19 +174,12 @@ class _DateSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return _SheetFrame(
       title: title,
-      child: Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: Theme.of(context).colorScheme.copyWith(
-                primary: AppColors.ink,
-                onPrimary: AppColors.paper,
-              ),
-        ),
-        child: CalendarDatePicker(
-          initialDate: initial,
-          firstDate: first,
-          lastDate: last,
-          onDateChanged: (d) => Navigator.of(context).pop(d),
-        ),
+      child: MonthCalendar(
+        selected: initial,
+        first: first,
+        last: last,
+        opensAt: opensAt,
+        onPicked: (d) => Navigator.of(context).pop(d),
       ),
     );
   }

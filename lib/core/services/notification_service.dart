@@ -9,6 +9,7 @@ import '../constants/khatmah_constants.dart';
 import '../constants/khatmah_plan.dart';
 import '../../features/challenge/data/models/challenge_schema.dart';
 import '../localization/notification_copy.dart';
+import 'ramadan_messages.dart';
 import 'reminder_planner.dart';
 import 'storage_service.dart';
 
@@ -329,6 +330,34 @@ class NotificationService {
             payload: 'daily',
           );
       }
+    }
+  }
+
+  /// Schedules the short Ramadan messages (see [RamadanMessage]). Call it after
+  /// the reminders are scheduled or cancelled: both clear everything first.
+  Future<void> scheduleRamadanMessages({
+    DateTime? readingFrom,
+    DateTime? readingTo,
+    String? languageCode,
+  }) async {
+    if (languageCode != null) _languageCode = languageCode;
+    if (!_initialized) await initialize();
+    final messages = RamadanMessage.plan(
+      now: DateTime.now(),
+      from: readingFrom,
+      to: readingTo,
+    );
+    for (final message in messages) {
+      final text = message.text(isArabic: _copy.isArabic);
+      final when = message.when;
+      await _scheduleZonedNotification(
+        id: message.id,
+        title: text.title,
+        body: text.body,
+        scheduledDate: tz.TZDateTime(
+            tz.local, when.year, when.month, when.day, when.hour),
+        payload: 'ramadan',
+      );
     }
   }
 

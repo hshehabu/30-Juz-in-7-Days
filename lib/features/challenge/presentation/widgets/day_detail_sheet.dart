@@ -1,14 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/reading_format.dart';
 import '../../../../core/widgets/soft_ui.dart';
 import '../../domain/entities/day_portion.dart';
 import '../../../../core/widgets/pull_down_sheet.dart';
+import 'portion_route.dart';
 import 'reading_plan.dart';
 
 class DayDetailSheet extends StatelessWidget {
@@ -93,15 +92,11 @@ class DayDetailSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isAr = AppLanguage.isArabic(context);
     final locale = context.locale.languageCode;
 
     final isCompleted = portion.isCompleted;
     final isToday = portion.dayNumber == currentDayNumber;
     final isMissed = portion.dayNumber < currentDayNumber && !isCompleted;
-
-    final primaryRange = isAr ? portion.rangeDisplayAr : portion.rangeDisplay;
-    final secondaryRange = isAr ? portion.rangeDisplay : portion.rangeDisplayAr;
 
     return SingleChildScrollView(
       child: Padding(
@@ -149,27 +144,7 @@ class DayDetailSheet extends StatelessWidget {
             ),
             const SizedBox(height: 10),
 
-            Text(
-              primaryRange,
-              style: isAr
-                  ? AppTypography.arabicSurahTitle(AppColors.signalBlack, 24)
-                  : const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.signalBlack,
-                      height: 1.2,
-                    ),
-            ),
-            if (secondaryRange.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                secondaryRange,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ],
+            PortionRoute(portion: portion),
             const SizedBox(height: 18),
 
             // Pages, time and date at a glance.
@@ -180,11 +155,8 @@ class DayDetailSheet extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _stat(
-                    LocaleKeys.common.page_range.tr(args: [
-                      portion.startPage.toString(),
-                      portion.endPage.toString(),
-                    ]),
-                    ReadingFormat.pages(portion.pageCount),
+                    portion.pageCount.toString(),
+                    LocaleKeys.day_detail.pages_label.tr(),
                   ),
                   _stat(
                     ReadingFormat.duration(portion.estimatedMinutes),
@@ -225,7 +197,7 @@ class DayDetailSheet extends StatelessWidget {
 
             // One reading plan: the day split into five parts, which doubles as
             // the tracker when the portion can be marked.
-            if (!isCompleted && showReadingPlan) ...[
+            if (showReadingPlan) ...[
               const SizedBox(height: 22),
               readingPlan ?? ReadingPlan(portion: portion),
               const SizedBox(height: 6),

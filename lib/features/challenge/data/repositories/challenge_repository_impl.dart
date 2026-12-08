@@ -342,9 +342,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     if (current != null) {
       await localDataSource.archiveCompletedChallenge(current);
     }
-    try {
-      await notificationService.cancelAll();
-    } catch (_) {}
+    await refreshReminders();
   }
 
   @override
@@ -384,6 +382,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
       try {
         await notificationService.cancelAll();
       } catch (_) {}
+      await _scheduleRamadan(null);
       return;
     }
     await _scheduleFor(active);
@@ -408,6 +407,22 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
         followUpTime: storageService.isFollowUpEnabled
             ? storageService.followUpTime
             : null,
+        languageCode: storageService.languageCode,
+      );
+    } catch (_) {
+      // Best-effort notification scheduling
+    }
+    await _scheduleRamadan(challenge);
+  }
+
+  /// The Ramadan messages, unless reminders are off.
+  Future<void> _scheduleRamadan(Challenge? challenge) async {
+    if (!storageService.isReminderEnabled) return;
+    final reading = challenge != null && !challenge.isAllPortionsCompleted;
+    try {
+      await notificationService.scheduleRamadanMessages(
+        readingFrom: reading ? challenge.startDate : null,
+        readingTo: reading ? challenge.endDate : null,
         languageCode: storageService.languageCode,
       );
     } catch (_) {

@@ -52,6 +52,9 @@ class AppColors {
   // Soft surfaces (the Journey page look)
   static const Color softTint = Color(0xFFF1F7F3); // today's row
   static const Color softMark = Color(0xFFF2F5F3); // round marks
+  /// Days of Ramadan in a calendar: a deeper tone of the gradient's warm end.
+  static const Color ramadanBand = Color(0xFFF6EFDC);
+
   static const LinearGradient softGradient = LinearGradient(
     begin: AlignmentDirectional.topStart,
     end: AlignmentDirectional.bottomEnd,

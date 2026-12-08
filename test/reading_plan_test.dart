@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:thirty_juz_in_7_days/core/widgets/soft_ui.dart';
 import 'package:thirty_juz_in_7_days/core/constants/khatmah_constants.dart';
 import 'package:thirty_juz_in_7_days/core/services/notification_service.dart';
 import 'package:thirty_juz_in_7_days/core/services/storage_service.dart';
@@ -98,6 +99,34 @@ void main() {
   });
 
   customizableSplitTests();
+
+  testWidgets('a finished day keeps its plan, read-only', (tester) async {
+    final done = _today().portions.first.copyWith(isCompleted: true);
+    Future<int> filledMarks(DayPortion portion) async {
+      await tester.pumpWidget(wrapWithLocalization(SingleChildScrollView(
+        child: ReadingPlan(
+          key: UniqueKey(),
+          portion: portion,
+          onToggle: (_) => fail('read-only'),
+          onCustomize: () {},
+        ),
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text('5 of 5 done'), findsOneWidget);
+      expect(find.byKey(const ValueKey('reading_plan_customize')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('reading_part_2')));
+      return tester
+          .widgetList<RoundMark>(find.byType(RoundMark))
+          .where((m) => m.filled)
+          .length;
+    }
+
+    // Marked as completed: quiet checks. By ticking (the last tick isn't
+    // stored): all ticked.
+    expect(await filledMarks(done), 0);
+    expect(await filledMarks(done.copyWith(readParts: [0, 1])), 2);
+    expect(await filledMarks(done.copyWith(readParts: [0, 1, 2, 3])), 5);
+  });
 
   testWidgets('Read-only plan shows five parts with page ranges', (tester) async {
     await tester.pumpWidget(wrapWithLocalization(

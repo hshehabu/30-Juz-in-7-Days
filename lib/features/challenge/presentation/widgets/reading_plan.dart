@@ -11,7 +11,7 @@ import '../../domain/entities/day_portion.dart';
 ///
 /// This single list is both the suggested plan and the progress tracker:
 /// tapping a part ticks it off, so the reader always knows where to continue.
-/// When [onToggle] is null the plan is shown read-only.
+/// When [onToggle] is null, or the day is finished, the plan is read-only.
 class ReadingPlan extends StatelessWidget {
   final DayPortion portion;
   final ValueChanged<int>? onToggle;
@@ -52,9 +52,13 @@ class ReadingPlan extends StatelessWidget {
     final parts = portion.parts;
     if (parts.isEmpty) return const SizedBox.shrink();
 
-    final interactive = onToggle != null;
+    final finished = portion.isCompleted;
+    final interactive = onToggle != null && !finished;
     final read = portion.readPartIndexes;
-    final doneCount = portion.readPartCount;
+    // The tick that finishes a day isn't stored, so one short is all of them.
+    final allTicked =
+        finished && read.isNotEmpty && read.length >= parts.length - 1;
+    final doneCount = finished ? parts.length : portion.readPartCount;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -83,7 +87,7 @@ class ReadingPlan extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-            if (onCustomize != null)
+            if (onCustomize != null && !finished)
               IconButton(
                 key: const ValueKey('reading_plan_customize'),
                 tooltip: LocaleKeys.reading.customize.tr(),
@@ -125,7 +129,8 @@ class ReadingPlan extends StatelessWidget {
                     args: [part.startPage.toString(), part.endPage.toString()],
                   ),
                   surah: _surahSpan(part, isAr),
-                  isDone: read.contains(part.index),
+                  isDone: finished || read.contains(part.index),
+                  isTicked: allTicked || read.contains(part.index),
                   onTap: interactive ? () => onToggle!(part.index) : null,
                   horizontalPadding: boxed ? 14 : 0,
                 ),
@@ -143,6 +148,9 @@ class _PartRow extends StatelessWidget {
   final String pages;
   final String surah;
   final bool isDone;
+
+  /// Ticked by the reader, not only part of a day marked as completed.
+  final bool isTicked;
   final VoidCallback? onTap;
   final double horizontalPadding;
 
@@ -152,6 +160,7 @@ class _PartRow extends StatelessWidget {
     required this.pages,
     required this.surah,
     required this.isDone,
+    required this.isTicked,
     required this.onTap,
     this.horizontalPadding = 12,
   });
@@ -163,7 +172,7 @@ class _PartRow extends StatelessWidget {
 
     Widget leading;
     if (isDone) {
-      leading = const RoundMark(icon: Icons.check_rounded, filled: true, size: 26);
+      leading = RoundMark(icon: Icons.check_rounded, filled: isTicked, size: 26);
     } else if (interactive) {
       leading = Container(
         width: 26,

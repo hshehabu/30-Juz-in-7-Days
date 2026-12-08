@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Round white "Mark done" button. -->
+<!-- Round "Mark done" button. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="#FFFFFF" />
+    <solid android:color="@color/widget_accent" />
 </shape>

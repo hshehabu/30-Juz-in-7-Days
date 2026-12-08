@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/constants/ramadan.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -372,7 +373,9 @@ class _HomePageState extends ConsumerState<HomePage> {
               color: AppColors.ink, size: 36),
           const SizedBox(height: 12),
           Text(
-            LocaleKeys.home.upcoming_title.tr(),
+            Ramadan.contains(challenge.startDate, orEve: true)
+                ? LocaleKeys.home.ramadan_title.tr()
+                : LocaleKeys.home.upcoming_title.tr(),
             style: AppTypography.appBarTitle(AppColors.signalBlack, isAr),
             textAlign: TextAlign.center,
           ),

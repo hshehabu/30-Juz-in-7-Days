@@ -1,14 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/quran_data.dart';
-import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/reading_format.dart';
 import '../../../../core/widgets/soft_ui.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
+import 'portion_route.dart';
 import 'reading_plan.dart';
 
 class PortionCard extends StatelessWidget {
@@ -50,10 +49,6 @@ class PortionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isCompleted = portion.isCompleted;
-    final isAr = AppLanguage.isArabic(context);
-
-    final primaryRange = isAr ? portion.rangeDisplayAr : portion.rangeDisplay;
-    final secondaryRange = isAr ? portion.rangeDisplay : portion.rangeDisplayAr;
 
     return Container(
       width: double.infinity,
@@ -92,32 +87,8 @@ class PortionCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // Main portion display
-          Text(
-            primaryRange,
-            style: isAr
-                ? AppTypography.arabicSurahTitle(AppColors.ink, 26)
-                : theme.textTheme.headlineMedium?.copyWith(
-                    color: AppColors.signalBlack,
-                    fontWeight: FontWeight.w700,
-                  ),
-          ),
-          const SizedBox(height: 4),
-
-          // Secondary translation / transliteration
-          if (secondaryRange.isNotEmpty)
-            Text(
-              secondaryRange,
-              style: isAr
-                  ? theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w500,
-                    )
-                  : AppTypography.scholarlyQuote(AppColors.textMuted, false).copyWith(
-                      fontSize: 15,
-                      fontStyle: FontStyle.normal,
-                    ),
-            ),
+          // From where to where
+          PortionRoute(portion: portion),
           const SizedBox(height: 10),
 
           // Size of the day's reading: pages and realistic time
@@ -128,7 +99,6 @@ class PortionCard extends StatelessWidget {
                   [
                     if (Challenge.juzLabelFor(portion) case final juz?)
                       LocaleKeys.common.juz_label.tr(args: [juz]),
-                    ReadingFormat.surahs(portion.surahCount),
                     ReadingFormat.pagesAndTime(
                         portion.pageCount, portion.estimatedMinutes),
                   ].join(' • '),
@@ -149,8 +119,9 @@ class PortionCard extends StatelessWidget {
             const SizedBox(height: 16),
           ],
 
-          // Reading plan: five parts that double as the progress tracker
-          if (onTogglePart != null && !isCompleted) ...[
+          // Reading plan: five parts that double as the progress tracker. A
+          // finished day keeps it, to look at.
+          if (onTogglePart != null) ...[
             ReadingPlan(
               portion: portion,
               onToggle: onTogglePart,

@@ -36,6 +36,13 @@ class ReadingFormat {
     return LocaleKeys.common.surahs_many.tr(args: [n.toString()]);
   }
 
+  /// "2 khatmahs" / "ختمتان" / "٣ ختمات" (ten at most).
+  static String khatmahs(int n) {
+    if (n == 1) return LocaleKeys.common.khatmahs_one.tr();
+    if (n == 2) return LocaleKeys.common.khatmahs_two.tr();
+    return LocaleKeys.common.khatmahs_few.tr(args: [n.toString()]);
+  }
+
   /// "104 pages" (localized).
   static String pages(int count) =>
       LocaleKeys.common.pages_count.tr(args: [count.toString()]);

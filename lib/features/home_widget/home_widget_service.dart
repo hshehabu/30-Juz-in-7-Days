@@ -5,6 +5,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/constants/quran_data.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/storage_service.dart';
 import '../challenge/data/models/challenge_model.dart';
@@ -35,6 +36,7 @@ class _WidgetCopy {
   final String readToday;
   final String next;
   final String markDone;
+  final String page;
   final String beginsSoon;
   final String startsOn;
   final String completedTitle;
@@ -52,6 +54,7 @@ class _WidgetCopy {
     required this.readToday,
     required this.next,
     required this.markDone,
+    required this.page,
     required this.beginsSoon,
     required this.startsOn,
     required this.completedTitle,
@@ -67,9 +70,10 @@ class _WidgetCopy {
     pages: 'Pages {a}–{b}',
     continueFrom: 'Continue from page {p}',
     pagesLeft: '{p} pages left',
-    readToday: 'Read today ✓',
+    readToday: 'Completed today',
     next: 'Next: pages {a}–{b}',
     markDone: 'Mark done',
+    page: 'Page {p}',
     beginsSoon: 'Your khatmah begins soon',
     startsOn: 'Starts {date}',
     completedTitle: 'Khatmah completed',
@@ -85,9 +89,10 @@ class _WidgetCopy {
     pages: 'الصفحات \u2066{a}–{b}\u2069',
     continueFrom: 'تابع من الصفحة {p}',
     pagesLeft: 'بقيت {p} صفحة',
-    readToday: 'تمت قراءة ورد اليوم ✓',
+    readToday: 'اكتمل وِرد اليوم',
     next: 'التالي: الصفحات \u2066{a}–{b}\u2069',
     markDone: 'تمت القراءة',
+    page: 'صفحة {p}',
     beginsSoon: 'ختمتك تبدأ قريباً',
     startsOn: 'تبدأ في {date}',
     completedTitle: 'اكتملت الختمة',
@@ -155,6 +160,19 @@ class HomeWidgetService {
   static String _dateKey(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+  /// The two ends of what is left to read (of the whole day once it is done).
+  static Map<String, dynamic> _route(
+      DayPortion portion, _WidgetCopy copy, bool isAr) {
+    final from = portion.continueFromPage ?? portion.startPage;
+    String page(int p) => copy.page.replaceAll('{p}', '$p');
+    return {
+      'fromName': QuranData.surahAtTopOf(from).name(isAr),
+      'fromPage': page(from),
+      'toName': QuranData.surahAtPage(portion.endPage).name(isAr),
+      'toPage': page(portion.endPage),
+    };
+  }
+
   /// Widget content for every date of the challenge, plus "before" and
   /// "after" states. The native widget picks the entry for the current date,
   /// so the day rolls over at midnight even when the app is not running.
@@ -168,7 +186,9 @@ class HomeWidgetService {
 
     /// [range] is the big line (what to read) and [detail] the small one
     /// under it in the one-row widget. The taller widget shows [header] on
-    /// its own line, so it uses [sub]: the detail without the day.
+    /// its own line, so it uses [sub]: the detail without the day. With a
+    /// [portion] it shows where the reading starts and ends instead, as on
+    /// the app's Today card.
     Map<String, dynamic> entry({
       required String header,
       required String range,
@@ -178,6 +198,7 @@ class HomeWidgetService {
       bool showProgress = false,
       bool canMark = false,
       int day = 0,
+      DayPortion? portion,
     }) =>
         {
           'rtl': isAr,
@@ -190,6 +211,8 @@ class HomeWidgetService {
           'canMark': canMark,
           'day': day,
           'markLabel': copy.markDone,
+          'done': portion != null && portion.isCompleted,
+          if (portion != null) ..._route(portion, copy, isAr),
         };
 
     if (challenge == null) {
@@ -269,6 +292,7 @@ class HomeWidgetService {
         showProgress: true,
         canMark: !p.isCompleted,
         day: p.dayNumber,
+        portion: p,
       );
     }
 
@@ -290,6 +314,7 @@ class HomeWidgetService {
         header: copy.beginsSoon,
         range: copy.pagesOf(first),
         detail: copy.startsOn.replaceAll('{date}', startLabel),
+        portion: first,
       ),
       'after': challenge.isAllPortionsCompleted
           ? completedEntry

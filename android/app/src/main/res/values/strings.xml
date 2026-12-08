@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ختمة</string>
+    <string name="app_name">Khatmah</string>
     <string name="widget_name">ختمة</string>
     <string name="widget_description">Today\'s pages, where you are, and a quick check-off</string>
     <string name="widget_open_app">Open the app to set up your khatmah</string>

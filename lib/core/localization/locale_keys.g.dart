@@ -19,10 +19,17 @@ abstract class LocaleKeys {
   static const share = _ShareKeys();
   static const activity = _ActivityKeys();
   static const tour = _TourKeys();
+  static const ramadan = _RamadanKeys();
 }
 
 class _CommonKeys {
   const _CommonKeys();
+  final String from = 'common.from';
+  final String to = 'common.to';
+  final String page_number = 'common.page_number';
+  final String khatmahs_one = 'common.khatmahs_one';
+  final String khatmahs_two = 'common.khatmahs_two';
+  final String khatmahs_few = 'common.khatmahs_few';
   final String app_name = 'common.app_name';
   final String app_tagline = 'common.app_tagline';
   final String cancel = 'common.cancel';
@@ -72,19 +79,14 @@ class _NavigationKeys {
 
 class _OnboardingKeys {
   const _OnboardingKeys();
+  final String option_tomorrow = 'onboarding.option_tomorrow';
+  final String count_title = 'onboarding.count_title';
   final String welcome_point1 = 'onboarding.welcome_point1';
   final String welcome_point2 = 'onboarding.welcome_point2';
   final String welcome_point3 = 'onboarding.welcome_point3';
-  final String plan_title = 'onboarding.plan_title';
-  final String plan_desc = 'onboarding.plan_desc';
-  final String how_long = 'onboarding.how_long';
-  final String dates = 'onboarding.dates';
-  final String starts = 'onboarding.starts';
-  final String ends = 'onboarding.ends';
   final String khatmahs = 'onboarding.khatmahs';
-  final String khatmahs_hint = 'onboarding.khatmahs_hint';
   final String series_each = 'onboarding.series_each';
-  final String length_each = 'onboarding.length_each';
+  final String series_about = 'onboarding.series_about';
   final String fewer_khatmahs = 'onboarding.fewer_khatmahs';
   final String more_khatmahs = 'onboarding.more_khatmahs';
   final String tap_to_change = 'onboarding.tap_to_change';
@@ -94,21 +96,21 @@ class _OnboardingKeys {
   final String hadith_ref = 'onboarding.hadith_ref';
   final String step1_cta = 'onboarding.step1_cta';
   final String step2_title = 'onboarding.step2_title';
-  final String step2_desc = 'onboarding.step2_desc';
   final String option_today = 'onboarding.option_today';
   final String option_future = 'onboarding.option_future';
-  final String select_future_date = 'onboarding.select_future_date';
   final String continue_button = 'onboarding.continue_button';
   final String step3_title = 'onboarding.step3_title';
-  final String step3_desc = 'onboarding.step3_desc';
   final String reminder_at = 'onboarding.reminder_at';
   final String reminder_note = 'onboarding.reminder_note';
   final String review_plan = 'onboarding.review_plan';
   final String step4_title = 'onboarding.step4_title';
-  final String step4_desc = 'onboarding.step4_desc';
   final String start_date = 'onboarding.start_date';
   final String end_date = 'onboarding.end_date';
-  final String day1_portion = 'onboarding.day1_portion';
+  final String days_included = 'onboarding.days_included';
+  final String view_schedule = 'onboarding.view_schedule';
+  final String reflect = 'onboarding.reflect';
+  final String schedule = 'onboarding.schedule';
+  final String khatmah_number = 'onboarding.khatmah_number';
   final String daily_reminder = 'onboarding.daily_reminder';
   final String start_khatmah = 'onboarding.start_khatmah';
   final String permission_note = 'onboarding.permission_note';
@@ -120,11 +122,11 @@ class _OnboardingKeys {
   final String duration_range_hint = 'onboarding.duration_range_hint';
   final String duration_per_day = 'onboarding.duration_per_day';
   final String duration_sunnah = 'onboarding.duration_sunnah';
-  final String duration_label = 'onboarding.duration_label';
 }
 
 class _HomeKeys {
   const _HomeKeys();
+  final String ramadan_title = 'home.ramadan_title';
   final String series_label = 'home.series_label';
   final String series_next = 'home.series_next';
   final String today_portion = 'home.today_portion';
@@ -469,4 +471,14 @@ class _TourKeys {
   final String step = 'tour.step';
   final String replay = 'tour.replay';
   final String replay_desc = 'tour.replay_desc';
+}
+
+class _RamadanKeys {
+  const _RamadanKeys();
+  final String name = 'ramadan.name';
+  final String dates = 'ramadan.dates';
+  final String inside = 'ramadan.inside';
+  final String ends_during = 'ramadan.ends_during';
+  final String begins_during = 'ramadan.begins_during';
+  final String before = 'ramadan.before';
 }

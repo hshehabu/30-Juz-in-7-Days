@@ -157,7 +157,7 @@ class AppConfirmationSheet extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.of(context).pop(false),
-                      child: Text(effectiveCancelLabel),
+                      child: _label(effectiveCancelLabel),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -170,12 +170,7 @@ class AppConfirmationSheet extends StatelessWidget {
                             : AppColors.dustyGreenDark,
                         foregroundColor: AppColors.buttonText,
                       ),
-                      child: Text(
-                        effectiveConfirmLabel,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      child: _label(effectiveConfirmLabel),
                     ),
                   ),
                 ],
@@ -186,4 +181,10 @@ class AppConfirmationSheet extends StatelessWidget {
       ),
     );
   }
+
+  /// One line, smaller if it must be, so both buttons keep the same height.
+  Widget _label(String text) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(text, maxLines: 1),
+      );
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_start">#24352D</color>
+    <color name="widget_end">#1A2420</color>
+    <color name="widget_title">#F3F7F5</color>
+    <color name="widget_muted">#A9BDB3</color>
+    <color name="widget_accent">#CFE3D8</color>
+    <color name="widget_on_accent">#1E2B25</color>
+    <color name="widget_pill">#34493F</color>
+    <color name="widget_track">#34493F</color>
+</resources>
