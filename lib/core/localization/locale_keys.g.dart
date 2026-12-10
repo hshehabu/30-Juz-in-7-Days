@@ -121,7 +121,10 @@ class _OnboardingKeys {
   final String duration_custom_title = 'onboarding.duration_custom_title';
   final String duration_range_hint = 'onboarding.duration_range_hint';
   final String duration_per_day = 'onboarding.duration_per_day';
-  final String duration_sunnah = 'onboarding.duration_sunnah';
+  final String duration_estimate = 'onboarding.duration_estimate';
+  final String skip_reminder = 'onboarding.skip_reminder';
+  final String reminder_off = 'onboarding.reminder_off';
+  final String begins_on = 'onboarding.begins_on';
 }
 
 class _HomeKeys {
@@ -327,6 +330,8 @@ class _SettingsKeys {
   final String new_dialog_desc = 'settings.new_dialog_desc';
   final String new_confirm = 'settings.new_confirm';
   final String about_section = 'settings.about_section';
+  final String send_feedback = 'settings.send_feedback';
+  final String no_browser = 'settings.no_browser';
   final String app_desc = 'settings.app_desc';
   final String hadith_text = 'settings.hadith_text';
   final String hadith_source = 'settings.hadith_source';
@@ -477,6 +482,7 @@ class _RamadanKeys {
   const _RamadanKeys();
   final String name = 'ramadan.name';
   final String dates = 'ramadan.dates';
+  final String moon = 'ramadan.moon';
   final String inside = 'ramadan.inside';
   final String ends_during = 'ramadan.ends_during';
   final String begins_during = 'ramadan.begins_during';

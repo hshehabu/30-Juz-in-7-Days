@@ -14,8 +14,6 @@ class MonthCalendar extends StatefulWidget {
   final DateTime first;
   final DateTime last;
 
-  /// The month shown first; [selected]'s when null.
-  final DateTime? opensAt;
   final ValueChanged<DateTime> onPicked;
 
   const MonthCalendar({
@@ -24,7 +22,6 @@ class MonthCalendar extends StatefulWidget {
     required this.first,
     required this.last,
     required this.onPicked,
-    this.opensAt,
   });
 
   @override
@@ -34,7 +31,7 @@ class MonthCalendar extends StatefulWidget {
 class _MonthCalendarState extends State<MonthCalendar> {
   static const double _rowHeight = 44;
 
-  late DateTime _month = _monthOf(widget.opensAt ?? widget.selected);
+  late DateTime _month = _monthOf(widget.selected);
   bool _forward = true;
 
   static DateTime _monthOf(DateTime d) => DateTime(d.year, d.month);
@@ -270,7 +267,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
   }
 }
 
-/// "Ramadan is expected Feb 8 – Mar 8", on the calendar's Ramadan colour.
+/// "Ramadan is expected Feb 8 – Mar 8, 2027", on the calendar's Ramadan colour.
 class RamadanDates extends StatelessWidget {
   final Ramadan ramadan;
   final VoidCallback onTap;
@@ -298,18 +295,44 @@ class RamadanDates extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  LocaleKeys.ramadan.dates.tr(
-                    args: [
-                      AppDateUtils.formatShortDate(ramadan.start, locale),
-                      AppDateUtils.formatShortDate(ramadan.last, locale),
-                    ],
-                  ),
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.bodyGray,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      LocaleKeys.ramadan.dates.tr(
+                        args: [
+                          // Some years it runs over New Year.
+                          ramadan.start.year == ramadan.last.year
+                              ? AppDateUtils.formatShortDate(
+                                  ramadan.start,
+                                  locale,
+                                )
+                              : AppDateUtils.formatShortDateWithYear(
+                                  ramadan.start,
+                                  locale,
+                                ),
+                          AppDateUtils.formatShortDateWithYear(
+                            ramadan.last,
+                            locale,
+                          ),
+                        ],
+                      ),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.bodyGray,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      LocaleKeys.ramadan.moon.tr(),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const Icon(

@@ -39,6 +39,15 @@ class AppDateUtils {
     return DateFormat('MMM d', loc).format(date);
   }
 
+  /// "Feb 8, 2027"
+  static String formatShortDateWithYear(DateTime date, [String? locale]) {
+    final loc = _resolveLocale(locale);
+    if (loc == 'ar') {
+      return DateFormat('d MMM yyyy', 'ar').format(date);
+    }
+    return DateFormat('MMM d, yyyy', loc).format(date);
+  }
+
   static String formatWeekday(DateTime date, [String? locale]) {
     final loc = _resolveLocale(locale);
     return DateFormat('EEE', loc).format(date);

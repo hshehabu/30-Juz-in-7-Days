@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/month_calendar.dart';
 import '../../../../core/widgets/picker_sheets.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/date_utils.dart';
@@ -52,8 +51,11 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   late DateTime _startDate = _today;
   TimeOfDay _reminderTime = const TimeOfDay(hour: 19, minute: 0);
 
-  /// The Ramadan going on, or else the next one.
-  late final Ramadan? _ramadan = Ramadan.around(_today);
+  /// Off when the reminder is skipped: then no permission is asked for either.
+  bool _reminderOn = true;
+
+  /// No length looks chosen until the reader has chosen one.
+  bool _lengthChosen = false;
 
   /// The whole period in days: one khatmah, or all of a series.
   int _periodDays = KhatmahPlan.defaultDays;
@@ -68,9 +70,6 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
   /// Longest period that can be planned at all.
   static const int _maxPeriod = 365;
-
-  /// The start question mentions Ramadan from this many days ahead.
-  static const int _ramadanAhead = 120;
 
   List<_Step> get _steps => [
     _Step.welcome,
@@ -115,8 +114,10 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
           (state.history.isEmpty ? null : state.history.first);
       if (previous != null) {
         _setLength(KhatmahPlan.clampDays(previous.totalDays));
+        _lengthChosen = true;
         _reminderTime = previous.reminderTime;
       }
+      _reminderOn = ref.read(storageServiceProvider).isReminderEnabled;
     }
   }
 
@@ -149,7 +150,10 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 
   void _chooseLength(int days) {
-    setState(() => _setLength(days));
+    setState(() {
+      _setLength(days);
+      _lengthChosen = true;
+    });
     _nextPage();
   }
 
@@ -165,13 +169,12 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   }
 
   /// Returns whether a day was chosen. The last day moves along with it.
-  Future<bool> _pickStartDate({DateTime? opensAt}) async {
+  Future<bool> _pickStartDate() async {
     final picked = await PickerSheets.date(
       context,
       initial: _startDate,
       first: _today,
       last: DateTime(_today.year, _today.month, _today.day + 365),
-      opensAt: opensAt,
     );
     if (picked == null || !mounted) return false;
     setState(() => _startDate = AppDateUtils.dateOnly(picked));
@@ -210,7 +213,13 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     if (result != null && mounted) _chooseLength(result);
   }
 
-  Future<void> _finishAndStart() async {
+  /// Leaves the reminder question with it on or off.
+  void _answerReminder(bool on) {
+    setState(() => _reminderOn = on);
+    _nextPage();
+  }
+
+  Future<void> _askReminderPermissions() async {
     final notificationService = ref.read(notificationServiceProvider);
     await notificationService.requestPermissions();
 
@@ -229,6 +238,15 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         );
         if (allow) await notificationService.requestExactAlarmsPermission();
       }
+    } catch (_) {}
+  }
+
+  Future<void> _finishAndStart() async {
+    if (_reminderOn) await _askReminderPermissions();
+    if (!mounted) return;
+    // Saved first: starting the khatmah schedules by it.
+    try {
+      await ref.read(storageServiceProvider).setReminderEnabled(_reminderOn);
     } catch (_) {}
     if (!mounted) return;
 
@@ -414,6 +432,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     required List<Widget> children,
     String? button,
     VoidCallback? onPressed,
+    Widget? aboveButton,
+    Widget? belowButton,
   }) {
     return Column(
       children: [
@@ -453,7 +473,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
             ),
           ),
         ),
+        ?aboveButton,
         if (button != null) _bottomButton(button, onPressed),
+        ?belowButton,
       ],
     );
   }
@@ -643,7 +665,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     IconData? icon,
     required String title,
     String? subtitle,
-    Widget? badge,
+    bool strongSubtitle = false,
     bool selected = false,
     required VoidCallback onTap,
   }) {
@@ -666,28 +688,24 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    spacing: 10,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.signalBlack,
-                        ),
-                      ),
-                      ?badge,
-                    ],
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.signalBlack,
+                    ),
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.textMuted,
+                        fontWeight: strongSubtitle ? FontWeight.w700 : null,
+                        color: strongSubtitle
+                            ? AppColors.signalBlack
+                            : AppColors.textMuted,
                         height: 1.35,
                       ),
                     ),
@@ -704,7 +722,8 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   // --- How long ---
   Widget _lengthStep() {
     final isAr = AppLanguage.isArabic(context);
-    final isCustom = !KhatmahPlan.presets.contains(_periodDays);
+    final isCustom =
+        _lengthChosen && !KhatmahPlan.presets.contains(_periodDays);
     return _step(
       _Step.length,
       title: LocaleKeys.onboarding.duration_title.tr(),
@@ -716,13 +735,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                 key: ValueKey('duration_$d'),
                 title: ReadingFormat.days(d),
                 subtitle: _perDay(d),
-                selected: _periodDays == d,
-                badge: d == KhatmahPlan.defaultDays
-                    ? SoftPill(
-                        LocaleKeys.onboarding.duration_sunnah.tr(),
-                        strong: false,
-                      )
-                    : null,
+                // Hours of reading every day: not to be missed.
+                strongSubtitle: d == KhatmahPlan.minDays,
+                selected: _lengthChosen && _periodDays == d,
                 onTap: () => _chooseLength(d),
               ),
             _choice(
@@ -737,6 +752,15 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               onTap: _pickCustomDays,
             ),
           ],
+        ),
+        const SizedBox(height: 14),
+        Text(
+          LocaleKeys.onboarding.duration_estimate.tr(),
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textMuted,
+            height: 1.4,
+          ),
         ),
         const SizedBox(height: 14),
         Text(
@@ -756,7 +780,6 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     final locale = context.locale.languageCode;
     final tomorrow = DateTime(_today.year, _today.month, _today.day + 1);
     final other = _startDate.isAfter(tomorrow);
-    final ramadan = _ramadan;
     void choose(DateTime day) {
       setState(() => _startDate = day);
       _nextPage();
@@ -789,20 +812,6 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
             ),
           ],
         ),
-        if (ramadan != null &&
-            AppDateUtils.calendarDaysBetween(_today, ramadan.start) <=
-                _ramadanAhead) ...[
-          const SizedBox(height: 14),
-          RamadanDates(
-            ramadan: ramadan,
-            onTap: () async {
-              final opensAt = ramadan.start.isBefore(_today)
-                  ? _today
-                  : ramadan.start;
-              if (await _pickStartDate(opensAt: opensAt)) _nextPage();
-            },
-          ),
-        ],
       ],
     );
   }
@@ -1019,7 +1028,15 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       _Step.reminder,
       title: LocaleKeys.onboarding.step3_title.tr(),
       button: LocaleKeys.onboarding.review_plan.tr(),
-      onPressed: _nextPage,
+      onPressed: () => _answerReminder(true),
+      belowButton: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: TextButton(
+          key: const ValueKey('skip_reminder'),
+          onPressed: () => _answerReminder(false),
+          child: Text(LocaleKeys.onboarding.skip_reminder.tr()),
+        ),
+      ),
       children: [
         SoftCard(
           key: const ValueKey('reminder_time_card'),
@@ -1063,6 +1080,73 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               LocaleKeys.onboarding.permission_note.tr(),
             ),
           ],
+        ),
+      ],
+    );
+  }
+
+  /// The first three days' pages, and the way to all of them.
+  Widget _schedulePreview() {
+    const label = TextStyle(fontSize: 14.5, color: AppColors.secondaryText);
+    return SoftGroup(
+      children: [
+        for (final (i, pages)
+            in KhatmahPlan.slots(_firstLength).take(3).indexed)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            child: Row(
+              children: [
+                Text(
+                  LocaleKeys.common.day_number.tr(args: ['${i + 1}']),
+                  style: label,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    LocaleKeys.common.page_range.tr(
+                      args: ['${pages.start}', '${pages.end}'],
+                    ),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.signalBlack,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        InkWell(
+          key: const ValueKey('view_schedule'),
+          onTap: () => ScheduleSheet.show(
+            context,
+            start: _startDate,
+            end: _endDate,
+            count: _count,
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 13, 10, 13),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    LocaleKeys.onboarding.view_schedule.tr(),
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.dustyGreenDark,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 22,
+                  color: AppColors.dustyGreenDark,
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
@@ -1123,6 +1207,16 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       title: LocaleKeys.onboarding.step4_title.tr(),
       button: LocaleKeys.onboarding.start_khatmah.tr(),
       onPressed: _finishAndStart,
+      aboveButton: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+        child: Text(
+          LocaleKeys.onboarding.begins_on.tr(
+            args: [AppDateUtils.formatDate(_startDate, locale)],
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+        ),
+      ),
       children: [
         SoftCard(
           gradient: true,
@@ -1180,8 +1274,11 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               ),
             row(
               LocaleKeys.onboarding.daily_reminder.tr(),
-              AppDateUtils.formatTimeOfDay(_reminderTime, locale),
-              onTap: _pickReminderTime,
+              _reminderOn
+                  ? AppDateUtils.formatTimeOfDay(_reminderTime, locale)
+                  : LocaleKeys.onboarding.reminder_off.tr(),
+              key: const ValueKey('plan_reminder'),
+              onTap: () => _goTo(_Step.reminder),
             ),
           ],
         ),
@@ -1195,17 +1292,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
           ),
         ),
         const SizedBox(height: 16),
-        OutlinedButton.icon(
-          key: const ValueKey('view_schedule'),
-          onPressed: () => ScheduleSheet.show(
-            context,
-            start: _startDate,
-            end: _endDate,
-            count: _count,
-          ),
-          icon: const Icon(Icons.calendar_view_day_rounded, size: 20),
-          label: Text(LocaleKeys.onboarding.view_schedule.tr()),
-        ),
+        _schedulePreview(),
         const SizedBox(height: 18),
         _reflection(),
       ],

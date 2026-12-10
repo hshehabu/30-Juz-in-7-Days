@@ -56,114 +56,135 @@ void main() {
       expect(fromJson.completedAt, DateTime(2026, 9, 1, 14, 30));
     });
 
-    test('Traditional schedule has 7 days and starts with Al-Baqarah', () {
+    test('Traditional schedule has 7 days and starts with Al-Fatihah', () {
       expect(KhatmahConstants.traditionalSchedule.length, 7);
-      expect(KhatmahConstants.traditionalSchedule.first.startSurah, 'Al-Baqarah');
+      expect(
+        KhatmahConstants.traditionalSchedule.first.startSurah,
+        'Al-Fatihah',
+      );
       expect(KhatmahConstants.traditionalSchedule.last.endSurah, 'An-Nas');
     });
   });
 
   group('Challenge Entity Progress & Status', () {
-    test('Computes progress percentage and behind-schedule status correctly', () {
-      final start = AppDateUtils.dateOnly(DateTime.now().subtract(const Duration(days: 2))); // Today is Day 3
-      final end = start.add(const Duration(days: 6));
+    test(
+      'Computes progress percentage and behind-schedule status correctly',
+      () {
+        final start = AppDateUtils.dateOnly(
+          DateTime.now().subtract(const Duration(days: 2)),
+        ); // Today is Day 3
+        final end = start.add(const Duration(days: 6));
 
-      final portions = List.generate(7, (i) {
-        return DayPortion(
-          dayNumber: i + 1,
-          startSurah: 'SurahStart',
-          endSurah: 'SurahEnd',
-          startSurahAr: 'البداية',
-          endSurahAr: 'النهاية',
-          surahCount: 5,
-          isCompleted: i == 0, // Only Day 1 is completed, Day 2 is missed!
+        final portions = List.generate(7, (i) {
+          return DayPortion(
+            dayNumber: i + 1,
+            startSurah: 'SurahStart',
+            endSurah: 'SurahEnd',
+            startSurahAr: 'البداية',
+            endSurahAr: 'النهاية',
+            surahCount: 5,
+            isCompleted: i == 0, // Only Day 1 is completed, Day 2 is missed!
+          );
+        });
+
+        final challenge = Challenge(
+          id: 'test_123',
+          startDate: start,
+          endDate: end,
+          portions: portions,
+          reminderHour: 19,
+          reminderMinute: 0,
+          createdAt: start,
         );
-      });
 
-      final challenge = Challenge(
-        id: 'test_123',
-        startDate: start,
-        endDate: end,
-        portions: portions,
-        reminderHour: 19,
-        reminderMinute: 0,
-        createdAt: start,
-      );
+        expect(challenge.currentDayNumber, 3);
+        expect(challenge.completedPortionsCount, 1);
+        expect(challenge.isBehindSchedule, true); // Day 2 was missed
+        expect(challenge.missedPortionsCount, 1);
+        expect(challenge.isAllPortionsCompleted, false);
+        expect(challenge.isActive, true);
+        expect(challenge.isExpired, false);
+      },
+    );
 
-      expect(challenge.currentDayNumber, 3);
-      expect(challenge.completedPortionsCount, 1);
-      expect(challenge.isBehindSchedule, true); // Day 2 was missed
-      expect(challenge.missedPortionsCount, 1);
-      expect(challenge.isAllPortionsCompleted, false);
-      expect(challenge.isActive, true);
-      expect(challenge.isExpired, false);
-    });
+    test(
+      'Expired challenge with incomplete portions has isExpired true and isBehindSchedule false',
+      () {
+        final start = AppDateUtils.dateOnly(
+          DateTime.now().subtract(const Duration(days: 9)),
+        ); // Today is Day 10
+        final end = start.add(const Duration(days: 6));
 
-    test('Expired challenge with incomplete portions has isExpired true and isBehindSchedule false', () {
-      final start = AppDateUtils.dateOnly(DateTime.now().subtract(const Duration(days: 9))); // Today is Day 10
-      final end = start.add(const Duration(days: 6));
+        final portions = List.generate(7, (i) {
+          return DayPortion(
+            dayNumber: i + 1,
+            startSurah: 'SurahStart',
+            endSurah: 'SurahEnd',
+            startSurahAr: 'البداية',
+            endSurahAr: 'النهاية',
+            surahCount: 5,
+            isCompleted: false, // 0 completed
+          );
+        });
 
-      final portions = List.generate(7, (i) {
-        return DayPortion(
-          dayNumber: i + 1,
-          startSurah: 'SurahStart',
-          endSurah: 'SurahEnd',
-          startSurahAr: 'البداية',
-          endSurahAr: 'النهاية',
-          surahCount: 5,
-          isCompleted: false, // 0 completed
+        final challenge = Challenge(
+          id: 'test_expired',
+          startDate: start,
+          endDate: end,
+          portions: portions,
+          reminderHour: 19,
+          reminderMinute: 0,
+          createdAt: start,
         );
-      });
 
-      final challenge = Challenge(
-        id: 'test_expired',
-        startDate: start,
-        endDate: end,
-        portions: portions,
-        reminderHour: 19,
-        reminderMinute: 0,
-        createdAt: start,
-      );
+        expect(challenge.currentDayNumber, 10);
+        expect(challenge.isActive, false);
+        expect(challenge.isExpired, true);
+        expect(challenge.isAllPortionsCompleted, false);
+        expect(
+          challenge.isBehindSchedule,
+          false,
+        ); // Expired challenge is NOT behind schedule
+        expect(challenge.daysRemaining, 0);
+      },
+    );
 
-      expect(challenge.currentDayNumber, 10);
-      expect(challenge.isActive, false);
-      expect(challenge.isExpired, true);
-      expect(challenge.isAllPortionsCompleted, false);
-      expect(challenge.isBehindSchedule, false); // Expired challenge is NOT behind schedule
-      expect(challenge.daysRemaining, 0);
-    });
-
-    test('Completed challenge has isAllPortionsCompleted true and isBehindSchedule false', () {
-      final start = AppDateUtils.dateOnly(DateTime.now().subtract(const Duration(days: 4)));
-      final end = start.add(const Duration(days: 6));
-
-      final portions = List.generate(7, (i) {
-        return DayPortion(
-          dayNumber: i + 1,
-          startSurah: 'SurahStart',
-          endSurah: 'SurahEnd',
-          startSurahAr: 'البداية',
-          endSurahAr: 'النهاية',
-          surahCount: 5,
-          isCompleted: true, // All 7 completed
+    test(
+      'Completed challenge has isAllPortionsCompleted true and isBehindSchedule false',
+      () {
+        final start = AppDateUtils.dateOnly(
+          DateTime.now().subtract(const Duration(days: 4)),
         );
-      });
+        final end = start.add(const Duration(days: 6));
 
-      final challenge = Challenge(
-        id: 'test_completed',
-        startDate: start,
-        endDate: end,
-        portions: portions,
-        reminderHour: 19,
-        reminderMinute: 0,
-        createdAt: start,
-      );
+        final portions = List.generate(7, (i) {
+          return DayPortion(
+            dayNumber: i + 1,
+            startSurah: 'SurahStart',
+            endSurah: 'SurahEnd',
+            startSurahAr: 'البداية',
+            endSurahAr: 'النهاية',
+            surahCount: 5,
+            isCompleted: true, // All 7 completed
+          );
+        });
 
-      expect(challenge.isAllPortionsCompleted, true);
-      expect(challenge.isActive, false);
-      expect(challenge.isExpired, false);
-      expect(challenge.isBehindSchedule, false);
-    });
+        final challenge = Challenge(
+          id: 'test_completed',
+          startDate: start,
+          endDate: end,
+          portions: portions,
+          reminderHour: 19,
+          reminderMinute: 0,
+          createdAt: start,
+        );
+
+        expect(challenge.isAllPortionsCompleted, true);
+        expect(challenge.isActive, false);
+        expect(challenge.isExpired, false);
+        expect(challenge.isBehindSchedule, false);
+      },
+    );
 
     test('Challenge model serializes and deserializes accurately', () {
       final start = DateTime(2026, 9, 5);

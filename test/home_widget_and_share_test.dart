@@ -13,15 +13,17 @@ Challenge _challenge(DateTime start, {int completedDays = 0}) {
     startDate: s,
     endDate: s.add(const Duration(days: 6)),
     portions: KhatmahConstants.traditionalSchedule
-        .map((d) => DayPortion(
-              dayNumber: d.dayNumber,
-              startSurah: d.startSurah,
-              endSurah: d.endSurah,
-              startSurahAr: d.startSurahAr,
-              endSurahAr: d.endSurahAr,
-              surahCount: d.surahCount,
-              isCompleted: d.dayNumber <= completedDays,
-            ))
+        .map(
+          (d) => DayPortion(
+            dayNumber: d.dayNumber,
+            startSurah: d.startSurah,
+            endSurah: d.endSurah,
+            startSurahAr: d.startSurahAr,
+            endSurahAr: d.endSurahAr,
+            surahCount: d.surahCount,
+            isCompleted: d.dayNumber <= completedDays,
+          ),
+        )
         .toList(),
     reminderHour: 19,
     reminderMinute: 0,
@@ -51,7 +53,7 @@ void main() {
       final today = todayOf(payload);
       final p = c.portions.first;
       expect(today['range'], 'Pages ${p.startPage}–${p.endPage}');
-      expect(today['detail'], 'Day 1 of 7 · Al-Baqarah → An-Nisa');
+      expect(today['detail'], 'Day 1 of 7 · Al-Fatihah → An-Nisa');
       expect(today['header'], 'Day 1 of 7');
       expect(today['canMark'], isTrue);
       expect(today['day'], 1);
@@ -61,16 +63,20 @@ void main() {
 
     test('a started day says where to continue and what is left', () async {
       final base = _challenge(DateTime.now());
-      final c = base.copyWith(portions: [
-        for (final p in base.portions)
-          p.dayNumber == 1 ? p.copyWith(bookmarkPage: 72) : p,
-      ]);
+      final c = base.copyWith(
+        portions: [
+          for (final p in base.portions)
+            p.dayNumber == 1 ? p.copyWith(bookmarkPage: 72) : p,
+        ],
+      );
       final today = todayOf(await HomeWidgetService.buildPayload(c, 'en'));
       expect(today['range'], 'Continue from page 73');
       expect(today['fromPage'], 'Page 73');
       expect(today['fromName'], 'Aal-Imran');
-      expect(today['detail'],
-          'Day 1 of 7 · ${c.portions.first.pagesLeft} pages left');
+      expect(
+        today['detail'],
+        'Day 1 of 7 · ${c.portions.first.pagesLeft} pages left',
+      );
     });
 
     test('once read, it shows the next pages instead', () async {
@@ -80,7 +86,7 @@ void main() {
       expect(today['range'], 'Completed today');
       expect(today['done'], isTrue);
       // The day's reading stays in view.
-      expect(today['fromName'], 'Al-Baqarah');
+      expect(today['fromName'], 'Al-Fatihah');
       expect(today['toPage'], 'Page 105');
       expect(today['detail'], 'Next: pages ${next.startPage}–${next.endPage}');
       expect(today['canMark'], isFalse);
@@ -88,17 +94,20 @@ void main() {
 
     test('Arabic payload uses Arabic text', () async {
       final today = todayOf(
-          await HomeWidgetService.buildPayload(_challenge(DateTime.now()), 'ar'));
+        await HomeWidgetService.buildPayload(_challenge(DateTime.now()), 'ar'),
+      );
       expect(today['header'], 'اليوم 1 من 7');
       expect(today['range'], startsWith('الصفحات '));
-      expect(today['detail'], 'اليوم 1 من 7 · البقرة ← النساء');
+      expect(today['detail'], 'اليوم 1 من 7 · الفاتحة ← النساء');
       expect(today['markLabel'], 'تمت القراءة');
       expect(today['rtl'], isTrue);
     });
 
     test('completed khatmah shows the completed state, no button', () async {
       final payload = await HomeWidgetService.buildPayload(
-          _challenge(DateTime.now(), completedDays: 7), 'en');
+        _challenge(DateTime.now(), completedDays: 7),
+        'en',
+      );
       final entries = (payload['dates'] as Map<String, dynamic>).values;
       expect(entries.every((e) => (e as Map)['canMark'] == false), isTrue);
       expect((payload['after'] as Map)['range'], 'Khatmah completed');
@@ -122,16 +131,19 @@ void main() {
     });
   });
 
-  testWidgets('Completion sheet offers Share when a handler is provided',
-      (tester) async {
+  testWidgets('Completion sheet offers Share when a handler is provided', (
+    tester,
+  ) async {
     var shared = false;
-    await tester.pumpWidget(wrapWithLocalization(
-      ChallengeCompletedSheet(
-        onStartAnother: () {},
-        onDismiss: () {},
-        onShare: () => shared = true,
+    await tester.pumpWidget(
+      wrapWithLocalization(
+        ChallengeCompletedSheet(
+          onStartAnother: () {},
+          onDismiss: () {},
+          onShare: () => shared = true,
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Share'));
     expect(shared, isTrue);

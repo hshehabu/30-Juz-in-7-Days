@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
+import '../../../../core/services/feedback_service.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/reminder_planner.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -647,6 +648,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             // Section 6: About & Religious Basis
             _sectionLabel(context, LocaleKeys.settings.about_section.tr()),
             const SizedBox(height: 8),
+            _card(
+              ListTile(
+                key: const Key('settings_send_feedback'),
+                leading: _lead(Icons.chat_bubble_outline_rounded),
+                title: Text(
+                  LocaleKeys.settings.send_feedback.tr(),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final failed = LocaleKeys.settings.no_browser.tr();
+                  if (await FeedbackService.open(context.locale.languageCode)) {
+                    return;
+                  }
+                  messenger.showSnackBar(SnackBar(content: Text(failed)));
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
             SoftCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

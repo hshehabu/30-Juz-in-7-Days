@@ -52,16 +52,17 @@ class KhatmahConstants {
 
   static const int totalDays = 7;
 
-  /// Traditional 7-part schedule: 3 → 5 → 7 → 9 → 11 → 13 → Al-Mufassal
+  /// The 7-part schedule: 3 → 5 → 7 → 9 → 11 → 13 → Al-Mufassal, with
+  /// Al-Fatihah opening Day 1 so the khatmah covers the whole mushaf.
   static const List<DefaultPortionData> traditionalSchedule = [
     DefaultPortionData(
       dayNumber: 1,
-      startSurah: 'Al-Baqarah',
+      startSurah: 'Al-Fatihah',
       endSurah: 'An-Nisa',
-      startSurahAr: 'البقرة',
+      startSurahAr: 'الفاتحة',
       endSurahAr: 'النساء',
-      surahCount: 3,
-      startSurahIndex: 2,
+      surahCount: 4,
+      startSurahIndex: 1,
       endSurahIndex: 4,
     ),
     DefaultPortionData(
@@ -171,6 +172,10 @@ class KhatmahConstants {
         return i;
       }
     }
+    // Plans saved before Al-Fatihah joined Day 1 start it at Al-Baqarah.
+    if (norm == _normalize('Al-Baqarah') || normAr == _normalizeAr('البقرة')) {
+      return 0;
+    }
     return -1;
   }
 
@@ -202,10 +207,12 @@ class KhatmahConstants {
   /// Blocks credited when a portion is completed: the blocks its surah range
   /// covers, or its own day's block when the range is unrecognized.
   static Set<int> blocksForPortion(
-      String startSurah, String endSurah, int dayNumber) {
+    String startSurah,
+    String endSurah,
+    int dayNumber,
+  ) {
     final covered = getBlocksCovered(startSurah, endSurah);
     if (covered.isNotEmpty) return covered;
     return {(dayNumber - 1).clamp(0, totalDays - 1)};
   }
-
 }

@@ -48,6 +48,14 @@ android {
         }
     }
 
+    // Keep native libraries compressed inside the APK, so a sideloaded APK
+    // (shared directly, e.g. on Telegram) is about as small as a Play download.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = if (hasReleaseKeystore) {

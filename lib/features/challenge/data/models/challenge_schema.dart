@@ -10,7 +10,7 @@ import 'day_portion_model.dart';
 class ChallengeSchema {
   ChallengeSchema._();
 
-  static const int current = 3;
+  static const int current = 4;
   static const String versionKey = 'schemaVersion';
 
   static Map<String, dynamic> upgrade(Map<String, dynamic> json) {
@@ -43,6 +43,17 @@ class ChallengeSchema {
       version = 3;
     }
 
+    // v3 -> v4: Day 1 of the 7-day plan once began at Al-Baqarah (page 2),
+    // leaving Al-Fatihah out of the khatmah. The first portion now opens
+    // at page 1.
+    if (version < 4) {
+      out['portions'] = _withFatihah([
+        for (final p in (out['portions'] as List<dynamic>? ?? const []))
+          if (p is Map) Map<String, dynamic>.from(p),
+      ]);
+      version = 4;
+    }
+
     // Data from a newer app version is read best-effort (unknown fields are
     // ignored) and keeps its version number.
     out[versionKey] = version;
@@ -57,5 +68,24 @@ class ChallengeSchema {
       p['endPage'] = portion.endPage;
     } catch (_) {}
     return p;
+  }
+
+  static List<Map<String, dynamic>> _withFatihah(
+    List<Map<String, dynamic>> portions,
+  ) {
+    if (portions.isEmpty) return portions;
+    final first = portions.reduce(
+      (a, b) =>
+          (a['startPage'] as int? ?? 999) <= (b['startPage'] as int? ?? 999)
+          ? a
+          : b,
+    );
+    if (first['startPage'] != 2) return portions;
+    first['startPage'] = 1;
+    first['startSurah'] = 'Al-Fatihah';
+    first['startSurahAr'] = 'الفاتحة';
+    final count = first['surahCount'];
+    if (count is int) first['surahCount'] = count + 1;
+    return portions;
   }
 }

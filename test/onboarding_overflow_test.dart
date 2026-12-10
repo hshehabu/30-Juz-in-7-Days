@@ -44,38 +44,48 @@ void main() {
   }
 
   testWidgets(
-      'Onboarding summary page renders without RenderFlex overflow on narrow screen',
-      (tester) async {
-    await pumpOnboarding(tester);
+    'Onboarding summary page renders without RenderFlex overflow on narrow screen',
+    (tester) async {
+      await pumpOnboarding(tester);
 
-    // Welcome
-    expect(find.text('Start a khatmah'), findsOneWidget);
-    await tapText(tester, 'Start a khatmah');
+      // Welcome
+      expect(find.text('Start a khatmah'), findsOneWidget);
+      await tapText(tester, 'Start a khatmah');
 
-    // One question a page; the answers stay on top.
-    await tapKey(tester, 'duration_7');
-    expect(find.text('7 days'), findsOneWidget);
-    await tapKey(tester, 'start_0');
+      // One question a page; the answers stay on top.
+      await tapKey(tester, 'duration_7');
+      expect(find.text('7 days'), findsOneWidget);
+      await tapKey(tester, 'start_0');
 
-    // Reminder time
-    expect(find.text('Review Plan'), findsOneWidget);
-    await tapText(tester, 'Review Plan');
+      // Reminder time
+      expect(find.text('Review Plan'), findsOneWidget);
+      await tapText(tester, 'Review Plan');
 
-    // Summary
-    expect(tester.takeException(), isNull);
-    expect(find.text('The first and last days are both included.'), findsOneWidget);
-    await tapKey(tester, 'view_schedule');
-    expect(find.text('Al-Baqarah – An-Nisa'), findsOneWidget);
-    expect(find.text('Pages 2–105'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.tapAt(const Offset(160, 5));
-    await tester.pumpAndSettle();
-    expect(find.text('7 days'), findsWidgets);
-    expect(find.text('Start Khatmah'), findsOneWidget);
-  });
+      // Summary
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text('The first and last days are both included.'),
+        findsOneWidget,
+      );
+      // The first days' pages are right there; the sheet has every day.
+      expect(find.text('Pages 1–105'), findsOneWidget);
+      expect(
+        find.textContaining('Your daily reading begins on'),
+        findsOneWidget,
+      );
+      await tapKey(tester, 'view_schedule');
+      expect(find.text('Al-Fatihah – An-Nisa'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(160, 5));
+      await tester.pumpAndSettle();
+      expect(find.text('7 days'), findsWidgets);
+      expect(find.text('Start Khatmah'), findsOneWidget);
+    },
+  );
 
-  testWidgets('choosing 30 days shows a juz a day and a 30-day summary',
-      (tester) async {
+  testWidgets('choosing 30 days shows a juz a day and a 30-day summary', (
+    tester,
+  ) async {
     await pumpOnboarding(tester);
     await tapText(tester, 'Start a khatmah');
 
@@ -91,7 +101,7 @@ void main() {
     // Day 1 of a 30-day plan is Juz 1.
     await tapKey(tester, 'view_schedule');
     expect(find.text('Al-Fatihah – Al-Baqarah'), findsOneWidget);
-    expect(find.text('Pages 1–21'), findsOneWidget);
+    expect(find.text('Pages 1–21'), findsWidgets);
   });
 
   testWidgets('custom length is limited to 3–60 days', (tester) async {
@@ -100,58 +110,73 @@ void main() {
 
     await tapKey(tester, 'duration_custom');
     await tester.enterText(
-        find.byKey(const ValueKey('duration_custom_field')), '2');
+      find.byKey(const ValueKey('duration_custom_field')),
+      '2',
+    );
     await tester.tap(find.byKey(const ValueKey('duration_custom_save')));
     await tester.pumpAndSettle();
     // Still open, with the allowed range shown as an error.
     expect(find.byKey(const ValueKey('duration_custom_field')), findsOneWidget);
 
     await tester.enterText(
-        find.byKey(const ValueKey('duration_custom_field')), '20');
+      find.byKey(const ValueKey('duration_custom_field')),
+      '20',
+    );
     await tester.tap(find.byKey(const ValueKey('duration_custom_save')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('duration_custom_field')), findsNothing);
     expect(find.text('20 days'), findsOneWidget);
   });
 
-  testWidgets('three khatmahs in 30 days: 10 days each, carried to the review',
-      (tester) async {
-    await pumpOnboarding(tester);
-    await tapText(tester, 'Start a khatmah');
+  testWidgets(
+    'three khatmahs in 30 days: 10 days each, carried to the review',
+    (tester) async {
+      await pumpOnboarding(tester);
+      await tapText(tester, 'Start a khatmah');
 
-    await tapKey(tester, 'duration_30');
-    await tapKey(tester, 'start_0');
-    for (var i = 0; i < 2; i++) {
-      await tester.ensureVisible(find.byKey(const ValueKey('plan_count_plus')));
-      await tester.tap(find.byKey(const ValueKey('plan_count_plus')));
-      await tester.pumpAndSettle();
-    }
-    expect(find.text('3 khatmahs, 10 days each'), findsOneWidget);
-    // 10 days a khatmah: about 61 pages a day.
-    expect(find.textContaining('About 61 pages a day'), findsOneWidget);
+      await tapKey(tester, 'duration_30');
+      await tapKey(tester, 'start_0');
+      for (var i = 0; i < 2; i++) {
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('plan_count_plus')),
+        );
+        await tester.tap(find.byKey(const ValueKey('plan_count_plus')));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('3 khatmahs, 10 days each'), findsOneWidget);
+      // 10 days a khatmah: about 61 pages a day.
+      expect(find.textContaining('About 61 pages a day'), findsOneWidget);
 
-    await tapText(tester, 'Continue');
-    await tapText(tester, 'Review Plan');
-    expect(tester.takeException(), isNull);
-    expect(find.text('3 khatmahs, 10 days each'), findsOneWidget);
-    expect(find.text('Khatmahs'), findsOneWidget);
-  });
+      await tapText(tester, 'Continue');
+      await tapText(tester, 'Review Plan');
+      expect(tester.takeException(), isNull);
+      expect(find.text('3 khatmahs, 10 days each'), findsOneWidget);
+      expect(find.text('Khatmahs'), findsOneWidget);
+    },
+  );
 
-  testWidgets('the calendar shows Ramadan, and the review says how it fits',
-      (tester) async {
+  testWidgets('the calendar shows Ramadan, and the review says how it fits', (
+    tester,
+  ) async {
     await pumpOnboarding(tester);
     await tapText(tester, 'Start a khatmah');
     await tapKey(tester, 'duration_15');
     await tapKey(tester, 'start_other');
 
     final today = DateTime.now();
-    final ramadan = Ramadan.around(DateTime(today.year, today.month, today.day))!;
+    final ramadan = Ramadan.around(
+      DateTime(today.year, today.month, today.day),
+    )!;
     // While it is going on, its first day can't be picked any more.
     if (!ramadan.start.isAfter(today)) return;
-    final key = 'day_${ramadan.start.year}_${ramadan.start.month}_${ramadan.start.day}';
-    await tester.tap(find.byKey(const ValueKey('ramadan_dates')).last);
-    await tester.pumpAndSettle();
+    final key =
+        'day_${ramadan.start.year}_${ramadan.start.month}_${ramadan.start.day}';
+    await tapKey(tester, 'ramadan_dates');
+    expect(find.textContaining(', ${ramadan.last.year}'), findsWidgets);
     await tapKey(tester, key);
+    // Marked, not taken yet.
+    expect(find.byKey(ValueKey(key)), findsOneWidget);
+    await tapKey(tester, 'date_sheet_confirm');
     expect(tester.takeException(), isNull);
 
     // Back to change the number of khatmahs from the answers on top.
@@ -167,6 +192,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'the reminder can be skipped, and turned back on from the review',
+    (tester) async {
+      await pumpOnboarding(tester);
+      await tapText(tester, 'Start a khatmah');
+      await tapKey(tester, 'duration_7');
+      await tapKey(tester, 'start_0');
+      await tapKey(tester, 'skip_reminder');
+      expect(find.text('Off'), findsOneWidget);
+      await tapKey(tester, 'plan_reminder');
+      await tapText(tester, 'Review Plan');
+      expect(find.text('Off'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   test('Ramadan messages: before, during and after, fitted to the khatmah', () {
     final messages = RamadanMessage.plan(
       now: DateTime(2026, 12, 8, 12),
@@ -174,16 +215,21 @@ void main() {
       to: DateTime(2027, 2, 28),
     );
     final first = messages.take(6).toList();
-    expect([for (final m in first) m.when], [
-      DateTime(2027, 1, 9, 10),
-      DateTime(2027, 2, 1, 10),
-      DateTime(2027, 2, 7, 10),
-      DateTime(2027, 2, 27, 17),
-      DateTime(2027, 3, 5, 10),
-      DateTime(2027, 3, 12, 10),
-    ]);
-    expect([for (final m in first) m.reading],
-        [false, true, true, true, false, false]);
+    expect(
+      [for (final m in first) m.when],
+      [
+        DateTime(2027, 1, 9, 10),
+        DateTime(2027, 2, 1, 10),
+        DateTime(2027, 2, 7, 10),
+        DateTime(2027, 2, 27, 17),
+        DateTime(2027, 3, 5, 10),
+        DateTime(2027, 3, 12, 10),
+      ],
+    );
+    expect(
+      [for (final m in first) m.reading],
+      [false, true, true, true, false, false],
+    );
     expect(first.first.text(isArabic: false).body, contains('Start a khatmah'));
     // The Ramadan after is planned too, and no two messages share an id.
     expect(messages, hasLength(12));

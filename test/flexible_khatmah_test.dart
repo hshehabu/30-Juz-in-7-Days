@@ -81,8 +81,10 @@ Challenge _plan(int days, {int startedDaysAgo = 0, int completed = 0}) {
     totalDays: days,
     portions: [
       for (var i = 0; i < days; i++)
-        DayPortion.forRange(dayNumber: i + 1, range: slots[i])
-            .copyWith(isCompleted: i < completed),
+        DayPortion.forRange(
+          dayNumber: i + 1,
+          range: slots[i],
+        ).copyWith(isCompleted: i < completed),
     ],
     reminderHour: 19,
     reminderMinute: 0,
@@ -110,7 +112,7 @@ void main() {
 
     test('7 days keeps the traditional seven-part division', () {
       final slots = KhatmahPlan.slots(7);
-      expect(slots.first, const PageRange(2, 105)); // Al-Baqarah..An-Nisa
+      expect(slots.first, const PageRange(1, 105)); // Al-Fatihah..An-Nisa
       expect(slots.last.start, QuranData.startPageOf(50)); // Qaf
     });
 
@@ -124,8 +126,11 @@ void main() {
 
     test('other lengths split pages evenly', () {
       final sizes = KhatmahPlan.slots(20).map((s) => s.pageCount);
-      expect(sizes.reduce((a, b) => a > b ? a : b) -
-          sizes.reduce((a, b) => a < b ? a : b), lessThanOrEqualTo(1));
+      expect(
+        sizes.reduce((a, b) => a > b ? a : b) -
+            sizes.reduce((a, b) => a < b ? a : b),
+        lessThanOrEqualTo(1),
+      );
     });
   });
 
@@ -199,10 +204,11 @@ void main() {
         ],
       };
       final upgraded = ChallengeSchema.upgrade(legacy);
-      expect(upgraded['schemaVersion'], 3);
+      expect(upgraded['schemaVersion'], 4);
       expect(upgraded['totalDays'], 7);
       final first = (upgraded['portions'] as List).first as Map;
-      expect(first['startPage'], 2);
+      expect(first['startPage'], 1); // Al-Fatihah is part of Day 1
+      expect(first['startSurah'], 'Al-Fatihah');
       expect(first['endPage'], 105);
 
       final model = ChallengeModel.fromJson(legacy);
@@ -211,14 +217,59 @@ void main() {
     });
   });
 
+  group('Schema v4', () {
+    test(
+      'a saved 7-day plan that skipped Al-Fatihah gets it back on Day 1',
+      () {
+        final saved = {
+          'schemaVersion': 3,
+          'id': 'v3',
+          'startDate': DateTime(2026, 12, 1).toIso8601String(),
+          'endDate': DateTime(2026, 12, 7).toIso8601String(),
+          'createdAt': DateTime(2026, 12, 1).toIso8601String(),
+          'totalDays': 7,
+          'portions': [
+            {
+              'dayNumber': 1,
+              'startSurah': 'Al-Baqarah',
+              'endSurah': 'An-Nisa',
+              'startSurahAr': 'البقرة',
+              'endSurahAr': 'النساء',
+              'surahCount': 3,
+              'isCompleted': true,
+              'readParts': [0, 1, 2, 3, 4],
+              'startPage': 2,
+              'endPage': 105,
+            },
+            {
+              'dayNumber': 2,
+              'startSurah': "Al-Ma'idah",
+              'endSurah': 'At-Tawbah',
+              'surahCount': 5,
+              'startPage': 106,
+              'endPage': 207,
+            },
+          ],
+        };
+        final c = ChallengeModel.fromJson(saved);
+        final day1 = c.portions.first;
+        expect(day1.startPage, 1);
+        expect(day1.rangeDisplay, 'Al-Fatihah → An-Nisa');
+        expect(day1.rangeDisplayAr, 'الفاتحة ← النساء');
+        expect(day1.isCompleted, isTrue); // progress is kept
+        expect(c.portions[1].startPage, 106); // later days are untouched
+      },
+    );
+  });
+
   group('Bookmark and pages left', () {
     test('a bookmark counts pages up to it and sets where to continue', () {
-      final day = _plan(7).portions.first; // pages 2..105
+      final day = _plan(7).portions.first; // pages 1..105
       final marked = day.copyWith(bookmarkPage: 41);
-      expect(marked.pagesReadHere, 40);
+      expect(marked.pagesReadHere, 41);
       expect(marked.pagesLeft, 64);
       expect(marked.continueFromPage, 42);
-      expect(marked.readingProgress, closeTo(40 / 104, 0.001));
+      expect(marked.readingProgress, closeTo(41 / 105, 0.001));
       // Out-of-range bookmarks are ignored.
       expect(day.copyWith(bookmarkPage: 300).pagesReadHere, 0);
     });
@@ -230,57 +281,84 @@ void main() {
       expect(both.pagesReadHere, 10 + part.pageCount);
     });
 
-    test('repository saves the bookmark and the follow-up names pages left',
-        () async {
-      final (repo, notif) = await _repo();
-      await repo.startChallenge(
-        startDate: DateTime.now(),
-        reminderTime: const TimeOfDay(hour: 20, minute: 0),
-      );
-      final updated = await repo.updateBookmark(1, 50);
-      expect(updated.portions.first.bookmarkPage, 50);
-      expect(notif.lastSchedule.first.pagesLeft, 55); // 105 - 50
-      expect(notif.lastSchedule[1].pagesLeft, isNull);
+    test(
+      'repository saves the bookmark and the follow-up names pages left',
+      () async {
+        final (repo, notif) = await _repo();
+        await repo.startChallenge(
+          startDate: DateTime.now(),
+          reminderTime: const TimeOfDay(hour: 20, minute: 0),
+        );
+        final updated = await repo.updateBookmark(1, 50);
+        expect(updated.portions.first.bookmarkPage, 50);
+        expect(notif.lastSchedule.first.pagesLeft, 55); // 105 - 50
+        expect(notif.lastSchedule[1].pagesLeft, isNull);
 
-      final cleared = await repo.updateBookmark(1, null);
-      expect(cleared.portions.first.bookmarkPage, isNull);
-      expect((await repo.getActiveChallenge())!.portions.first.bookmarkPage,
-          isNull);
-    });
+        final cleared = await repo.updateBookmark(1, null);
+        expect(cleared.portions.first.bookmarkPage, isNull);
+        expect(
+          (await repo.getActiveChallenge())!.portions.first.bookmarkPage,
+          isNull,
+        );
+      },
+    );
 
     test('notifications name the pages, and where to continue', () {
       final en = NotificationCopy.of('en');
-      expect(en.portionBody(3, 'Yunus → An-Nahl', from: 208, to: 281),
-          'Day 3 · pages 208–281 · Yunus → An-Nahl');
       expect(
-          en.followUpBody(3, 'Yunus → An-Nahl',
-              from: 208, to: 281, pagesLeft: 12, nextPage: 270),
-          '12 pages left · continue from page 270');
+        en.portionBody(3, 'Yunus → An-Nahl', from: 208, to: 281),
+        'Day 3 · pages 208–281 · Yunus → An-Nahl',
+      );
+      expect(
+        en.followUpBody(
+          3,
+          'Yunus → An-Nahl',
+          from: 208,
+          to: 281,
+          pagesLeft: 12,
+          nextPage: 270,
+        ),
+        '12 pages left · continue from page 270',
+      );
       // Not started yet: the day's pages again.
-      expect(en.followUpBody(3, 'Yunus → An-Nahl', from: 208, to: 281),
-          'Day 3 · pages 208–281 · Yunus → An-Nahl');
+      expect(
+        en.followUpBody(3, 'Yunus → An-Nahl', from: 208, to: 281),
+        'Day 3 · pages 208–281 · Yunus → An-Nahl',
+      );
     });
 
     testWidgets('today card shows pages left and the bookmark', (tester) async {
       final c = _plan(7);
-      final withBookmark = c.copyWith(portions: [
-        c.portions.first.copyWith(bookmarkPage: c.portions.first.startPage + 19),
-        ...c.portions.skip(1),
-      ]);
-      await tester.pumpWidget(wrapWithLocalization(ProviderScope(
-        overrides: [
-          challengeStateProvider.overrideWith((ref) => _FakeNotifier(
-              ChallengeState(
-                  isInitialized: true,
-                  hasCompletedOnboarding: true,
-                  challenge: withBookmark))),
+      final withBookmark = c.copyWith(
+        portions: [
+          c.portions.first.copyWith(
+            bookmarkPage: c.portions.first.startPage + 19,
+          ),
+          ...c.portions.skip(1),
         ],
-        child: HomePage(onStartNewKhatmah: () {}),
-      )));
+      );
+      await tester.pumpWidget(
+        wrapWithLocalization(
+          ProviderScope(
+            overrides: [
+              challengeStateProvider.overrideWith(
+                (ref) => _FakeNotifier(
+                  ChallengeState(
+                    isInitialized: true,
+                    hasCompletedOnboarding: true,
+                    challenge: withBookmark,
+                  ),
+                ),
+              ),
+            ],
+            child: HomePage(onStartNewKhatmah: () {}),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('pages_left_today')), findsOneWidget);
-      expect(find.textContaining('84 pages left today'), findsOneWidget);
+      expect(find.textContaining('85 pages left today'), findsOneWidget);
       final stopAt = withBookmark.portions.first.bookmarkPage;
       expect(find.text('Stopped at page $stopAt'), findsOneWidget);
     });
@@ -289,21 +367,23 @@ void main() {
   reopenTests();
 
   group('Widget payload for other lengths', () {
-    test('30-day khatmah: header names the length, bar shows pages read',
-        () async {
-      final c = _plan(30, startedDaysAgo: 14, completed: 14);
-      final payload = await HomeWidgetService.buildPayload(c, 'en');
-      final dates = payload['dates'] as Map<String, dynamic>;
-      expect(dates, hasLength(30));
-      final now = DateTime.now();
-      final key =
-          '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-      final today = dates[key] as Map<String, dynamic>;
-      expect(today['header'], 'Day 15 of 30');
-      expect(today['range'], startsWith('Pages '));
-      // 14 of 30 days read: just under half the pages.
-      expect(today['progress'], inInclusiveRange(40, 50));
-    });
+    test(
+      '30-day khatmah: header names the length, bar shows pages read',
+      () async {
+        final c = _plan(30, startedDaysAgo: 14, completed: 14);
+        final payload = await HomeWidgetService.buildPayload(c, 'en');
+        final dates = payload['dates'] as Map<String, dynamic>;
+        expect(dates, hasLength(30));
+        final now = DateTime.now();
+        final key =
+            '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+        final today = dates[key] as Map<String, dynamic>;
+        expect(today['header'], 'Day 15 of 30');
+        expect(today['range'], startsWith('Pages '));
+        // 14 of 30 days read: just under half the pages.
+        expect(today['progress'], inInclusiveRange(40, 50));
+      },
+    );
 
     test('3-day khatmah names its length', () async {
       final payload = await HomeWidgetService.buildPayload(_plan(3), 'en');
@@ -316,17 +396,22 @@ void main() {
 
 /// Whole days between two dates.
 class AppDateDiff {
-  static int days(DateTime a, DateTime b) =>
-      DateTime(b.year, b.month, b.day).difference(DateTime(a.year, a.month, a.day)).inDays;
+  static int days(DateTime a, DateTime b) => DateTime(
+    b.year,
+    b.month,
+    b.day,
+  ).difference(DateTime(a.year, a.month, a.day)).inDays;
 }
 
 void reopenTests() {
   group('Undo completion', () {
-    DayPortion day() => _plan(7).portions.first; // pages 2..105, 5 parts
+    DayPortion day() => _plan(7).portions.first; // pages 1..105, 5 parts
 
     test('all parts ticked: the last tick is rolled back', () {
-      final done = day()
-          .copyWith(readParts: [0, 1, 2, 3, 4], isCompleted: true);
+      final done = day().copyWith(
+        readParts: [0, 1, 2, 3, 4],
+        isCompleted: true,
+      );
       final reopened = done.reopened();
       expect(reopened.isCompleted, isFalse);
       expect(reopened.completedAt, isNull);
@@ -348,19 +433,21 @@ void reopenTests() {
       expect(reopened.bookmarkPage, isNull);
     });
 
-    test('repository undo leaves the day partly read, not 0 pages left',
-        () async {
-      final (repo, _) = await _repo();
-      await repo.startChallenge(
-        startDate: DateTime.now(),
-        reminderTime: const TimeOfDay(hour: 20, minute: 0),
-      );
-      await repo.updateReadParts(1, [0, 1, 2, 3, 4]);
-      await repo.markDayCompleted(1);
-      final undone = await repo.undoDayCompletion(1);
-      final first = undone.portions.first;
-      expect(first.isCompleted, isFalse);
-      expect(first.pagesLeft, first.parts.last.pageCount);
-    });
+    test(
+      'repository undo leaves the day partly read, not 0 pages left',
+      () async {
+        final (repo, _) = await _repo();
+        await repo.startChallenge(
+          startDate: DateTime.now(),
+          reminderTime: const TimeOfDay(hour: 20, minute: 0),
+        );
+        await repo.updateReadParts(1, [0, 1, 2, 3, 4]);
+        await repo.markDayCompleted(1);
+        final undone = await repo.undoDayCompletion(1);
+        final first = undone.portions.first;
+        expect(first.isCompleted, isFalse);
+        expect(first.pagesLeft, first.parts.last.pageCount);
+      },
+    );
   });
 }

@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../localization/locale_keys.g.dart';
 import '../theme/app_colors.dart';
+import '../utils/date_utils.dart';
 import 'month_calendar.dart';
 import 'soft_ui.dart';
 
@@ -33,25 +34,17 @@ class PickerSheets {
     );
   }
 
-  /// A month calendar; tapping a day picks it. It opens at [opensAt]'s month,
-  /// or the initial day's.
+  /// A month calendar. Tapping a day marks it; "Confirm" takes it. Returns
+  /// null when closed without it.
   static Future<DateTime?> date(
     BuildContext context, {
     required DateTime initial,
     required DateTime first,
     required DateTime last,
-    DateTime? opensAt,
-    String? title,
   }) {
     return _show<DateTime>(
       context,
-      _DateSheet(
-        initial: initial,
-        first: first,
-        last: last,
-        opensAt: opensAt,
-        title: title,
-      ),
+      _DateSheet(initial: initial, first: first, last: last),
     );
   }
 }
@@ -79,7 +72,8 @@ class _SheetFrame extends StatelessWidget {
           children: [
             SheetHeader(title: title),
             const SizedBox(height: 10),
-            child,
+            // Scrolls on a short screen; the buttons stay in view.
+            Flexible(child: SingleChildScrollView(child: child)),
             if (actions.isNotEmpty) ...[
               const SizedBox(height: 12),
               Row(children: actions),
@@ -155,31 +149,44 @@ class _TimeSheetState extends State<_TimeSheet> {
   }
 }
 
-class _DateSheet extends StatelessWidget {
+class _DateSheet extends StatefulWidget {
   final DateTime initial;
   final DateTime first;
   final DateTime last;
-  final DateTime? opensAt;
-  final String? title;
 
   const _DateSheet({
     required this.initial,
     required this.first,
     required this.last,
-    this.opensAt,
-    this.title,
   });
 
   @override
+  State<_DateSheet> createState() => _DateSheetState();
+}
+
+class _DateSheetState extends State<_DateSheet> {
+  late DateTime _value = widget.initial;
+
+  @override
   Widget build(BuildContext context) {
+    final locale = context.locale.languageCode;
     return _SheetFrame(
-      title: title,
+      // The day as it stands, so it is clear what "Confirm" takes.
+      title: AppDateUtils.formatDateWithYear(_value, locale),
+      actions: [
+        Expanded(
+          child: ElevatedButton(
+            key: const ValueKey('date_sheet_confirm'),
+            onPressed: () => Navigator.of(context).pop(_value),
+            child: Text(LocaleKeys.common.confirm.tr()),
+          ),
+        ),
+      ],
       child: MonthCalendar(
-        selected: initial,
-        first: first,
-        last: last,
-        opensAt: opensAt,
-        onPicked: (d) => Navigator.of(context).pop(d),
+        selected: _value,
+        first: widget.first,
+        last: widget.last,
+        onPicked: (d) => setState(() => _value = d),
       ),
     );
   }
