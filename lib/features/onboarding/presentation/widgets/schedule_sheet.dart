@@ -19,11 +19,15 @@ class ScheduleSheet extends StatelessWidget {
   /// How many khatmahs share the days from [start] to [end].
   final int count;
 
+  /// The juz the first khatmah continues from (1: from the start).
+  final int startJuz;
+
   const ScheduleSheet({
     super.key,
     required this.start,
     required this.end,
     required this.count,
+    this.startJuz = 1,
   });
 
   static Future<void> show(
@@ -31,9 +35,11 @@ class ScheduleSheet extends StatelessWidget {
     required DateTime start,
     required DateTime end,
     required int count,
+    int startJuz = 1,
   }) => showPullDownSheet<void>(
     context,
-    builder: (_) => ScheduleSheet(start: start, end: end, count: count),
+    builder: (_) =>
+        ScheduleSheet(start: start, end: end, count: count, startJuz: startJuz),
   );
 
   @override
@@ -47,6 +53,7 @@ class ScheduleSheet extends StatelessWidget {
     for (var k = 1; k <= count; k++) {
       final slots = KhatmahPlan.slots(
         KhatmahSeries.lengthFor(date, end, count - k + 1),
+        fromJuz: k == 1 ? startJuz : 1,
       );
       if (count > 1) rows.add(_heading(k, slots.length));
       for (final (i, slot) in slots.indexed) {

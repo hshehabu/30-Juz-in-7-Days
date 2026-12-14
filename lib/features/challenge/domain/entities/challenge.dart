@@ -18,6 +18,10 @@ class Challenge {
   /// Length of this khatmah in days (7 by default).
   final int totalDays;
 
+  /// The juz this khatmah begins at: 1, or later when the reader continues a
+  /// khatmah already partway through. The plan covers this juz to the end.
+  final int startJuz;
+
   const Challenge({
     required this.id,
     required this.startDate,
@@ -28,6 +32,7 @@ class Challenge {
     this.isCompleted = false,
     required this.createdAt,
     this.totalDays = KhatmahConstants.totalDays,
+    this.startJuz = 1,
   });
 
   TimeOfDay get reminderTime =>
@@ -36,7 +41,10 @@ class Challenge {
   /// The plan's daily page ranges. Progress is measured by how many of these
   /// are fully read, so an adjusted portion that absorbs a missed day counts
   /// for both days.
-  List<PageRange> get slots => KhatmahPlan.slots(totalDays);
+  List<PageRange> get slots => KhatmahPlan.slots(totalDays, fromJuz: startJuz);
+
+  /// Juz in this khatmah's plan: 30, or fewer when it continues from later on.
+  int get juzInPlan => KhatmahPlan.totalJuz - startJuz + 1;
 
   /// Day index (1..totalDays) based on today's date relative to startDate.
   /// 0 or less before the start; above totalDays once the period has passed.
@@ -300,6 +308,7 @@ class Challenge {
     bool? isCompleted,
     DateTime? createdAt,
     int? totalDays,
+    int? startJuz,
   }) {
     return Challenge(
       id: id ?? this.id,
@@ -311,6 +320,7 @@ class Challenge {
       isCompleted: isCompleted ?? this.isCompleted,
       createdAt: createdAt ?? this.createdAt,
       totalDays: totalDays ?? this.totalDays,
+      startJuz: startJuz ?? this.startJuz,
     );
   }
 }

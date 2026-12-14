@@ -410,7 +410,10 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                         const SizedBox(height: 4),
                         Text(
                           LocaleKeys.progress.juz_read.tr(
-                            args: ['${challenge.juzRead}'],
+                            args: [
+                              '${challenge.juzRead}',
+                              '${challenge.juzInPlan}',
+                            ],
                           ),
                           style: const TextStyle(
                             fontSize: 13.5,

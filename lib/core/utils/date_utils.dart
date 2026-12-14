@@ -63,11 +63,14 @@ class AppDateUtils {
     return DateFormat('MMMM yyyy', loc).format(date);
   }
 
-  static String formatTimeOfDay(TimeOfDay time, [String? locale]) {
+  /// 19:00 on a phone set to the 24-hour clock, 7:00 PM otherwise. Pass
+  /// `MediaQuery.alwaysUse24HourFormatOf(context)` as [use24h], as the time
+  /// picker does, so the time shown matches the time picked.
+  static String formatTimeOfDay(TimeOfDay time, [String? locale, bool use24h = false]) {
     final loc = _resolveLocale(locale);
     final now = DateTime.now();
     final dt = DateTime(now.year, now.month, now.day, time.hour, time.minute);
-    return DateFormat('h:mm a', loc).format(dt);
+    return DateFormat(use24h ? 'HH:mm' : 'h:mm a', loc).format(dt);
   }
 
   /// Normalizes a DateTime to start of day (midnight)

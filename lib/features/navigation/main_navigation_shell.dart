@@ -18,8 +18,30 @@ class MainNavigationShell extends ConsumerStatefulWidget {
       _MainNavigationShellState();
 }
 
-class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
+class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
+    with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
+
+  /// A new tab rises in softly rather than snapping into place.
+  late final AnimationController _tabIn = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+    value: 1,
+  );
+  late final Animation<double> _tabCurve =
+      CurvedAnimation(parent: _tabIn, curve: Curves.easeOutCubic);
+
+  @override
+  void dispose() {
+    _tabIn.dispose();
+    super.dispose();
+  }
+
+  void _showTab(int index) {
+    if (index == _currentIndex) return;
+    setState(() => _currentIndex = index);
+    _tabIn.forward(from: 0);
+  }
   final GlobalKey _pagesKey = GlobalKey();
   final GlobalKey<ProgressPageState> _progressPageKey =
       GlobalKey<ProgressPageState>();
@@ -110,15 +132,11 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
     if (index == 1 && _currentIndex != 1) {
       _progressPageKey.currentState?.resetToStep1();
     }
-    setState(() {
-      _currentIndex = index;
-    });
+    _showTab(index);
   }
 
   void _onBackToHome() {
-    setState(() {
-      _currentIndex = 0;
-    });
+    _showTab(0);
     _progressPageKey.currentState?.resetToStep1();
   }
 
@@ -186,10 +204,17 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
     final landscape = size.width > size.height;
     // Keyed so rotating moves the pages instead of rebuilding them: scroll
     // position and open steps survive.
-    final stack = IndexedStack(
-      key: _pagesKey,
-      index: _currentIndex,
-      children: pages,
+    final stack = FadeTransition(
+      opacity: _tabCurve,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, 0.015), end: Offset.zero)
+            .animate(_tabCurve),
+        child: IndexedStack(
+          key: _pagesKey,
+          index: _currentIndex,
+          children: pages,
+        ),
+      ),
     );
 
     // Back handling: Home lets the system pop (exit). Journey handles its own

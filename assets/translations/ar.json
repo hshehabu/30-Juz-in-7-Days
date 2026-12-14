@@ -29,6 +29,9 @@
     "today": "اليوم",
     "alhamdulillah": "الحمد لله",
     "pages_count": "{} صفحة",
+    "pages_one": "صفحة واحدة",
+    "pages_two": "صفحتان",
+    "pages_few": "{} صفحات",
     "page_range": "الصفحات ⁦{}–{}⁩",
     "duration_hm": "~{} س {} د",
     "duration_m": "~{} د",
@@ -96,7 +99,15 @@
     "begins_on": "يبدأ وِردك اليومي في {}.",
     "option_tomorrow": "غدًا",
     "count_title": "كم ختمة؟",
-    "reflect": "ليست الغاية الختم وحده، بل الفهم والتدبر والعمل."
+    "reflect": "ليست الغاية الختم وحده، بل الفهم والتدبر والعمل.",
+    "already_started": "بدأتُ ختمتي من قبل",
+    "continuing_from": "تُكمل من الجزء {}",
+    "start_juz_title": "إلى أين وصلت في ختمتك؟",
+    "start_juz_hint": "اختر الجزء الذي وصلت إليه، وتكون خطتك منه إلى آخر المصحف.",
+    "from_beginning": "من البداية",
+    "from_beginning_short": "الفاتحة",
+    "juz_number": "الجزء {}",
+    "begins_at": "يبدأ من"
   },
   "home": {
     "series_label": "الختمة {} من {}",
@@ -196,7 +207,7 @@
     "all_title": "كل الختمات",
     "not_finished": "لم تكتمل",
     "of_quran": "من القرآن",
-    "juz_read": "قُرئ {} من 30 جزءًا",
+    "juz_read": "قُرئ {} من {} جزءًا",
     "stat_pages": "صفحة مقروءة",
     "restarted_early": "أُعيد بدء {} مبكرًا"
   },
@@ -364,7 +375,8 @@
     "day_picker_title": "خطة قراءة اليوم {}",
     "day_picker_desc": "يغيّر هذا اليوم فقط. الخطة الافتراضية لكل الأيام في الإعدادات.",
     "use_default": "استخدام الافتراضي",
-    "use_default_desc": "اتبع الخطة الافتراضية ({})"
+    "use_default_desc": "اتبع الخطة الافتراضية ({})",
+    "page_short": "ص {}"
   },
   "permissions": {
     "explainer_title": "السماح بالتذكير في الموعد",
@@ -429,5 +441,28 @@
     "ends_during": "يُتوقع أن ينتهي رمضان يوم {}، قبل أن تختم.",
     "begins_during": "يُتوقع أن يبدأ رمضان يوم {}، خلال ختمتك.",
     "before": "بين ختمك ورمضان المتوقع: {}."
+  },
+  "mushaf": {
+    "read": "اقرأ في المصحف",
+    "continue_page": "أكمل من صفحة {}",
+    "start_page": "تبدأ من صفحة {}",
+    "reread": "اقرأه مرة أخرى",
+    "today_progress": "صفحة {} من {}",
+    "finish_day": "أتممتُ اليوم {}",
+    "outside": "خارج ورد اليوم",
+    "back_to_today": "العودة إلى ورد اليوم",
+    "sitting_done": "قُرئ ورد {}",
+    "juz": "الجزء {}",
+    "close": "إغلاق المصحف",
+    "loading": "يُفتح المصحف…",
+    "search": "بحث",
+    "index": "الفهرس",
+    "search_hint": "سورة، آية أو كلمات",
+    "surahs": "السور",
+    "juzs": "الأجزاء",
+    "no_results": "لا نتائج",
+    "ayahs_found": "الآيات · {}",
+    "ayahs_more": "الآيات · +{}",
+    "pages_left": "بقي {}"
   }
 }

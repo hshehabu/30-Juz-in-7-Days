@@ -60,26 +60,36 @@ class BehindScheduleBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
+          // Side by side; a long label shrinks a little rather than wrap.
+          Row(
             children: [
-              OutlinedButton(
-                onPressed: onContinueToday,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: AppColors.paper,
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onContinueToday,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.paper,
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(LocaleKeys.home.catch_up.tr(), maxLines: 1),
+                  ),
                 ),
-                child: Text(LocaleKeys.home.catch_up.tr()),
               ),
-              ElevatedButton(
-                onPressed: onAdjustPlan,
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: onAdjustPlan,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(LocaleKeys.home.adjust_plan.tr(), maxLines: 1),
+                  ),
                 ),
-                child: Text(LocaleKeys.home.adjust_plan.tr()),
               ),
             ],
           ),

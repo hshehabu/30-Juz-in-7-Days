@@ -66,6 +66,11 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   /// Whether the period is long enough to ask for more than one khatmah.
   bool _asksCount = false;
 
+  /// The juz the reader continues from: 1 unless they began before.
+  int _startJuz = 1;
+
+  bool get _continuing => _startJuz > 1;
+
   static const int _maxCount = 10;
 
   /// Longest period that can be planned at all.
@@ -94,7 +99,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   int get _firstLength => KhatmahSeries.lengthFor(_startDate, _endDate, _count);
 
   /// Longest period the current number of khatmahs allows.
-  int get _periodMax => (KhatmahPlan.maxDays * _count).clamp(1, _maxPeriod);
+  int get _periodMax => _continuing
+      ? KhatmahPlan.maxDaysFrom(_startJuz)
+      : (KhatmahPlan.maxDays * _count).clamp(1, _maxPeriod);
 
   /// Shortest period the current number of khatmahs allows.
   int get _periodMin => KhatmahPlan.minDays * _count;
@@ -141,8 +148,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
   void _setLength(int days) {
     _periodDays = days;
-    // In a week or so there is rarely more than one: don't ask.
-    _asksCount = days >= KhatmahPlan.defaultDays * 2;
+    // In a week or so there is rarely more than one: don't ask. Nor when
+    // finishing a khatmah begun before: that is one khatmah.
+    _asksCount = !_continuing && days >= KhatmahPlan.defaultDays * 2;
     if (!_asksCount) _count = 1;
     while (_count > 1 && days < KhatmahPlan.minDays * _count) {
       _count--;
@@ -208,10 +216,34 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   Future<void> _pickCustomDays() async {
     final result = await showPullDownSheet<int>(
       context,
-      builder: (_) => _CustomDaysSheet(initial: _periodDays),
+      builder: (_) => _CustomDaysSheet(
+        initial: _periodDays.clamp(KhatmahPlan.minDays, _maxDays),
+        max: _maxDays,
+      ),
     );
     if (result != null && mounted) _chooseLength(result);
   }
+
+  /// Longest single khatmah: fewer days when only a little is left to read.
+  int get _maxDays => KhatmahPlan.maxDaysFrom(_startJuz);
+
+  /// Where the khatmah begins: the start, or a juz reached before.
+  Future<void> _pickStartJuz() async {
+    final juz = await showPullDownSheet<int>(
+      context,
+      builder: (_) => _StartJuzSheet(selected: _startJuz),
+    );
+    if (juz == null || !mounted) return;
+    setState(() {
+      _startJuz = juz;
+      _setLength(_periodDays.clamp(KhatmahPlan.minDays, _periodMax));
+    });
+  }
+
+  /// "Juz 13", or "Al-Fatihah" for a khatmah from the start.
+  String get _startLabel => _continuing
+      ? LocaleKeys.onboarding.juz_number.tr(args: ['$_startJuz'])
+      : LocaleKeys.onboarding.from_beginning_short.tr();
 
   /// Leaves the reminder question with it on or off.
   void _answerReminder(bool on) {
@@ -262,6 +294,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     final totalDays = _firstLength;
     final count = _count;
     final end = _endDate;
+    final startJuz = _startJuz;
 
     // Trigger completion callback first to pop the dialog gracefully
     // before the global loading state unmounts the navigation shell.
@@ -275,6 +308,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         startDate: startDate,
         reminderTime: _reminderTime,
         totalDays: totalDays,
+        startJuz: startJuz,
         seriesCount: count,
         seriesEnd: end,
       );
@@ -283,6 +317,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         startDate: startDate,
         reminderTime: _reminderTime,
         totalDays: totalDays,
+        startJuz: startJuz,
         seriesCount: count,
         seriesEnd: end,
       );
@@ -584,7 +619,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       children: [
         _answer(
           _Step.length,
-          ReadingFormat.days(_periodDays),
+          _continuing
+              ? '${ReadingFormat.days(_periodDays)} · $_startLabel'
+              : ReadingFormat.days(_periodDays),
           step == _Step.start ? null : _dateRange(_startDate, _endDate, locale),
         ),
         if (_asksCount && step.index > _Step.count.index)
@@ -650,7 +687,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
   /// "About 21 pages a day (~32m)" for a khatmah of [days].
   String _perDay(int days) {
-    final pages = (QuranData.totalPages / days).ceil();
+    final pages = (KhatmahPlan.pagesFrom(_startJuz) / days).ceil();
     return LocaleKeys.onboarding.duration_per_day.tr(
       args: [
         ReadingFormat.pages(pages),
@@ -731,6 +768,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         SoftGroup(
           children: [
             for (final d in KhatmahPlan.presets)
+              if (d <= _maxDays)
               _choice(
                 key: ValueKey('duration_$d'),
                 title: ReadingFormat.days(d),
@@ -753,7 +791,25 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        // Most begin at the start; the few who began before can say where
+        // they are, and the days above count only what is left.
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const ValueKey('start_juz'),
+            onPressed: _pickStartJuz,
+            icon: Icon(
+              _continuing ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+              size: 18,
+            ),
+            label: Text(
+              _continuing
+                  ? LocaleKeys.onboarding.continuing_from.tr(args: ['$_startJuz'])
+                  : LocaleKeys.onboarding.already_started.tr(),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
         Text(
           LocaleKeys.onboarding.duration_estimate.tr(),
           style: const TextStyle(
@@ -1048,7 +1104,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               const RoundMark(icon: Icons.alarm_rounded, size: 44),
               const SizedBox(height: 12),
               Text(
-                AppDateUtils.formatTimeOfDay(_reminderTime, locale),
+                AppDateUtils.formatTimeOfDay(_reminderTime, locale, MediaQuery.alwaysUse24HourFormatOf(context)),
                 style: const TextStyle(
                   fontSize: 38,
                   fontWeight: FontWeight.w700,
@@ -1091,7 +1147,9 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     return SoftGroup(
       children: [
         for (final (i, pages)
-            in KhatmahPlan.slots(_firstLength).take(3).indexed)
+            in KhatmahPlan.slots(_firstLength, fromJuz: _startJuz)
+                .take(3)
+                .indexed)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             child: Row(
@@ -1124,6 +1182,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
             start: _startDate,
             end: _endDate,
             count: _count,
+            startJuz: _startJuz,
           ),
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 13, 10, 13),
@@ -1255,6 +1314,12 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         SoftGroup(
           children: [
             row(
+              LocaleKeys.onboarding.begins_at.tr(),
+              _startLabel,
+              key: const ValueKey('plan_start_juz'),
+              onTap: _pickStartJuz,
+            ),
+            row(
               LocaleKeys.onboarding.start_date.tr(),
               AppDateUtils.formatDateWithYear(_startDate, locale),
               key: const ValueKey('plan_start'),
@@ -1275,7 +1340,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
             row(
               LocaleKeys.onboarding.daily_reminder.tr(),
               _reminderOn
-                  ? AppDateUtils.formatTimeOfDay(_reminderTime, locale)
+                  ? AppDateUtils.formatTimeOfDay(_reminderTime, locale, MediaQuery.alwaysUse24HourFormatOf(context))
                   : LocaleKeys.onboarding.reminder_off.tr(),
               key: const ValueKey('plan_reminder'),
               onTap: () => _goTo(_Step.reminder),
@@ -1302,10 +1367,122 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
 /// Number-of-days input in a sheet above the keyboard. Owns its controller
 /// so it is disposed only after the sheet has fully closed.
+/// Where an unfinished khatmah continues from: the start, or a juz.
+class _StartJuzSheet extends StatelessWidget {
+  final int selected;
+
+  const _StartJuzSheet({required this.selected});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget juz(int n) {
+      final on = n == selected;
+      return Semantics(
+        button: true,
+        selected: on,
+        label: LocaleKeys.onboarding.juz_number.tr(args: ['$n']),
+        excludeSemantics: true,
+        child: InkWell(
+          key: ValueKey('juz_$n'),
+          customBorder: const CircleBorder(),
+          onTap: () => Navigator.of(context).pop(n),
+          child: Container(
+            width: 46,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: on ? AppColors.dustyGreen : AppColors.softTint,
+            ),
+            child: Text(
+              '$n',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: on ? Colors.white : AppColors.signalBlack,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SheetHeader(title: LocaleKeys.onboarding.start_juz_title.tr()),
+            const SizedBox(height: 6),
+            Text(
+              LocaleKeys.onboarding.start_juz_hint.tr(),
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: AppColors.textMuted,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 14),
+            SoftGroup(
+              children: [
+                InkWell(
+                  key: const ValueKey('juz_1'),
+                  onTap: () => Navigator.of(context).pop(1),
+                  child: Container(
+                    color: selected == 1 ? AppColors.softTint : null,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            LocaleKeys.onboarding.from_beginning.tr(),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.signalBlack,
+                            ),
+                          ),
+                        ),
+                        if (selected == 1)
+                          const Icon(
+                            Icons.check_rounded,
+                            color: AppColors.dustyGreen,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: [
+                for (var n = 2; n <= KhatmahPlan.totalJuz; n++) juz(n),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CustomDaysSheet extends StatefulWidget {
   final int initial;
 
-  const _CustomDaysSheet({required this.initial});
+  /// Most days allowed: fewer when only a little is left to read.
+  final int max;
+
+  const _CustomDaysSheet({required this.initial, this.max = KhatmahPlan.maxDays});
 
   @override
   State<_CustomDaysSheet> createState() => _CustomDaysSheetState();
@@ -1324,12 +1501,12 @@ class _CustomDaysSheetState extends State<_CustomDaysSheet> {
   }
 
   String get _rangeHint => LocaleKeys.onboarding.duration_range_hint.tr(
-    args: ['${KhatmahPlan.minDays}', '${KhatmahPlan.maxDays}'],
+    args: ['${KhatmahPlan.minDays}', '${widget.max}'],
   );
 
   void _save() {
     final n = int.tryParse(_controller.text.trim());
-    if (n == null || n < KhatmahPlan.minDays || n > KhatmahPlan.maxDays) {
+    if (n == null || n < KhatmahPlan.minDays || n > widget.max) {
       setState(() => _error = _rangeHint);
       return;
     }

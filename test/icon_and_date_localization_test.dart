@@ -33,6 +33,13 @@ void main() {
       expect(AppDateUtils.formatTimeOfDay(pmTime, 'en'), contains('PM'));
       expect(AppDateUtils.formatTimeOfDay(amTime, 'en'), contains('AM'));
     });
+
+    test('formatTimeOfDay follows a phone set to the 24-hour clock', () {
+      const evening = TimeOfDay(hour: 19, minute: 5);
+      expect(AppDateUtils.formatTimeOfDay(evening, 'en', true), '19:05');
+      expect(AppDateUtils.formatTimeOfDay(evening, 'en', true), isNot(contains('PM')));
+      expect(AppDateUtils.formatTimeOfDay(evening, 'ar', true), isNot(contains('م')));
+    });
   });
 
   group('Icon Direction & Layout Verification', () {

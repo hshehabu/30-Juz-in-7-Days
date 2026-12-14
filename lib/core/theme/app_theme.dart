@@ -23,6 +23,13 @@ class AppTheme {
 
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.paper,
+      // New pages drift in softly instead of zooming.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: SoftPageTransitionsBuilder(),
+          TargetPlatform.iOS: SoftPageTransitionsBuilder(),
+        },
+      ),
       textTheme: AppTypography.textTheme(base.textTheme),
 
       // Flat cards with mist gray border and 4.8px radius
@@ -166,4 +173,48 @@ class AppTheme {
       ),
     );
   }
+}
+
+/// A new page fades in while sliding a short way from the side it reads
+/// toward; the page under it settles back a touch.
+class SoftPageTransitionsBuilder extends PageTransitionsBuilder {
+  const SoftPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 340);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 260);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final enter = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    final under = CurvedAnimation(parent: secondaryAnimation, curve: Curves.easeOutCubic);
+    return SlideTransition(
+      position: Tween(begin: Offset.zero, end: Offset(rtl ? 0.04 : -0.04, 0)).animate(under),
+      child: FadeTransition(
+        opacity: enter,
+        child: SlideTransition(
+          position: Tween(begin: Offset(rtl ? -0.08 : 0.08, 0), end: Offset.zero).animate(enter),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Lists glide and give a little at their ends, everywhere in the app.
+class SoftScrollBehavior extends MaterialScrollBehavior {
+  const SoftScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: RangeMaintainingScrollPhysics());
 }

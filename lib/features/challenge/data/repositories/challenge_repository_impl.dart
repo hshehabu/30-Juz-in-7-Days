@@ -90,17 +90,21 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     required DateTime startDate,
     required TimeOfDay reminderTime,
     int totalDays = 7,
+    int startJuz = 1,
   }) async {
-    final days = KhatmahPlan.clampDays(totalDays);
+    final fromJuz = startJuz.clamp(1, KhatmahPlan.totalJuz);
+    // Never more days than pages left to read.
+    final days = KhatmahPlan.clampDays(totalDays)
+        .clamp(1, KhatmahPlan.maxDaysFrom(fromJuz));
     final start = AppDateUtils.dateOnly(startDate);
     final end = DateTime(start.year, start.month, start.day + days - 1);
 
     final planParts = storageService.readingPlanParts;
     final partsCount = planParts > 0 ? planParts : DayPortion.defaultPartsCount;
-    final slots = KhatmahPlan.slots(days);
+    final slots = KhatmahPlan.slots(days, fromJuz: fromJuz);
     final portions = [
       for (var i = 0; i < slots.length; i++)
-        if (days == KhatmahConstants.totalDays)
+        if (days == KhatmahConstants.totalDays && fromJuz == 1)
           // Keep the traditional surah names for the seven-part division.
           DayPortion(
             dayNumber: i + 1,
@@ -131,6 +135,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
       isCompleted: false,
       createdAt: DateTime.now(),
       totalDays: days,
+      startJuz: fromJuz,
     );
 
     await localDataSource.saveActiveChallenge(challenge);
@@ -333,6 +338,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
       startDate: now,
       reminderTime: current.reminderTime,
       totalDays: current.totalDays,
+      startJuz: current.startJuz,
     );
   }
 

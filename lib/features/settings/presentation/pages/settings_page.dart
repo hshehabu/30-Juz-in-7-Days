@@ -745,7 +745,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
         ),
       ),
       subtitle: Text(
-        AppDateUtils.formatTimeOfDay(time, locale),
+        AppDateUtils.formatTimeOfDay(time, locale, MediaQuery.alwaysUse24HourFormatOf(context)),
         style: theme.textTheme.bodySmall,
       ),
       trailing: const Icon(

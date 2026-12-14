@@ -44,18 +44,34 @@ class KhatmahPlan {
 
   static const int totalJuz = 30;
 
-  static final Map<int, List<PageRange>> _cache = {};
+  static final Map<(int, int), List<PageRange>> _cache = {};
 
   static int clampDays(int days) => days.clamp(minDays, maxDays);
 
+  /// Pages from the start of [juz] to the end of the mushaf.
+  static int pagesFrom(int juz) =>
+      QuranData.totalPages - juzStartPage(juz.clamp(1, totalJuz)) + 1;
+
+  /// Longest khatmah that continues from [juz]: at least a page a day.
+  static int maxDaysFrom(int juz) =>
+      pagesFrom(juz) < maxDays ? pagesFrom(juz) : maxDays;
+
   /// The daily page ranges ("slots") of a [days]-day khatmah, in order.
-  static List<PageRange> slots(int days) {
-    final n = days < 1 ? defaultDays : days;
-    return _cache.putIfAbsent(n, () => List.unmodifiable(_build(n)));
+  ///
+  /// [fromJuz] above 1 continues a khatmah begun before the app: the plan
+  /// covers only that juz to the end of the mushaf.
+  static List<PageRange> slots(int days, {int fromJuz = 1}) {
+    final juz = fromJuz.clamp(1, totalJuz);
+    var n = days < 1 ? defaultDays : days;
+    if (n > pagesFrom(juz)) n = pagesFrom(juz);
+    return _cache.putIfAbsent(
+      (n, juz),
+      () => List.unmodifiable(_build(n, juz)),
+    );
   }
 
-  static List<PageRange> _build(int days) {
-    if (days == KhatmahConstants.totalDays) {
+  static List<PageRange> _build(int days, int fromJuz) {
+    if (days == KhatmahConstants.totalDays && fromJuz == 1) {
       return [
         for (final d in KhatmahConstants.traditionalSchedule)
           PageRange(
@@ -64,15 +80,19 @@ class KhatmahPlan {
           ),
       ];
     }
-    if (totalJuz % days == 0) {
-      final per = totalJuz ~/ days;
+    final juzLeft = totalJuz - fromJuz + 1;
+    if (juzLeft % days == 0) {
+      final per = juzLeft ~/ days;
       return [
         for (var i = 0; i < days; i++)
-          PageRange(juzStartPage(i * per + 1), juzEndPage((i + 1) * per)),
+          PageRange(
+            juzStartPage(fromJuz + i * per),
+            juzEndPage(fromJuz + (i + 1) * per - 1),
+          ),
       ];
     }
     final ranges = <PageRange>[];
-    var cursor = 1;
+    var cursor = juzStartPage(fromJuz);
     for (var i = 0; i < days; i++) {
       final remainingDays = days - i;
       final remainingPages = QuranData.totalPages - cursor + 1;
@@ -99,8 +119,14 @@ class KhatmahPlan {
       };
 
   /// Whether every slot of a [days]-day khatmah is covered by [read] ranges.
-  static bool isComplete(int days, Iterable<PageRange> read) =>
-      coveredSlots(slots(days), read).length >= slots(days).length;
+  static bool isComplete(
+    int days,
+    Iterable<PageRange> read, {
+    int fromJuz = 1,
+  }) {
+    final plan = slots(days, fromJuz: fromJuz);
+    return coveredSlots(plan, read).length >= plan.length;
+  }
 
   /// Indexes of [slots] whose every page is inside the union of [read].
   static Set<int> coveredSlots(List<PageRange> slots, Iterable<PageRange> read) {

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.0.0+4
+version: 2.0.1+5
 
 environment:
   sdk: ^3.12.2
@@ -80,6 +80,8 @@ flutter:
   assets:
     - assets/translations/
     - assets/google_fonts/
+    # The mushaf text and its 604-page layout (tool/build_mushaf.py).
+    - assets/mushaf/
 
   fonts:
     # The Madinah mushaf's font (King Fahd Glorious Quran Printing Complex),
@@ -87,6 +89,13 @@ flutter:
     - family: UthmanicHafs
       fonts:
         - asset: assets/fonts/UthmanicHafs.ttf
+    # QUL's ornate surah frame and calligraphic bismillah, and its surah names.
+    - family: QuranCommon
+      fonts:
+        - asset: assets/fonts/QuranCommon.ttf
+    - family: SurahNames
+      fonts:
+        - asset: assets/fonts/SurahNames.ttf
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

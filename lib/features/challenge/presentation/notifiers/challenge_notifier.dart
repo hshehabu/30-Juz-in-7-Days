@@ -163,6 +163,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     required DateTime startDate,
     required TimeOfDay reminderTime,
     int totalDays = 7,
+    int startJuz = 1,
     int seriesCount = 1,
     DateTime? seriesEnd,
   }) async {
@@ -173,6 +174,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         startDate: startDate,
         reminderTime: reminderTime,
         totalDays: totalDays,
+        startJuz: startJuz,
       );
       state = state.copyWith(
         isLoading: false,
@@ -344,6 +346,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     required DateTime startDate,
     required TimeOfDay reminderTime,
     int totalDays = 7,
+    int startJuz = 1,
     int seriesCount = 1,
     DateTime? seriesEnd,
   }) async {
@@ -355,6 +358,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         startDate: startDate,
         reminderTime: reminderTime,
         totalDays: totalDays,
+        startJuz: startJuz,
       );
       final history = await repository.getHistory();
       state = state.copyWith(

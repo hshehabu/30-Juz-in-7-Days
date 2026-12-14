@@ -44,8 +44,14 @@ class ReadingFormat {
   }
 
   /// "104 pages" (localized).
-  static String pages(int count) =>
-      LocaleKeys.common.pages_count.tr(args: [count.toString()]);
+  static String pages(int count) {
+    if (count == 1) return LocaleKeys.common.pages_one.tr();
+    if (count == 2) return LocaleKeys.common.pages_two.tr();
+    if (count >= 3 && count <= 10) {
+      return LocaleKeys.common.pages_few.tr(args: [count.toString()]);
+    }
+    return LocaleKeys.common.pages_count.tr(args: [count.toString()]);
+  }
 
   /// "104 pages • ~2h 36m"
   static String pagesAndTime(int pageCount, int minutes) =>

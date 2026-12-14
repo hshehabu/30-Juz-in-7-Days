@@ -192,6 +192,7 @@ class _ThirtyJuzAppState extends ConsumerState<ThirtyJuzApp>
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: appScaffoldMessengerKey,
       theme: AppTheme.lightTheme,
+      scrollBehavior: const SoftScrollBehavior(),
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
       locale: context.locale,

@@ -12,6 +12,7 @@ import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
 import '../../../../core/widgets/pull_down_sheet.dart';
 import '../../domain/entities/plan_adjuster.dart';
+import 'reading_plan.dart';
 
 /// "Catch up" as a bottom sheet. The unread pages come already shared out
 /// evenly over the days left; each day has a slider to take more or less,
@@ -362,7 +363,7 @@ class _DayRow extends StatelessWidget {
                 ? Padding(
                     padding: const EdgeInsetsDirectional.only(start: 14),
                     child: Text(
-                      '$dateLabel · ${LocaleKeys.adjust_plan.pages_short.tr(args: [firstPage.toString(), lastPage.toString()])}',
+                      '$dateLabel · ${pageSpan(firstPage, lastPage)}',
                       style: small,
                     ),
                   )
@@ -392,7 +393,7 @@ class _DayRow extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Text(
-                          '$dateLabel · ${LocaleKeys.adjust_plan.pages_short.tr(args: [firstPage.toString(), lastPage.toString()])}',
+                          '$dateLabel · ${pageSpan(firstPage, lastPage)}',
                           style: small?.copyWith(
                             fontSize: 11.5,
                             color: isToday ? AppColors.dustyGreenDark : null,

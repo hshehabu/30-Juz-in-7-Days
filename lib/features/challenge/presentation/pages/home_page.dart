@@ -10,6 +10,7 @@ import '../../../../core/widgets/soft_ui.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/reading_format.dart';
 import '../../../backup/backup_actions.dart';
+import '../../../mushaf/presentation/mushaf_reader_page.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
 import '../../domain/entities/reading_activity.dart';
@@ -318,6 +319,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                       context, ref, todayPortion),
                   onBookmark: () =>
                       PortionActions.pickBookmark(context, ref, todayPortion),
+                  onRead: () => MushafReaderPage.open(
+                    context,
+                    dayNumber: todayPortion.dayNumber,
+                    onFinish: () => PortionActions.markCompleted(
+                        context, ref, todayPortion.dayNumber),
+                  ),
                   onMarkCompleted: () => PortionActions.markCompleted(
                       context, ref, todayPortion.dayNumber),
                   onUndoCompleted: () => PortionActions.confirmUndo(

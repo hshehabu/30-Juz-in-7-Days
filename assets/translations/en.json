@@ -29,6 +29,9 @@
     "today": "Today",
     "alhamdulillah": "Alhamdulillah",
     "pages_count": "{} pages",
+    "pages_one": "1 page",
+    "pages_two": "2 pages",
+    "pages_few": "{} pages",
     "page_range": "Pages {}–{}",
     "duration_hm": "~{}h {}m",
     "duration_m": "~{} min",
@@ -96,7 +99,15 @@
     "begins_on": "Your daily reading begins on {}.",
     "option_tomorrow": "Tomorrow",
     "count_title": "How many khatmahs?",
-    "reflect": "Finishing is only part of it. Understand it, reflect on it, and live by it."
+    "reflect": "Finishing is only part of it. Understand it, reflect on it, and live by it.",
+    "already_started": "I already started a khatmah",
+    "continuing_from": "Continuing from Juz {}",
+    "start_juz_title": "Where are you in your khatmah?",
+    "start_juz_hint": "Choose the juz you have reached. Your plan goes from there to the end of the Quran.",
+    "from_beginning": "From the beginning",
+    "from_beginning_short": "Al-Fatihah",
+    "juz_number": "Juz {}",
+    "begins_at": "Starts from"
   },
   "home": {
     "series_label": "Khatmah {} of {}",
@@ -196,7 +207,7 @@
     "all_title": "All khatmahs",
     "not_finished": "Not finished",
     "of_quran": "of the Quran",
-    "juz_read": "{} of 30 juz read",
+    "juz_read": "{} of {} juz read",
     "stat_pages": "Pages read",
     "restarted_early": "{} restarted early"
   },
@@ -364,7 +375,8 @@
     "day_picker_title": "Day {} reading plan",
     "day_picker_desc": "Changes this day only. The default for all days is in Settings.",
     "use_default": "Use default",
-    "use_default_desc": "Follow the default plan ({})"
+    "use_default_desc": "Follow the default plan ({})",
+    "page_short": "p. {}"
   },
   "permissions": {
     "explainer_title": "Allow on-time reminders",
@@ -429,5 +441,28 @@
     "ends_during": "Ramadan is expected to end {}, before you finish.",
     "begins_during": "Ramadan is expected to begin {}, during this khatmah.",
     "before": "You finish {} before Ramadan is expected."
+  },
+  "mushaf": {
+    "read": "Read in the mushaf",
+    "continue_page": "Continue from page {}",
+    "start_page": "Starts on page {}",
+    "reread": "Read it again",
+    "today_progress": "Page {} of {}",
+    "finish_day": "Finish day {}",
+    "outside": "Outside today's portion",
+    "back_to_today": "Back to today",
+    "sitting_done": "{} read",
+    "juz": "Juz {}",
+    "close": "Close the mushaf",
+    "loading": "Opening the mushaf…",
+    "search": "Search",
+    "index": "Index",
+    "search_hint": "Surah, ayah or words",
+    "surahs": "Surahs",
+    "juzs": "Juz",
+    "no_results": "Nothing found",
+    "ayahs_found": "Ayahs · {}",
+    "ayahs_more": "Ayahs · {}+",
+    "pages_left": "{} left"
   }
 }

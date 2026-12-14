@@ -5,6 +5,7 @@ import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/reading_format.dart';
 import '../../../../core/widgets/soft_ui.dart';
+import '../../../mushaf/presentation/read_in_mushaf_tile.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
 import 'portion_route.dart';
@@ -32,6 +33,9 @@ class PortionCard extends StatelessWidget {
   /// Opens the "I stopped at page…" picker; hidden when null.
   final VoidCallback? onBookmark;
 
+  /// Opens the day in the mushaf; the tile is hidden when null.
+  final VoidCallback? onRead;
+
   const PortionCard({
     super.key,
     required this.portion,
@@ -43,6 +47,7 @@ class PortionCard extends StatelessWidget {
     this.eyebrow,
     this.showCompletionAction = true,
     this.onBookmark,
+    this.onRead,
   });
 
   @override
@@ -112,6 +117,12 @@ class PortionCard extends StatelessWidget {
           ),
 
           const SizedBox(height: 18),
+
+          // Read here, for whoever has no paper mushaf at hand.
+          if (onRead != null) ...[
+            ReadInMushafTile(portion: portion, onTap: onRead!),
+            const SizedBox(height: 14),
+          ],
 
           // Pages to go today and "I stopped at…"
           if (showCompletionAction && !isCompleted) ...[

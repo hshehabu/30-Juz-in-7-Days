@@ -32,7 +32,7 @@ class ReadingPlan extends StatelessWidget {
   });
 
   /// Prayer names for the five-part plan, numbered sittings otherwise.
-  static String _labelFor(int index, int count) {
+  static String labelFor(int index, int count) {
     if (count == 5) return _prayerLabels[index];
     return LocaleKeys.reading.sitting_label.tr(args: [(index + 1).toString()]);
   }
@@ -124,10 +124,8 @@ class ReadingPlan extends StatelessWidget {
                   const Divider(height: 1, color: AppColors.secondaryNeutral),
                 _PartRow(
                   key: ValueKey('reading_part_${part.index}'),
-                  label: _labelFor(part.index, parts.length),
-                  pages: LocaleKeys.reading.pages_short.tr(
-                    args: [part.startPage.toString(), part.endPage.toString()],
-                  ),
+                  label: labelFor(part.index, parts.length),
+                  pages: pageSpan(part.startPage, part.endPage),
                   surah: _surahSpan(part, isAr),
                   isDone: finished || read.contains(part.index),
                   isTicked: allTicked || read.contains(part.index),
@@ -248,6 +246,11 @@ class _PartRow extends StatelessWidget {
     );
   }
 }
+
+/// "p. 12–15", or "p. 12" for a single page.
+String pageSpan(int first, int last) => first == last
+    ? LocaleKeys.reading.page_short.tr(args: ['$first'])
+    : LocaleKeys.reading.pages_short.tr(args: ['$first', '$last']);
 
 /// "Al-Fatihah → Al-Baqarah" when a sitting crosses into another surah,
 /// otherwise the one surah's name.

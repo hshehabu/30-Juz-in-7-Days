@@ -20,6 +20,7 @@ abstract class LocaleKeys {
   static const activity = _ActivityKeys();
   static const tour = _TourKeys();
   static const ramadan = _RamadanKeys();
+  static const mushaf = _MushafKeys();
 }
 
 class _CommonKeys {
@@ -59,6 +60,9 @@ class _CommonKeys {
   final String today = 'common.today';
   final String alhamdulillah = 'common.alhamdulillah';
   final String pages_count = 'common.pages_count';
+  final String pages_one = 'common.pages_one';
+  final String pages_two = 'common.pages_two';
+  final String pages_few = 'common.pages_few';
   final String page_range = 'common.page_range';
   final String duration_hm = 'common.duration_hm';
   final String duration_m = 'common.duration_m';
@@ -109,6 +113,14 @@ class _OnboardingKeys {
   final String days_included = 'onboarding.days_included';
   final String view_schedule = 'onboarding.view_schedule';
   final String reflect = 'onboarding.reflect';
+  final String already_started = 'onboarding.already_started';
+  final String continuing_from = 'onboarding.continuing_from';
+  final String start_juz_title = 'onboarding.start_juz_title';
+  final String start_juz_hint = 'onboarding.start_juz_hint';
+  final String from_beginning = 'onboarding.from_beginning';
+  final String from_beginning_short = 'onboarding.from_beginning_short';
+  final String juz_number = 'onboarding.juz_number';
+  final String begins_at = 'onboarding.begins_at';
   final String schedule = 'onboarding.schedule';
   final String khatmah_number = 'onboarding.khatmah_number';
   final String daily_reminder = 'onboarding.daily_reminder';
@@ -393,6 +405,7 @@ class _ReadingKeys {
   final String plan_hint = 'reading.plan_hint';
   final String parts_done = 'reading.parts_done';
   final String pages_short = 'reading.pages_short';
+  final String page_short = 'reading.page_short';
   final String picker_title = 'reading.picker_title';
   final String picker_desc = 'reading.picker_desc';
   final String option_prayers = 'reading.option_prayers';
@@ -487,4 +500,29 @@ class _RamadanKeys {
   final String ends_during = 'ramadan.ends_during';
   final String begins_during = 'ramadan.begins_during';
   final String before = 'ramadan.before';
+}
+
+class _MushafKeys {
+  const _MushafKeys();
+  final String read = 'mushaf.read';
+  final String continue_page = 'mushaf.continue_page';
+  final String start_page = 'mushaf.start_page';
+  final String reread = 'mushaf.reread';
+  final String today_progress = 'mushaf.today_progress';
+  final String finish_day = 'mushaf.finish_day';
+  final String outside = 'mushaf.outside';
+  final String back_to_today = 'mushaf.back_to_today';
+  final String sitting_done = 'mushaf.sitting_done';
+  final String juz = 'mushaf.juz';
+  final String close = 'mushaf.close';
+  final String loading = 'mushaf.loading';
+  final String search = 'mushaf.search';
+  final String index = 'mushaf.index';
+  final String search_hint = 'mushaf.search_hint';
+  final String surahs = 'mushaf.surahs';
+  final String juzs = 'mushaf.juzs';
+  final String no_results = 'mushaf.no_results';
+  final String ayahs_found = 'mushaf.ayahs_found';
+  final String ayahs_more = 'mushaf.ayahs_more';
+  final String pages_left = 'mushaf.pages_left';
 }

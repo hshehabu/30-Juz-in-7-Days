@@ -15,6 +15,7 @@ abstract class ChallengeRepository {
     required DateTime startDate,
     required TimeOfDay reminderTime,
     int totalDays = 7,
+    int startJuz = 1,
   });
 
   /// Marks a specific day's portion as complete
