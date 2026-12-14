@@ -20,6 +20,8 @@ abstract class LocaleKeys {
   static const activity = _ActivityKeys();
   static const tour = _TourKeys();
   static const ramadan = _RamadanKeys();
+  static const update = _UpdateKeys();
+  static const whats_new = _WhatsNewKeys();
   static const mushaf = _MushafKeys();
 }
 
@@ -525,4 +527,24 @@ class _MushafKeys {
   final String ayahs_found = 'mushaf.ayahs_found';
   final String ayahs_more = 'mushaf.ayahs_more';
   final String pages_left = 'mushaf.pages_left';
+}
+
+class _UpdateKeys {
+  const _UpdateKeys();
+  final String available = 'update.available';
+  final String update = 'update.update';
+  final String downloading = 'update.downloading';
+  final String ready = 'update.ready';
+  final String restart = 'update.restart';
+}
+
+class _WhatsNewKeys {
+  const _WhatsNewKeys();
+  final String title = 'whats_new.title';
+  final String mushaf = 'whats_new.mushaf';
+  final String mushaf_sub = 'whats_new.mushaf_sub';
+  final String search = 'whats_new.search';
+  final String juz = 'whats_new.juz';
+  final String smooth = 'whats_new.smooth';
+  final String ok = 'whats_new.ok';
 }

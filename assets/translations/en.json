@@ -464,5 +464,21 @@
     "ayahs_found": "Ayahs · {}",
     "ayahs_more": "Ayahs · {}+",
     "pages_left": "{} left"
+  },
+  "update": {
+    "available": "A new version is ready",
+    "update": "Update",
+    "downloading": "Downloading the update…",
+    "ready": "Update downloaded",
+    "restart": "Restart"
+  },
+  "whats_new": {
+    "title": "What's new",
+    "mushaf": "Read your portion in the mushaf",
+    "mushaf_sub": "Inside the app, opening where you stopped",
+    "search": "Search, index and a juz slider",
+    "juz": "Start from the juz you've reached",
+    "smooth": "Smoother, softer navigation",
+    "ok": "Got it"
   }
 }

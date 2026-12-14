@@ -24,6 +24,7 @@ import '../widgets/portion_card.dart';
 import '../widgets/reading_heatmap.dart';
 import '../widgets/reading_plan_picker.dart';
 import '../widgets/share_actions.dart';
+import '../../../updates/update_card.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   final VoidCallback onStartNewKhatmah;
@@ -259,6 +260,8 @@ class _HomePageState extends ConsumerState<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // A new version from Play, when there is one.
+              const UpdateCard(),
               // 1. All portions completed
               if (isAllCompleted) ...[
                 _buildCompletedCard(context, challenge, isAr, locale),

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import '../../core/localization/locale_keys.g.dart';
+import '../../core/services/app_update_service.dart';
 import '../../core/widgets/spotlight_tour.dart';
 import '../challenge/presentation/notifiers/challenge_providers.dart';
 import 'floating_nav_bar.dart';
+import '../updates/whats_new_sheet.dart';
 import '../challenge/presentation/pages/home_page.dart';
 import '../challenge/presentation/pages/progress_page.dart';
 import '../onboarding/presentation/pages/onboarding_flow_page.dart';
@@ -66,6 +68,21 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
         if (mounted) _startTour();
       });
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _afterFirstFrame());
+  }
+
+  /// A new version on Play, and what this one brings.
+  Future<void> _afterFirstFrame() async {
+    if (!mounted) return;
+    ref.read(appUpdateProvider.notifier).check();
+    try {
+      final storage = ref.read(storageServiceProvider);
+      final start = ref.read(challengeStateProvider).challenge?.startDate;
+      final now = DateTime.now();
+      final established =
+          start != null && start.isBefore(DateTime(now.year, now.month, now.day));
+      await WhatsNewSheet.maybeShow(context, storage, established: established);
+    } catch (_) {} // No storage (tests).
   }
 
   Future<void> _startTour() async {

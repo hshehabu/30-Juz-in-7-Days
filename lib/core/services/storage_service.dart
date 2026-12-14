@@ -319,6 +319,12 @@ class StorageService {
   /// Today page and clears it. Existing users never get it set.
   bool get isTourPending => _prefs.getBool('tour_pending') ?? false;
 
+  /// The app version whose "What's new" was last shown or skipped.
+  String? get lastSeenVersion => _prefs.getString('last_seen_version');
+
+  Future<bool> setLastSeenVersion(String version) =>
+      _prefs.setString('last_seen_version', version);
+
   Future<bool> setTourPending(bool pending) {
     return pending
         ? _prefs.setBool('tour_pending', true)
