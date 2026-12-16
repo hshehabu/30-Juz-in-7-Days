@@ -541,10 +541,9 @@ class _UpdateKeys {
 class _WhatsNewKeys {
   const _WhatsNewKeys();
   final String title = 'whats_new.title';
-  final String mushaf = 'whats_new.mushaf';
-  final String mushaf_sub = 'whats_new.mushaf_sub';
-  final String search = 'whats_new.search';
-  final String juz = 'whats_new.juz';
-  final String smooth = 'whats_new.smooth';
+  final String reminder = 'whats_new.reminder';
+  final String reminder_sub = 'whats_new.reminder_sub';
+  final String index = 'whats_new.index';
+  final String button = 'whats_new.button';
   final String ok = 'whats_new.ok';
 }

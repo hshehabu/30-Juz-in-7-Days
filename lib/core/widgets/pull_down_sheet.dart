@@ -22,7 +22,13 @@ Future<T?> showPullDownSheet<T>(
     builder: (sheetContext) => PullDownToClose(
       radius: radius,
       color: color,
-      child: builder(sheetContext),
+      // The sheet's colour runs to the screen's edge, its content stays above
+      // the phone's navigation bar (three buttons are far taller than the
+      // gesture line).
+      child: SafeArea(
+        top: false,
+        child: Builder(builder: builder),
+      ),
     ),
   );
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show DartPluginRegistrant;
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -7,18 +8,23 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../constants/khatmah_constants.dart';
 import '../constants/khatmah_plan.dart';
+import '../../features/challenge/data/models/challenge_model.dart';
 import '../../features/challenge/data/models/challenge_schema.dart';
 import '../localization/notification_copy.dart';
 import 'ramadan_messages.dart';
 import 'reminder_planner.dart';
 import 'storage_service.dart';
 
-/// Handles the legacy "Mark as completed" button on reminders posted by an
-/// older build. New reminders have no buttons.
+/// Runs without the app's UI: "Remind in an hour", and the "Mark as completed"
+/// button of reminders posted by an older build.
 @pragma('vm:entry-point')
 void notificationTapBackground(NotificationResponse response) async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (response.actionId == NotificationService.markCompletedActionId) {
+  DartPluginRegistrant.ensureInitialized();
+  if (response.actionId == NotificationService.laterActionId) {
+    final id = response.id;
+    if (id != null) await NotificationService.remindLaterInBackground(id);
+  } else if (response.actionId == NotificationService.markCompletedActionId) {
     final day = int.tryParse(response.payload ?? '');
     if (day != null) {
       await NotificationService.markDayCompletedInBackground(day);
@@ -41,11 +47,23 @@ class ReminderPermissionStatus {
 
 class NotificationService {
   static const String markCompletedActionId = 'mark_completed';
+  static const String readActionId = 'read_now';
+  static const String laterActionId = 'remind_later';
+  static const String _snoozedKey = 'snoozed_reminder';
   static const int completionNotificationId = 777;
   static const String _channelId = 'khatmah_reminders_v5';
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
+
+  NotificationService();
+
+  /// For work outside the app's UI: the plugin is already set up, and only
+  /// this language is needed.
+  NotificationService._background(this._languageCode) : _initialized = true;
+
+  /// The day whose "Read now" was tapped, until the app opens its mushaf.
+  final ValueNotifier<int?> readRequest = ValueNotifier(null);
 
   bool _initialized = false;
   void Function(int dayNumber)? _onMarkCompleted;
@@ -120,12 +138,16 @@ class NotificationService {
         ?.createNotificationChannel(androidChannel);
   }
 
-  /// Reminders no longer show a "Mark as completed" button; this only serves
-  /// notifications posted by an older build that are still in the shade.
-  /// A tap while the app process is alive. Exactly one
-  /// writer persists the change: the app's notifier when it is registered,
-  /// otherwise the standalone storage path.
+  /// A tap that opens the app. Only "Read now" goes further than that.
+  ///
+  /// "Mark as completed" is on notifications posted by an older build that
+  /// are still in the shade. Exactly one writer persists it: the app's
+  /// notifier when it is registered, otherwise the standalone storage path.
   Future<void> _handleForegroundResponse(NotificationResponse response) async {
+    if (response.actionId == readActionId) {
+      readRequest.value = int.tryParse(response.payload ?? '');
+      return;
+    }
     if (response.actionId != markCompletedActionId) return;
     final day = int.tryParse(response.payload ?? '');
     if (day == null) return;
@@ -268,7 +290,7 @@ class NotificationService {
     if (languageCode != null) _languageCode = languageCode;
     if (!_initialized) await initialize();
 
-    await cancelAll();
+    await _plugin.cancelAll();
 
     final now = tz.TZDateTime.now(tz.local);
     final plan = ReminderPlanner.plan(
@@ -301,25 +323,11 @@ class NotificationService {
             (p) => p.dayNumber == day,
             orElse: () => schedule[(day - 1).clamp(0, schedule.length - 1)],
           );
-          final range =
-              copy.isArabic ? portion.rangeDisplayAr : portion.rangeDisplay;
-          final isFollowUp = reminder.kind == ReminderKind.followUp;
-          await _scheduleZonedNotification(
+          await _scheduleDayReminder(
             id: reminder.id,
-            title: isFollowUp ? copy.followUpTitle : copy.portionTitle,
-            body: isFollowUp
-                ? copy.followUpBody(
-                    day,
-                    range,
-                    from: portion.startPage,
-                    to: portion.endPage,
-                    pagesLeft: portion.pagesLeft,
-                    nextPage: portion.nextPage,
-                  )
-                : copy.portionBody(day, range,
-                    from: portion.startPage, to: portion.endPage),
-            scheduledDate: scheduledDate,
-            payload: day.toString(),
+            portion: portion,
+            isFollowUp: reminder.kind == ReminderKind.followUp,
+            when: scheduledDate,
           );
         case ReminderKind.habit:
           await _scheduleZonedNotification(
@@ -331,6 +339,80 @@ class NotificationService {
           );
       }
     }
+
+    await _restoreSnoozed(
+      now: now,
+      startDate: startDate,
+      schedule: schedule,
+      completedDays: completedDays,
+      plan: plan,
+    );
+  }
+
+  /// Puts back the reminder asked for with "Remind in an hour", with the day
+  /// as it is now, or forgets it once it has no use.
+  Future<void> _restoreSnoozed({
+    required DateTime now,
+    required DateTime startDate,
+    required List<DefaultPortionData> schedule,
+    required Set<int> completedDays,
+    required List<PlannedReminder> plan,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    // It is written from the background, which this copy doesn't see.
+    await prefs.reload();
+    final raw = prefs.getString(_snoozedKey);
+    if (raw == null) return;
+    final snoozed = SnoozedReminder.decode(raw);
+    final portion = schedule
+        .where((p) => p.dayNumber == snoozed?.dayNumber)
+        .firstOrNull;
+    if (snoozed == null ||
+        portion == null ||
+        !snoozed.stillNeeded(
+          now: now,
+          startDate: startDate,
+          completedDays: completedDays,
+          plan: plan,
+        )) {
+      await prefs.remove(_snoozedKey);
+      return;
+    }
+    await _scheduleDayReminder(
+      id: snoozed.id,
+      portion: portion,
+      isFollowUp: snoozed.isFollowUp,
+      when: tz.TZDateTime.from(snoozed.when, tz.UTC),
+    );
+  }
+
+  Future<void> _scheduleDayReminder({
+    required int id,
+    required DefaultPortionData portion,
+    required bool isFollowUp,
+    required tz.TZDateTime when,
+  }) {
+    final copy = _copy;
+    final day = portion.dayNumber;
+    final range = copy.isArabic ? portion.rangeDisplayAr : portion.rangeDisplay;
+    return _scheduleZonedNotification(
+      id: id,
+      title: isFollowUp ? copy.followUpTitle : copy.portionTitle,
+      body: isFollowUp
+          ? copy.followUpBody(
+              day,
+              range,
+              from: portion.startPage,
+              to: portion.endPage,
+              pagesLeft: portion.pagesLeft,
+              nextPage: portion.nextPage,
+            )
+          : copy.portionBody(day, range,
+              from: portion.startPage, to: portion.endPage),
+      scheduledDate: when,
+      payload: day.toString(),
+      withActions: true,
+    );
   }
 
   /// Schedules the short Ramadan messages (see [RamadanMessage]). Call it after
@@ -368,8 +450,9 @@ class NotificationService {
     required String body,
     required tz.TZDateTime scheduledDate,
     String? payload,
+    bool withActions = false,
   }) async {
-    final details = _buildNotificationDetails();
+    final details = _buildNotificationDetails(withActions: withActions);
     final canExact = await canScheduleExact();
     final scheduleMode = canExact
         ? AndroidScheduleMode.exactAllowWhileIdle
@@ -436,6 +519,50 @@ class NotificationService {
   Future<void> cancelAll() async {
     if (!_initialized) await initialize();
     await _plugin.cancelAll();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_snoozedKey);
+  }
+
+  /// "Remind in an hour": posts the reminder [id] again later, without opening
+  /// the app. Nothing to do once its day is finished.
+  static Future<void> remindLaterInBackground(int id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final storage = StorageService(prefs);
+      await storage.reloadFromDisk();
+      final raw = storage.getActiveChallengeJson();
+      if (raw == null || raw.isEmpty) return;
+      final challenge = ChallengeModel.fromJson(
+          jsonDecode(raw) as Map<String, dynamic>);
+
+      final snoozed = SnoozedReminder(
+        id: id,
+        when: DateTime.now().add(SnoozedReminder.delay),
+        startDate: challenge.startDate,
+      );
+      final portion = challenge.portions
+          .where((p) => p.dayNumber == snoozed.dayNumber)
+          .firstOrNull;
+      if (portion == null || portion.isCompleted) return;
+
+      final service = NotificationService._background(storage.languageCode);
+      // One at a time: putting off a second reminder replaces the first.
+      final before = SnoozedReminder.decode(prefs.getString(_snoozedKey));
+      await prefs.setString(_snoozedKey, snoozed.encode());
+      if (before != null &&
+          before.id != id &&
+          before.when.isAfter(DateTime.now())) {
+        await service._plugin.cancel(before.id);
+      }
+      await service._scheduleDayReminder(
+        id: id,
+        portion: portion.reminderData,
+        isFollowUp: snoozed.isFollowUp,
+        when: tz.TZDateTime.from(snoozed.when, tz.UTC),
+      );
+    } catch (_) {
+      // Best-effort, like every reminder.
+    }
   }
 
   /// Marks a day completed directly in storage. Used when the notification
@@ -517,9 +644,10 @@ class NotificationService {
 
   // ── Private helpers ─────────────────────────────────────────────────────────
 
-  /// Reminders carry no action buttons: reading is marked done in the app
-  /// (or from the home-screen widget). Tapping a reminder opens the app.
-  NotificationDetails _buildNotificationDetails() {
+  /// Tapping a reminder opens the app. A day's reminder also has two buttons:
+  /// read it now in the mushaf, or be reminded in an hour. Reading is marked
+  /// done in the app (or from the home-screen widget), never from here.
+  NotificationDetails _buildNotificationDetails({bool withActions = false}) {
     final copy = _copy;
     return NotificationDetails(
       android: AndroidNotificationDetails(
@@ -533,6 +661,16 @@ class NotificationService {
         enableVibration: true,
         visibility: NotificationVisibility.public,
         category: AndroidNotificationCategory.reminder,
+        actions: withActions
+            ? [
+                AndroidNotificationAction(
+                  readActionId,
+                  copy.readAction,
+                  showsUserInterface: true,
+                ),
+                AndroidNotificationAction(laterActionId, copy.laterAction),
+              ]
+            : null,
       ),
       iOS: const DarwinNotificationDetails(sound: 'default'),
     );

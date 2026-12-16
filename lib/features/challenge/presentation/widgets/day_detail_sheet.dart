@@ -98,9 +98,9 @@ class DayDetailSheet extends StatelessWidget {
     final isToday = portion.dayNumber == currentDayNumber;
     final isMissed = portion.dayNumber < currentDayNumber && !isCompleted;
 
-    return SingleChildScrollView(
+    final content = SingleChildScrollView(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,61 +209,76 @@ class DayDetailSheet extends StatelessWidget {
                 ),
               ),
             ],
-
-            // Action button (today, late check-in, or undo if completed)
-            if (isToday && !isCompleted && canMarkToday) ...[
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    onToggleCompletion();
-                  },
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: Text(LocaleKeys.home.mark_as_completed.tr()),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
-              ),
-            ] else if (isMissed && allowLateCheckIn) ...[
-              const SizedBox(height: 16),
-              Text(
-                LocaleKeys.day_detail.late_check_in_hint.tr(),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    onToggleCompletion();
-                  },
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: Text(LocaleKeys.day_detail.late_check_in.tr()),
-                ),
-              ),
-            ] else if (isCompleted && allowUndo) ...[
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    onToggleCompletion();
-                  },
-                  icon: const Icon(Icons.undo_rounded, size: 16),
-                  label: Text(LocaleKeys.home.undo.tr()),
-                ),
-              ),
-            ],
           ],
         ),
       ),
+    );
+
+    // The day's one action (today, late check-in, or undo if completed) stays
+    // in place under the scrolling content, always in reach.
+    final action = <Widget>[
+      if (isToday && !isCompleted && canMarkToday) ...[
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              onToggleCompletion();
+            },
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: Text(LocaleKeys.home.mark_as_completed.tr()),
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+        ),
+      ] else if (isMissed && allowLateCheckIn) ...[
+        Text(
+          LocaleKeys.day_detail.late_check_in_hint.tr(),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              onToggleCompletion();
+            },
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: Text(LocaleKeys.day_detail.late_check_in.tr()),
+          ),
+        ),
+      ] else if (isCompleted && allowUndo) ...[
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              onToggleCompletion();
+            },
+            icon: const Icon(Icons.undo_rounded, size: 16),
+            label: Text(LocaleKeys.home.undo.tr()),
+          ),
+        ),
+      ],
+    ];
+    if (action.isEmpty) return content;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: content),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 4, 22, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: action,
+          ),
+        ),
+      ],
     );
   }
 

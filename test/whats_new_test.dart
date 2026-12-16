@@ -43,7 +43,7 @@ void main() {
   testWidgets('someone who updated sees it once, then never again', (tester) async {
     final (storage, _) = await open(tester, established: true);
     expect(find.text("What's new"), findsOneWidget);
-    expect(find.text('Read your portion in the mushaf'), findsOneWidget);
+    expect(find.text('“Read now” on your reminder'), findsOneWidget);
     expect(storage.lastSeenVersion, FeedbackService.version);
 
     await tester.tap(find.byKey(const ValueKey('whats_new_ok')));

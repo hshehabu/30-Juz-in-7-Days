@@ -22,6 +22,62 @@ class PlannedReminder {
   String toString() => 'PlannedReminder($id, $kind, day: $dayNumber, $when)';
 }
 
+/// A day's reminder put off with "Remind in an hour". Kept in storage, because
+/// the app replaces every scheduled reminder each time it opens.
+class SnoozedReminder {
+  static const Duration delay = Duration(hours: 1);
+
+  /// The id of the reminder put off, so finishing the day cancels this too.
+  final int id;
+  final DateTime when;
+
+  /// The khatmah's first day: a later khatmah must not inherit it.
+  final DateTime startDate;
+
+  const SnoozedReminder({
+    required this.id,
+    required this.when,
+    required this.startDate,
+  });
+
+  bool get isFollowUp => id > ReminderPlanner.followUpIdOffset;
+  int get dayNumber =>
+      isFollowUp ? id - ReminderPlanner.followUpIdOffset : id;
+
+  /// Whether it still has to ring: not in the past, the same khatmah, its day
+  /// unfinished, and no newer reminder planned in its place.
+  bool stillNeeded({
+    required DateTime now,
+    required DateTime startDate,
+    required Set<int> completedDays,
+    required Iterable<PlannedReminder> plan,
+  }) =>
+      when.isAfter(now) &&
+      _date(startDate) == _date(this.startDate) &&
+      !completedDays.contains(dayNumber) &&
+      !plan.any((r) => r.id == id);
+
+  String encode() =>
+      '$id|${when.millisecondsSinceEpoch}|${_date(startDate)}';
+
+  static SnoozedReminder? decode(String? raw) {
+    final parts = raw?.split('|');
+    if (parts == null || parts.length != 3) return null;
+    final id = int.tryParse(parts[0]);
+    final when = int.tryParse(parts[1]);
+    final start = DateTime.tryParse(parts[2]);
+    if (id == null || when == null || start == null) return null;
+    return SnoozedReminder(
+      id: id,
+      when: DateTime.fromMillisecondsSinceEpoch(when),
+      startDate: start,
+    );
+  }
+
+  static String _date(DateTime d) =>
+      DateTime(d.year, d.month, d.day).toIso8601String();
+}
+
 /// Pure scheduling rules shared by the notification scheduler and the UI
 /// countdown, so "next reminder" always matches what is actually scheduled.
 class ReminderPlanner {

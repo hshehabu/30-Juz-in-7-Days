@@ -408,7 +408,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
       await notificationService.scheduleChallengeReminders(
         startDate: challenge.startDate,
         reminderTime: storageService.reminderTime,
-        schedule: _portionsToScheduleData(challenge.portions),
+        schedule: [for (final p in challenge.portions) p.reminderData],
         completedDays: completedDays,
         followUpTime: storageService.isFollowUpEnabled
             ? storageService.followUpTime
@@ -434,25 +434,6 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     } catch (_) {
       // Best-effort notification scheduling
     }
-  }
-
-  List<DefaultPortionData> _portionsToScheduleData(List<DayPortion> portions) {
-    return portions.map((p) {
-      return DefaultPortionData(
-        dayNumber: p.dayNumber,
-        startSurah: p.startSurah,
-        endSurah: p.endSurah,
-        startSurahAr: p.startSurahAr,
-        endSurahAr: p.endSurahAr,
-        surahCount: p.surahCount,
-        startSurahIndex: p.startSurahNumber,
-        endSurahIndex: p.endSurahNumber,
-        pagesLeft: !p.isCompleted && p.pagesReadHere > 0 ? p.pagesLeft : null,
-        fromPage: p.startPage,
-        toPage: p.endPage,
-        nextPage: p.continueFromPage,
-      );
-    }).toList();
   }
 
   @override

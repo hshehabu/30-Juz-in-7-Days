@@ -39,10 +39,9 @@ class WhatsNewSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final isAr = AppLanguage.isArabic(context);
     final items = [
-      (Icons.auto_stories_rounded, LocaleKeys.whats_new.mushaf.tr(), LocaleKeys.whats_new.mushaf_sub.tr()),
-      (Icons.search_rounded, LocaleKeys.whats_new.search.tr(), null),
-      (Icons.flag_rounded, LocaleKeys.whats_new.juz.tr(), null),
-      (Icons.waves_rounded, LocaleKeys.whats_new.smooth.tr(), null),
+      (Icons.notifications_rounded, LocaleKeys.whats_new.reminder.tr(), LocaleKeys.whats_new.reminder_sub.tr()),
+      (Icons.format_list_bulleted_rounded, LocaleKeys.whats_new.index.tr(), null),
+      (Icons.check_rounded, LocaleKeys.whats_new.button.tr(), null),
     ];
 
     return SafeArea(

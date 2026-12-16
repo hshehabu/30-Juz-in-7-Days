@@ -61,6 +61,44 @@ void main() {
     expect(toggled, isTrue);
   });
 
+  testWidgets('The button stays above a three-button navigation bar',
+      (tester) async {
+    const bar = 48.0;
+    tester.view.physicalSize = const Size(400, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: bar);
+    tester.view.viewPadding = const FakeViewPadding(bottom: bar);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      wrapWithLocalization(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => DayDetailSheet.show(
+              context,
+              portion: testPortionDay1,
+              portionDate: DateTime.now(),
+              currentDayNumber: 1,
+              onToggleCompletion: () {},
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    final button = find.ancestor(
+      of: find.text('Mark as Completed'),
+      matching: find.byWidgetPredicate((w) => w is ElevatedButton),
+    );
+    // In view as the sheet opens, without scrolling.
+    expect(button.hitTestable(), findsOneWidget);
+    expect(tester.getRect(button).bottom, lessThanOrEqualTo(640 - bar));
+  });
+
   testWidgets(
       'Upcoming day portion has no "Mark as Completed" button rendered',
       (tester) async {

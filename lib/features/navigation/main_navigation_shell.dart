@@ -9,6 +9,8 @@ import 'floating_nav_bar.dart';
 import '../updates/whats_new_sheet.dart';
 import '../challenge/presentation/pages/home_page.dart';
 import '../challenge/presentation/pages/progress_page.dart';
+import '../challenge/presentation/widgets/portion_actions.dart';
+import '../mushaf/presentation/mushaf_reader_page.dart';
 import '../onboarding/presentation/pages/onboarding_flow_page.dart';
 import '../settings/presentation/pages/settings_page.dart';
 
@@ -33,8 +35,12 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
   late final Animation<double> _tabCurve =
       CurvedAnimation(parent: _tabIn, curve: Curves.easeOutCubic);
 
+  /// A reminder's "Read now", kept to stop listening.
+  ValueNotifier<int?>? _readRequest;
+
   @override
   void dispose() {
+    _readRequest?.removeListener(_openRequested);
     _tabIn.dispose();
     super.dispose();
   }
@@ -68,7 +74,34 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
         if (mounted) _startTour();
       });
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _afterFirstFrame());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _listenForReadNow();
+      _afterFirstFrame();
+    });
+  }
+
+  void _listenForReadNow() {
+    if (!mounted) return;
+    try {
+      _readRequest = ref.read(notificationServiceProvider).readRequest
+        ..addListener(_openRequested);
+    } catch (_) {} // No notifications (tests).
+    _openRequested();
+  }
+
+  /// Opens the mushaf on the day whose reminder said "Read now".
+  void _openRequested() {
+    final day = _readRequest?.value;
+    if (day == null || !mounted) return;
+    _readRequest!.value = null;
+    final portions = ref.read(challengeStateProvider).challenge?.portions;
+    if (portions == null || !portions.any((p) => p.dayNumber == day)) return;
+    _showTab(0);
+    MushafReaderPage.open(
+      context,
+      dayNumber: day,
+      onFinish: () => PortionActions.markCompleted(context, ref, day),
+    );
   }
 
   /// A new version on Play, and what this one brings.

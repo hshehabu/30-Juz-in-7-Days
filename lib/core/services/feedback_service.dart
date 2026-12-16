@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 /// and needs no internet permission.
 abstract final class FeedbackService {
   /// Told to the page with a report. A test keeps it equal to pubspec.yaml.
-  static const version = '2.0.1';
+  static const version = '2.0.2';
 
   static Uri page(String languageCode) => Uri.https(
         'basmah-org.vercel.app',

@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../data/mushaf.dart';
 import 'kashida.dart';
@@ -27,19 +27,37 @@ abstract final class MushafFonts {
 
 /// One Madani mushaf page: 15 lines that fill the width, like the print.
 /// Laid out once per size and drawn by one [CustomPainter].
-class MushafPageView extends StatelessWidget {
+class MushafPageView extends StatefulWidget {
   const MushafPageView({super.key, required this.mushaf, required this.pageNumber});
 
   final Mushaf mushaf;
   final int pageNumber;
+
+  /// Sizes the font for the whole mushaf from a few ordinary pages. Call once
+  /// before the first page is drawn.
+  static void measure(Mushaf mushaf) => _FontScale.measure([for (final n in const [50, 150, 300, 450, 580]) mushaf.page(n)]);
+
+  @override
+  State<MushafPageView> createState() => _MushafPageViewState();
+}
+
+class _MushafPageViewState extends State<MushafPageView> {
+  Timer? _ahead;
+
+  @override
+  void dispose() {
+    _ahead?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.biggest;
-        final layout = _LayoutCache.get(pageNumber, size) ??
-            _LayoutCache.put(pageNumber, size, _PageLayout(mushaf.page(pageNumber), size));
+        final page = widget.pageNumber;
+        final layout = _LayoutCache.get(page, size) ??
+            _LayoutCache.put(page, size, _PageLayout(widget.mushaf.page(page), size));
         _prepareNeighbours(size);
         return Semantics(
           label: layout.semanticsLabel,
@@ -49,20 +67,26 @@ class MushafPageView extends StatelessWidget {
     );
   }
 
-  /// Lays out the next and previous pages while the phone is idle, so a swipe
-  /// only draws pages that are already prepared.
+  /// Lays out the next and previous pages once the page rests, one at a time,
+  /// so a swipe only draws pages that are already prepared.
+  ///
+  /// Not an idle task of the scheduler: those are retried without a pause for
+  /// as long as anything animates, and the finish button's ring never stops.
   void _prepareNeighbours(Size size) {
-    for (final n in [pageNumber + 1, pageNumber - 1]) {
-      if (n < 1 || n > Mushaf.pageCount || _LayoutCache.contains(n, size)) continue;
-      SchedulerBinding.instance.scheduleTask(() {
-        if (!_LayoutCache.contains(n, size)) _LayoutCache.put(n, size, _PageLayout(mushaf.page(n), size));
-      }, Priority.idle);
-    }
+    _ahead?.cancel();
+    final next = [widget.pageNumber + 1, widget.pageNumber - 1]
+        .where((n) => n >= 1 && n <= Mushaf.pageCount && !_LayoutCache.contains(n, size))
+        .firstOrNull;
+    if (next == null) return;
+    _ahead = Timer(const Duration(milliseconds: 60), () {
+      if (!mounted) return;
+      final moving = Scrollable.maybeOf(context)?.position.isScrollingNotifier.value ?? false;
+      if (!moving && !_LayoutCache.contains(next, size)) {
+        _LayoutCache.put(next, size, _PageLayout(widget.mushaf.page(next), size));
+      }
+      _prepareNeighbours(size);
+    });
   }
-
-  /// Sizes the font for the whole mushaf from a few ordinary pages. Call once
-  /// before the first page is drawn.
-  static void measure(Mushaf mushaf) => _FontScale.measure([for (final n in const [50, 150, 300, 450, 580]) mushaf.page(n)]);
 }
 
 /// Recently laid-out pages: the page on screen, its neighbours, a few visited.

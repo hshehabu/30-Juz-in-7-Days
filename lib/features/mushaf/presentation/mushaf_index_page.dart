@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
@@ -10,6 +9,8 @@ import '../../../core/constants/quran_data.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/localization/locale_keys.g.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/soft_ui.dart';
+import '../data/mushaf.dart';
 import '../data/mushaf_search.dart';
 import 'mushaf_page_view.dart';
 
@@ -25,7 +26,7 @@ int juzAt(int page) {
 /// Surahs, juz and search on one light page that drops in from the top.
 /// Returns the page to open, or null.
 class MushafIndexPage extends ConsumerStatefulWidget {
-  const MushafIndexPage({super.key, required this.page, this.search = false});
+  const MushafIndexPage({super.key, required this.page, this.search = false, this.juz = false});
 
   /// The page being read: its surah and juz are marked.
   final int page;
@@ -33,12 +34,15 @@ class MushafIndexPage extends ConsumerStatefulWidget {
   /// Opens with the keyboard up.
   final bool search;
 
-  static Future<int?> open(BuildContext context, {required int page, bool search = false}) {
+  /// Opens on the juz picker.
+  final bool juz;
+
+  static Future<int?> open(BuildContext context, {required int page, bool search = false, bool juz = false}) {
     return Navigator.of(context).push<int>(
       PageRouteBuilder<int>(
         transitionDuration: const Duration(milliseconds: 320),
         reverseTransitionDuration: const Duration(milliseconds: 220),
-        pageBuilder: (_, _, _) => MushafIndexPage(page: page, search: search),
+        pageBuilder: (_, _, _) => MushafIndexPage(page: page, search: search, juz: juz),
         transitionsBuilder: (_, animation, _, child) {
           final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
           return FadeTransition(
@@ -61,7 +65,7 @@ class _MushafIndexPageState extends ConsumerState<MushafIndexPage> {
   final _query = TextEditingController();
   Timer? _debounce;
   String _text = '';
-  bool _juz = false;
+  late bool _juz = widget.juz;
 
   @override
   void dispose() {
@@ -82,13 +86,13 @@ class _MushafIndexPageState extends ConsumerState<MushafIndexPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: MushafColors.paper,
+      backgroundColor: AppColors.paper,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 20, 4),
               child: Row(
                 children: [
                   IconButton(
@@ -109,14 +113,16 @@ class _MushafIndexPageState extends ConsumerState<MushafIndexPage> {
                         key: const ValueKey('index'),
                         children: [
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                             child: _Tabs(juz: _juz, onChanged: (v) => setState(() => _juz = v)),
                           ),
                           Expanded(
                             child: AnimatedSwitcher(
                               duration: const Duration(milliseconds: 220),
+                              layoutBuilder: (child, leaving) =>
+                                  Stack(alignment: Alignment.topCenter, children: [...leaving, ?child]),
                               child: _juz
-                                  ? _JuzGrid(key: const ValueKey('juz'), current: juzAt(widget.page), onTap: _go)
+                                  ? _JuzPicker(key: const ValueKey('juz'), current: juzAt(widget.page), onTap: _go)
                                   : _SurahList(
                                       key: const ValueKey('surahs'),
                                       current: QuranData.surahAtTopOf(widget.page).number,
@@ -145,6 +151,8 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Every state needs the pill: the theme's own borders win otherwise.
+    final pill = OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none);
     return TextField(
       key: const ValueKey('mushaf_search_field'),
       controller: controller,
@@ -170,7 +178,9 @@ class _SearchField extends StatelessWidget {
         fillColor: AppColors.controlSurface,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+        border: pill,
+        enabledBorder: pill,
+        focusedBorder: pill,
       ),
     );
   }
@@ -237,7 +247,18 @@ class _Tabs extends StatelessWidget {
   }
 }
 
-const double _rowHeight = 64;
+/// Row height, following the reader's font size.
+double _rowHeight(BuildContext context) => 54 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5);
+double _labelHeight(BuildContext context) => 42 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5);
+
+/// The surahs, grouped under the juz each one starts in.
+final List<(int, List<SurahInfo>)> _surahsByJuz = () {
+  final groups = <int, List<SurahInfo>>{};
+  for (final surah in QuranData.surahs) {
+    groups.putIfAbsent(juzAt(surah.startPage), () => []).add(surah);
+  }
+  return [for (final entry in groups.entries) (entry.key, entry.value)];
+}();
 
 class _SurahList extends StatefulWidget {
   const _SurahList({super.key, required this.current, required this.onTap});
@@ -255,12 +276,27 @@ class _SurahListState extends State<_SurahList> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // The surah being read sits a little below the top.
-    _scroll ??= ScrollController(
-      initialScrollOffset: ((widget.current - 1) * _rowHeight - MediaQuery.sizeOf(context).height * 0.25)
-          .clamp(0.0, double.infinity),
-    );
+    _scroll ??= ScrollController(initialScrollOffset: _currentOffset());
   }
+
+  /// The surah being read sits a little below the top.
+  double _currentOffset() {
+    final row = _rowHeight(context);
+    var y = 0.0;
+    for (final (_, surahs) in _surahsByJuz) {
+      y += _labelHeight(context);
+      final at = surahs.indexWhere((s) => s.number == widget.current);
+      if (at >= 0) {
+        y += at * row;
+        break;
+      }
+      y += _groupHeight(surahs.length, row);
+    }
+    return (y - MediaQuery.sizeOf(context).height * 0.2).clamp(0.0, double.infinity);
+  }
+
+  /// Rows, the dividers between them and the box's border.
+  static double _groupHeight(int count, double row) => count * row + (count - 1) + 2;
 
   @override
   void dispose() {
@@ -270,17 +306,38 @@ class _SurahListState extends State<_SurahList> {
 
   @override
   Widget build(BuildContext context) {
+    final row = _rowHeight(context);
+    final label = _labelHeight(context);
     return ListView.builder(
       controller: _scroll,
-      padding: EdgeInsets.fromLTRB(8, 0, 8, MediaQuery.paddingOf(context).bottom + 16),
-      itemExtent: _rowHeight,
-      itemCount: QuranData.surahs.length,
+      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.paddingOf(context).bottom + 20),
+      itemCount: _surahsByJuz.length,
+      itemExtentBuilder: (i, _) =>
+          i >= _surahsByJuz.length ? null : label + _groupHeight(_surahsByJuz[i].$2.length, row),
       itemBuilder: (context, i) {
-        final surah = QuranData.surahs[i];
-        return _SurahRow(
-          surah: surah,
-          selected: surah.number == widget.current,
-          onTap: () => widget.onTap(surah.startPage),
+        final (juz, surahs) = _surahsByJuz[i];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: label,
+              child: Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: GroupLabel(LocaleKeys.mushaf.juz.tr(args: ['$juz'])),
+              ),
+            ),
+            SoftGroup(
+              dividerIndent: 62,
+              children: [
+                for (final surah in surahs)
+                  _SurahRow(
+                    surah: surah,
+                    selected: surah.number == widget.current,
+                    onTap: () => widget.onTap(surah.startPage),
+                  ),
+              ],
+            ),
+          ],
         );
       },
     );
@@ -296,65 +353,42 @@ class _SurahRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isAr = AppLanguage.isArabic(context);
-    return Material(
-      color: selected ? AppColors.softTint : Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: selected ? AppColors.ink : AppColors.softMark,
-                ),
-                child: Text(
-                  '${surah.number}',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: selected ? AppColors.paper : AppColors.secondaryText,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      surah.name(isAr),
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? AppColors.softTint : Colors.transparent,
+        child: InkWell(
+          key: ValueKey('surah_${surah.number}'),
+          onTap: onTap,
+          child: SizedBox(
+            height: _rowHeight(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  RoundMark(text: '${surah.number}', filled: selected),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      surah.name(AppLanguage.isArabic(context)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.signalBlack,
+                      ),
                     ),
-                    Text(
-                      LocaleKeys.common.page_number.tr(args: ['${surah.startPage}']),
-                      style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    LocaleKeys.common.page_number.tr(args: ['${surah.startPage}']),
+                    style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                  ),
+                ],
               ),
-              // The surah's name in mushaf calligraphy.
-              Text(
-                'surah${surah.number.toString().padLeft(3, '0')}',
-                textDirection: TextDirection.rtl,
-                style: const TextStyle(
-                  fontFamily: MushafFonts.surahNames,
-                  fontSize: 30,
-                  height: 1,
-                  color: MushafColors.ink,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -362,60 +396,105 @@ class _SurahRow extends StatelessWidget {
   }
 }
 
-class _JuzGrid extends StatelessWidget {
-  const _JuzGrid({super.key, required this.current, required this.onTap});
+/// All thirty juz on one soft card, no scrolling: each with the surah it
+/// opens in.
+class _JuzPicker extends StatelessWidget {
+  const _JuzPicker({super.key, required this.current, required this.onTap});
 
   final int current;
   final ValueChanged<int> onTap;
 
+  static const _columns = 5;
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isAr = AppLanguage.isArabic(context);
-    // The juz being read in view: a row is a third of the width, less gaps.
-    final row = (MediaQuery.sizeOf(context).width - 32 - 20) / 3 / 1.25 + 10;
-    return GridView.builder(
-      controller: ScrollController(initialScrollOffset: math.max(0, ((current - 1) ~/ 3 - 1) * row)),
-      padding: EdgeInsets.fromLTRB(16, 4, 16, MediaQuery.paddingOf(context).bottom + 16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 1.25,
-      ),
-      itemCount: KhatmahPlan.totalJuz,
-      itemBuilder: (context, i) {
-        final juz = i + 1;
-        final page = KhatmahPlan.juzStartPage(juz);
-        final selected = juz == current;
-        final ink = selected ? AppColors.paper : AppColors.signalBlack;
-        return Material(
-          color: selected ? AppColors.ink : AppColors.controlSurface,
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => onTap(page),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(20, 4, 20, MediaQuery.paddingOf(context).bottom + 20),
+      child: SoftCard(
+        gradient: true,
+        padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+        child: Column(
+          children: [
+            for (var first = 1; first <= KhatmahPlan.totalJuz; first += _columns)
+              Row(
                 children: [
-                  Text('$juz', style: theme.textTheme.headlineSmall?.copyWith(color: ink, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text(
-                    QuranData.surahAtTopOf(page).name(isAr),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: selected ? AppColors.paper.withValues(alpha: 0.85) : AppColors.textMuted,
+                  for (var juz = first; juz < first + _columns; juz++)
+                    Expanded(
+                      child: _JuzMark(juz: juz, selected: juz == current, onTap: onTap),
                     ),
-                  ),
                 ],
               ),
-            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _JuzMark extends StatelessWidget {
+  const _JuzMark({required this.juz, required this.selected, required this.onTap});
+
+  final int juz;
+  final bool selected;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = KhatmahPlan.juzStartPage(juz);
+    final surah = QuranData.surahAtTopOf(page).name(AppLanguage.isArabic(context));
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${LocaleKeys.mushaf.juz.tr(args: ['$juz'])}, $surah',
+      excludeSemantics: true,
+      child: InkWell(
+        key: ValueKey('mushaf_juz_$juz'),
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => onTap(page),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+          child: Column(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected ? AppColors.dustyGreenDark : AppColors.paper,
+                ),
+                child: Text(
+                  '$juz',
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : AppColors.signalBlack,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              // Long names shrink rather than lose their end, in a line of one
+              // height so the marks stay level.
+              SizedBox(
+                height: MediaQuery.textScalerOf(context).scale(17),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    surah,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? AppColors.dustyGreenDark : AppColors.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -429,7 +508,6 @@ class _Results extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final isAr = AppLanguage.isArabic(context);
     final search = ref.watch(mushafSearchProvider).valueOrNull;
     if (search == null) {
       return const Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)));
@@ -445,70 +523,86 @@ class _Results extends ConsumerWidget {
         ),
       );
     }
-    final header = theme.textTheme.labelSmall?.copyWith(
-      color: AppColors.textMuted,
-      letterSpacing: 0.6,
-      fontWeight: FontWeight.w600,
-    );
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(8, 8, 8, MediaQuery.paddingOf(context).bottom + 16),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.paddingOf(context).bottom + 20),
       children: [
-        for (final surah in found.surahs)
-          SizedBox(
-            height: _rowHeight,
-            child: _SurahRow(surah: surah, selected: false, onTap: () => onTap(surah.startPage)),
+        if (found.surahs.isNotEmpty)
+          SoftGroup(
+            dividerIndent: 62,
+            children: [
+              for (final surah in found.surahs)
+                _SurahRow(surah: surah, selected: false, onTap: () => onTap(surah.startPage)),
+            ],
           ),
         if (found.ayahs.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 14, 10, 6),
-            child: Text(
-              (found.more ? LocaleKeys.mushaf.ayahs_more : LocaleKeys.mushaf.ayahs_found)
-                  .tr(args: ['${found.ayahs.length}']),
-              style: header,
-            ),
+          if (found.surahs.isNotEmpty) const SizedBox(height: 22),
+          GroupLabel(
+            (found.more ? LocaleKeys.mushaf.ayahs_more : LocaleKeys.mushaf.ayahs_found)
+                .tr(args: ['${found.ayahs.length}']),
           ),
-          for (final ayah in found.ayahs)
-            InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => onTap(ayah.page),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          '${QuranData.surah(ayah.surah).name(isAr)} ${ayah.number}',
-                          style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const Spacer(),
-                        Text(
-                          LocaleKeys.common.page_number.tr(args: ['${ayah.page}']),
-                          style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      ayah.text,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(
-                        fontFamily: MushafFonts.hafs,
-                        fontSize: 21,
-                        height: 1.7,
-                        color: MushafColors.ink,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          SoftGroup(
+            children: [
+              for (final ayah in found.ayahs)
+                _AyahRow(ayah: ayah, onTap: () => onTap(ayah.page)),
+            ],
+          ),
         ],
       ],
+    );
+  }
+}
+
+class _AyahRow extends StatelessWidget {
+  const _AyahRow({required this.ayah, required this.onTap});
+
+  final MushafAyah ayah;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${QuranData.surah(ayah.surah).name(AppLanguage.isArabic(context))} ${ayah.number}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.dustyGreenDark),
+                    ),
+                  ),
+                  Text(
+                    LocaleKeys.common.page_number.tr(args: ['${ayah.page}']),
+                    style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                ayah.text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textDirection: TextDirection.rtl,
+                style: const TextStyle(
+                  fontFamily: MushafFonts.hafs,
+                  fontSize: 21,
+                  height: 1.7,
+                  color: MushafColors.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

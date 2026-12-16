@@ -211,6 +211,23 @@ class DayPortion {
     return (pagesReadHere / pageCount).clamp(0.0, 1.0);
   }
 
+  /// What a reminder about this day says: its pages, and once started, what
+  /// is left of it.
+  DefaultPortionData get reminderData => DefaultPortionData(
+        dayNumber: dayNumber,
+        startSurah: startSurah,
+        endSurah: endSurah,
+        startSurahAr: startSurahAr,
+        endSurahAr: endSurahAr,
+        surahCount: surahCount,
+        startSurahIndex: startSurahNumber,
+        endSurahIndex: endSurahNumber,
+        pagesLeft: !isCompleted && pagesReadHere > 0 ? pagesLeft : null,
+        fromPage: startPage,
+        toPage: endPage,
+        nextPage: continueFromPage,
+      );
+
   /// First unread page, i.e. where to continue. Null when nothing has been
   /// started yet or everything is read.
   int? get continueFromPage {

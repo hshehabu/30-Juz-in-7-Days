@@ -14,6 +14,8 @@ class NotificationCopy {
   final String habitBody;
   final String completionTitle;
   final String completionBody;
+  final String readAction;
+  final String laterAction;
   final String channelName;
   final String channelDescription;
 
@@ -28,6 +30,8 @@ class NotificationCopy {
     required this.habitBody,
     required this.completionTitle,
     required this.completionBody,
+    required this.readAction,
+    required this.laterAction,
     required this.channelName,
     required this.channelDescription,
   });
@@ -45,6 +49,8 @@ class NotificationCopy {
     habitBody: '«The most beloved deeds to Allah are the most consistent, even if small.» (al-Bukhari 6464)',
     completionTitle: 'Alhamdulillah',
     completionBody: 'You have completed the whole Qur\'an. May Allah accept it from you.',
+    readAction: 'Read now',
+    laterAction: 'Remind in an hour',
     channelName: 'Khatmah reminders',
     channelDescription: 'A reminder with each day\'s portion',
   );
@@ -60,6 +66,8 @@ class NotificationCopy {
     habitBody: '«أحبّ الأعمال إلى الله أدومها وإن قلّ» (البخاري 6464)',
     completionTitle: 'الحمد لله',
     completionBody: 'أتممت ختم القرآن كاملًا، تقبّل الله منك.',
+    readAction: 'اقرأ الآن',
+    laterAction: 'ذكّرني بعد ساعة',
     channelName: 'تذكيرات الختمة',
     channelDescription: 'تذكير بورد كل يوم',
   );

@@ -15,6 +15,7 @@ import 'package:thirty_juz_in_7_days/features/mushaf/data/mushaf.dart';
 import 'package:thirty_juz_in_7_days/features/mushaf/data/mushaf_search.dart';
 import 'package:thirty_juz_in_7_days/features/mushaf/presentation/kashida.dart';
 import 'package:thirty_juz_in_7_days/features/mushaf/presentation/mushaf_reader_page.dart';
+import 'package:thirty_juz_in_7_days/features/navigation/main_navigation_shell.dart';
 import 'package:thirty_juz_in_7_days/features/mushaf/presentation/read_in_mushaf_tile.dart';
 import 'test_helper.dart';
 
@@ -102,7 +103,7 @@ void main() {
   group('Reading a day in the mushaf', () {
     late ProviderContainer container;
 
-    Future<void> pumpReader(WidgetTester tester, {int startJuz = 1}) async {
+    Future<void> pumpReader(WidgetTester tester, {int startJuz = 1, Widget? home}) async {
       // The challenge loads on real time: created and awaited inside runAsync.
       await tester.runAsync(() async {
         SharedPreferences.setMockInitialValues({});
@@ -127,10 +128,16 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: wrapWithLocalization(const MushafReaderPage(dayNumber: 1)),
+          child: wrapWithLocalization(home ?? const MushafReaderPage(dayNumber: 1)),
         ),
       );
       await tester.pumpAndSettle();
+    }
+
+    void phone(WidgetTester tester) {
+      tester.view.physicalSize = const Size(400, 850);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
     }
 
     int? bookmark() => container.read(challengeStateProvider).challenge!.portions.first.bookmarkPage;
@@ -142,6 +149,63 @@ void main() {
       expect(find.textContaining('Page 302'), findsOneWidget);
       expect(find.text('Page 1 of 30'), findsOneWidget);
       expect(bookmark(), isNull);
+    });
+
+    testWidgets('a reminder\'s "Read now" opens its day, once', (tester) async {
+      phone(tester);
+      await pumpReader(tester, startJuz: 16, home: const MainNavigationShell());
+      expect(find.byType(MushafReaderPage), findsNothing);
+      final request = container.read(notificationServiceProvider).readRequest;
+      request.value = 1;
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Page 302'), findsOneWidget);
+      expect(request.value, isNull);
+      // Tapped again while reading: still the one page, left as it was.
+      request.value = 1;
+      await tester.pumpAndSettle();
+      expect(find.byType(MushafReaderPage, skipOffstage: false), findsOneWidget);
+      // Closing it lands on Today, and it opens again after that.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(MushafReaderPage), findsNothing);
+      request.value = 1;
+      await tester.pumpAndSettle();
+      expect(find.byType(MushafReaderPage), findsOneWidget);
+      // A day this khatmah doesn't have only opens the app.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      request.value = 99;
+      await tester.pumpAndSettle();
+      expect(find.byType(MushafReaderPage), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a tap on the slider\'s handle picks a juz', (tester) async {
+      phone(tester);
+      await pumpReader(tester, startJuz: 16);
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('mushaf_slider')), matching: find.text('Juz 16')));
+      await tester.pumpAndSettle();
+      // All thirty are there at once, the one being read marked.
+      for (final juz in [1, 16, 30]) {
+        expect(find.byKey(ValueKey('mushaf_juz_$juz')).hitTestable(), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const ValueKey('mushaf_juz_5')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Page 82'), findsOneWidget);
+      expect(bookmark(), isNull);
+    });
+
+    testWidgets('the index opens at the surah being read', (tester) async {
+      await pumpReader(tester, startJuz: 16);
+      await tester.tap(find.byTooltip('Index'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // Page 302 is in Al-Kahf.
+      final row = find.byKey(const ValueKey('surah_18'));
+      expect(row.hitTestable(), findsOneWidget);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Page 293'), findsOneWidget);
     });
   });
 

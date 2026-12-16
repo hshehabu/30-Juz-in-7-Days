@@ -474,11 +474,10 @@
   },
   "whats_new": {
     "title": "What's new",
-    "mushaf": "Read your portion in the mushaf",
-    "mushaf_sub": "Inside the app, opening where you stopped",
-    "search": "Search, index and a juz slider",
-    "juz": "Start from the juz you've reached",
-    "smooth": "Smoother, softer navigation",
+    "reminder": "“Read now” on your reminder",
+    "reminder_sub": "Or have it remind you in an hour",
+    "index": "A clearer surah index and juz list",
+    "button": "“Mark as completed” always in view",
     "ok": "Got it"
   }
 }

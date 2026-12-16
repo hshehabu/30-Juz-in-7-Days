@@ -34,10 +34,22 @@ class MushafReaderPage extends ConsumerStatefulWidget {
   /// where its undo toast can be seen.
   final VoidCallback? onFinish;
 
-  /// Opens with a soft fade and a slight rise.
-  static Future<void> open(BuildContext context, {required int dayNumber, VoidCallback? onFinish}) {
-    return Navigator.of(context).push(
+  /// The day the reader is open on, if it is.
+  static int? _openDay;
+
+  static String _routeName(int day) => 'mushaf_day_$day';
+
+  /// Opens with a soft fade and a slight rise. If the reader is already open
+  /// on this day, it comes back to it as it was left.
+  static Future<void> open(BuildContext context, {required int dayNumber, VoidCallback? onFinish}) async {
+    final name = _routeName(dayNumber);
+    if (_openDay == dayNumber) {
+      Navigator.of(context).popUntil((route) => route.settings.name == name || route.isFirst);
+      return;
+    }
+    await Navigator.of(context).push(
       PageRouteBuilder<void>(
+        settings: RouteSettings(name: name),
         transitionDuration: const Duration(milliseconds: 360),
         reverseTransitionDuration: const Duration(milliseconds: 260),
         pageBuilder: (_, _, _) => MushafReaderPage(dayNumber: dayNumber, onFinish: onFinish),
@@ -103,6 +115,7 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> {
   @override
   void initState() {
     super.initState();
+    MushafReaderPage._openDay = widget.dayNumber;
     final portion = _saved;
     _page = portion == null ? 1 : resumePage(portion);
     // The bars greet the reader, then step aside for the page.
@@ -113,6 +126,7 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> {
 
   @override
   void dispose() {
+    if (MushafReaderPage._openDay == widget.dayNumber) MushafReaderPage._openDay = null;
     _hideBars?.cancel();
     _toastTimer?.cancel();
     _flushBookmark();
@@ -178,9 +192,9 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> {
     }
   }
 
-  Future<void> _openIndex({bool search = false}) async {
+  Future<void> _openIndex({bool search = false, bool juz = false}) async {
     _hideBars?.cancel();
-    final target = await MushafIndexPage.open(context, page: _page, search: search);
+    final target = await MushafIndexPage.open(context, page: _page, search: search, juz: juz);
     if (target != null && mounted) _goTo(target);
   }
 
@@ -306,6 +320,7 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> {
                           today: open ? portion.pageRange : null,
                           onScrub: _onScrub,
                           onEnd: _onScrubEnd,
+                          onPickJuz: () => _openIndex(juz: true),
                         ),
                       ],
                     ),
@@ -614,13 +629,14 @@ class _BackPill extends StatelessWidget {
 
 /// The whole mushaf on one line, right to left, with a tick at each juz and
 /// today's pages tinted. Slide to see where you'd land; let go to go there.
-class _JuzSlider extends StatelessWidget {
+class _JuzSlider extends StatefulWidget {
   const _JuzSlider({
     required this.page,
     required this.scrub,
     required this.today,
     required this.onScrub,
     required this.onEnd,
+    required this.onPickJuz,
   });
 
   final int page;
@@ -629,46 +645,115 @@ class _JuzSlider extends StatelessWidget {
   final ValueChanged<int> onScrub;
   final VoidCallback onEnd;
 
-  static const _pad = 22.0;
+  /// A tap on the handle: all thirty juz to choose from.
+  final VoidCallback onPickJuz;
+
+  @override
+  State<_JuzSlider> createState() => _JuzSliderState();
+}
+
+class _JuzSliderState extends State<_JuzSlider> {
+  static const _handle = Size(72, 30);
+
+  /// Room for the handle to stay whole on the first and last page.
+  static const _pad = 54.0;
+
+  /// The finger went down on the handle and hasn't moved yet.
+  bool _onHandle = false;
+
+  /// From the finger to the handle's middle, so grabbing its edge doesn't
+  /// jump pages.
+  double _grab = 0;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 44,
+      height: 46,
       child: LayoutBuilder(
         builder: (context, box) {
           final width = box.maxWidth;
+          final span = width - _pad * 2;
           int pageAt(double dx) {
-            final t = ((width - _pad - dx) / (width - _pad * 2)).clamp(0.0, 1.0);
+            final t = ((width - _pad - dx) / span).clamp(0.0, 1.0);
             return 1 + (t * (Mushaf.pageCount - 1)).round();
           }
 
-          final shown = scrub ?? page;
-          final x = width - _pad - (shown - 1) / (Mushaf.pageCount - 1) * (width - _pad * 2);
+          final active = widget.scrub != null;
+          final shown = widget.scrub ?? widget.page;
+          final x = width - _pad - (shown - 1) / (Mushaf.pageCount - 1) * span;
+          bool touches(double dx) => (dx - x).abs() <= _handle.width / 2 + 6;
           return GestureDetector(
             key: const ValueKey('mushaf_slider'),
             behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (d) => onScrub(pageAt(d.localPosition.dx)),
-            onHorizontalDragUpdate: (d) => onScrub(pageAt(d.localPosition.dx)),
-            onHorizontalDragEnd: (_) => onEnd(),
-            onHorizontalDragCancel: onEnd,
-            onTapDown: (d) => onScrub(pageAt(d.localPosition.dx)),
-            onTapUp: (_) => onEnd(),
-            onTapCancel: onEnd,
+            onHorizontalDragStart: (d) {
+              final dx = d.localPosition.dx;
+              _onHandle = false;
+              _grab = touches(dx) ? x - dx : 0;
+              widget.onScrub(pageAt(dx + _grab));
+            },
+            onHorizontalDragUpdate: (d) => widget.onScrub(pageAt(d.localPosition.dx + _grab)),
+            onHorizontalDragEnd: (_) => widget.onEnd(),
+            onHorizontalDragCancel: () {
+              if (!_onHandle) widget.onEnd();
+            },
+            onTapDown: (d) {
+              final dx = d.localPosition.dx;
+              _onHandle = touches(dx);
+              if (!_onHandle) widget.onScrub(pageAt(dx));
+            },
+            onTapUp: (_) => _onHandle ? widget.onPickJuz() : widget.onEnd(),
+            onTapCancel: () {
+              if (!_onHandle) widget.onEnd();
+            },
             child: Stack(
               clipBehavior: Clip.none,
               children: [
                 Positioned.fill(
-                  child: CustomPaint(
-                    painter: _SliderPainter(x: x, juz: juzAt(shown), today: today, active: scrub != null, pad: _pad),
+                  child: CustomPaint(painter: _TrackPainter(x: x, today: widget.today, active: active, pad: _pad)),
+                ),
+                Positioned(
+                  left: x - _handle.width / 2,
+                  top: (46 - _handle.height) / 2,
+                  width: _handle.width,
+                  height: _handle.height,
+                  child: AnimatedScale(
+                    scale: active ? 1.08 : 1,
+                    duration: const Duration(milliseconds: 160),
+                    curve: Curves.easeOutCubic,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.dustyGreen,
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(color: AppColors.paper, width: 2, strokeAlign: BorderSide.strokeAlignOutside),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              LocaleKeys.mushaf.juz.tr(args: ['${juzAt(shown)}']),
+                              maxLines: 1,
+                              textScaler: TextScaler.noScaling,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                if (scrub != null)
+                if (active)
                   Positioned(
                     left: (x - 60).clamp(0.0, width - 120),
                     width: 120,
-                    bottom: 34,
-                    child: _Bubble(page: scrub!),
+                    bottom: 42,
+                    child: _Bubble(page: widget.scrub!),
                   ),
               ],
             ),
@@ -679,13 +764,12 @@ class _JuzSlider extends StatelessWidget {
   }
 }
 
-class _SliderPainter extends CustomPainter {
-  _SliderPainter({required this.x, required this.juz, required this.today, required this.active, required this.pad});
+/// The whole mushaf as one soft bar, right to left: filled up to the page
+/// shown, today's portion a little deeper.
+class _TrackPainter extends CustomPainter {
+  _TrackPainter({required this.x, required this.today, required this.active, required this.pad});
 
   final double x;
-
-  /// Shown on the handle.
-  final int juz;
   final PageRange? today;
   final bool active;
   final double pad;
@@ -695,53 +779,38 @@ class _SliderPainter extends CustomPainter {
     final y = size.height / 2;
     final span = size.width - pad * 2;
     double at(num page) => size.width - pad - (page - 1) / (Mushaf.pageCount - 1) * span;
-
-    canvas.drawLine(
-      Offset(pad, y),
-      Offset(size.width - pad, y),
+    void bar(double from, double to, Color color) => canvas.drawLine(
+      Offset(from, y),
+      Offset(to, y),
       Paint()
-        ..color = AppColors.mistGray
-        ..strokeWidth = 3
+        ..color = color
+        ..strokeWidth = 6
         ..strokeCap = StrokeCap.round,
     );
-    final tick = Paint()
-      ..color = AppColors.secondaryBorder
-      ..strokeWidth = 1;
-    for (var juz = 2; juz <= KhatmahPlan.totalJuz; juz++) {
-      final tx = at(KhatmahPlan.juzStartPage(juz));
-      canvas.drawLine(Offset(tx, y - 3), Offset(tx, y + 3), tick);
-    }
+
+    const edge = 24.0;
+    bar(edge, size.width - edge, AppColors.secondaryNeutral);
+    bar(x, size.width - edge, AppColors.secondaryBorder);
     final range = today;
     if (range != null) {
-      canvas.drawLine(
-        Offset(at(range.start), y),
-        Offset(at(range.end), y),
-        Paint()
-          ..color = MushafColors.gold.withValues(alpha: 0.55)
-          ..strokeWidth = 4
-          ..strokeCap = StrokeCap.round,
+      // The first and last pages reach the bar's own ends.
+      bar(
+        range.start == 1 ? size.width - edge : at(range.start),
+        range.end == Mushaf.pageCount ? edge : at(range.end),
+        AppColors.dustyGreenLight,
       );
     }
-    // The handle: a small pill with the juz number on it.
-    final label = TextPainter(
-      text: TextSpan(
-        text: '$juz',
-        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700, height: 1),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final grow = active ? 1.15 : 1.0;
-    final pill = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(x, y), width: math.max(30.0, label.width + 16) * grow, height: 22 * grow),
-      const Radius.circular(12),
-    );
-    canvas.drawRRect(pill.inflate(2), Paint()..color = AppColors.paper);
-    canvas.drawRRect(pill, Paint()..color = AppColors.ink);
-    label.paint(canvas, Offset(x - label.width / 2, y - label.height / 2));
+    // While sliding, where each juz begins.
+    if (active) {
+      final dot = Paint()..color = AppColors.paper;
+      for (var juz = 2; juz <= KhatmahPlan.totalJuz; juz++) {
+        canvas.drawCircle(Offset(at(KhatmahPlan.juzStartPage(juz)), y), 1.3, dot);
+      }
+    }
   }
 
   @override
-  bool shouldRepaint(_SliderPainter old) => old.x != x || old.juz != juz || old.active != active || old.today != today;
+  bool shouldRepaint(_TrackPainter old) => old.x != x || old.active != active || old.today != today;
 }
 
 /// Where the slider would land: juz, page and surah.

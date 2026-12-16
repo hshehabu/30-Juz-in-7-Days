@@ -14,7 +14,7 @@
 - **Pages to go:** "84 pages left today · ~2h 6m" with a progress bar on today's card, "312 of 603 pages read" on the home progress card, and the follow-up reminder says "Pages left: N".
 - **Wording:** English and Arabic texts rewritten to be direct; generic headings removed so cards open with the hadith; correct Arabic number agreement for day counts.
 - **Long khatmahs in the UI:** the home and Journey day strips show a 7-day window around today; the widget does the same and shows fewer segments for 3–6 day khatmahs.
-- **Reminders:** no "Mark as completed" button on notifications.
+- **Reminders:** a day's reminder has two buttons. "Read now" opens the mushaf on that day, where the reader stopped. "Remind in an hour" posts it again an hour later without opening the app, unless the day gets finished first. Reading is marked done in the app or from the widget, not from the notification.
 - **UI fixes:** floating light bottom bar with content scrolling behind it; the "This day only" badge no longer gets cut off; fixed a crash when closing the custom-length and paste-backup dialogs.
 
 
@@ -223,8 +223,8 @@ The Journey experience is divided into two distinct mental models:
 - **Clean Production Channel (`khatmah_reminders_v5`)**:
   - Initialized with `Importance.max`, heads-up banner display, sound, vibration, wake-lock, and `AudioAttributesUsage.alarm`.
 - **Interactive Background Notification Action**:
-  - Every reminder notification includes a *"Mark as completed"* button.
-  - Executes directly in a headless background isolate via `ActionBroadcastReceiver`, updates local storage, and invokes the kill switch.
+  - Every day's reminder includes *"Read now"* and *"Remind in an hour"*.
+  - "Remind in an hour" runs in a headless background isolate via `ActionBroadcastReceiver`. It is kept in storage, because every scheduled reminder is replaced each time the app opens.
 - **Kill Switch**: Marking today's portion completed immediately cancels today's scheduled alarm.
 - **Zero Test Buttons in UI**: Completely removed all temporary debug buttons ("Test Now", "Test in 5s") from the user-facing interface for a 100% production-ready experience.
 
@@ -329,7 +329,7 @@ The Journey experience is divided into two distinct mental models:
 ### 6.2. Background Receivers
 - **`ScheduledNotificationReceiver`**: Dispatches exact alarms fired by Android `AlarmManager`.
 - **`ScheduledNotificationBootReceiver`**: Re-registers scheduled alarms after device reboot (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `QUICKBOOT_POWERON`).
-- **`ActionBroadcastReceiver`**: Executes the background *"Mark as completed"* action button without launching the app UI.
+- **`ActionBroadcastReceiver`**: Executes the background *"Remind in an hour"* action button without launching the app UI.
 
 ### 6.3. Notification Channel Specification
 - **Channel ID**: `khatmah_reminders_v5`
