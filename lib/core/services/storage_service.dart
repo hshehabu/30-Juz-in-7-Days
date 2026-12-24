@@ -26,6 +26,7 @@ class StorageService {
   static const String _keyFollowUpMinute = 'follow_up_minute';
   static const String _keyLanguageCode = 'app_language_code';
   static const String _keyAutoContinue = 'auto_continue_khatmah';
+  static const String _keyThemeMode = 'theme_mode';
   static const String _keyReadingPlanParts = 'reading_plan_parts';
   static const String _keyLastBackupAt = 'last_backup_at';
   // In-memory cache for fast, synchronous access
@@ -286,6 +287,12 @@ class StorageService {
     return _prefs.setInt(_keyReadingPlanParts, parts);
   }
 
+  /// Look of the app: 'system' (follow the phone), 'light' or 'dark'.
+  String get themeMode => _prefs.getString(_keyThemeMode) ?? 'system';
+
+  Future<bool> setThemeMode(String mode) =>
+      _prefs.setString(_keyThemeMode, mode);
+
   /// Automatically begin the next 7-day khatmah once one is completed.
   bool get isAutoContinueEnabled =>
       _prefs.getBool(_keyAutoContinue) ?? false;
@@ -293,6 +300,28 @@ class StorageService {
   Future<bool> setAutoContinueEnabled(bool enabled) {
     return _prefs.setBool(_keyAutoContinue, enabled);
   }
+
+  /// Al-Kahf as a sitting of its own every Friday, and in a new khatmah, on a
+  /// Friday whenever its days allow.
+  bool get isKahfOnFridays => _prefs.getBool('kahf_on_fridays') ?? false;
+
+  Future<bool> setKahfOnFridays(bool enabled) => _prefs.setBool('kahf_on_fridays', enabled);
+
+  /// This Friday's reading of Al-Kahf (see KahfFriday), as JSON.
+  String? get kahfFridayJson => _prefs.getString('kahf_friday');
+
+  Future<bool> setKahfFridayJson(String json) => _prefs.setString('kahf_friday', json);
+
+  /// Whether the mushaf has said that an ayah can be held.
+  bool get isHoldHintSeen => _prefs.getBool('hold_hint_seen') ?? false;
+
+  Future<bool> setHoldHintSeen() => _prefs.setBool('hold_hint_seen', true);
+
+  /// Finding the page of a paper mushaf with the camera, from "Where did you
+  /// stop?".
+  bool get isScanEnabled => _prefs.getBool('scan_enabled') ?? true;
+
+  Future<bool> setScanEnabled(bool enabled) => _prefs.setBool('scan_enabled', enabled);
 
   // ───────────────────────────────────────────────────────────────────────────
   // ONBOARDING
@@ -380,6 +409,8 @@ class StorageService {
         'followUpMinute': followUpTime.minute,
         'autoContinue': isAutoContinueEnabled,
         'readingPlanParts': readingPlanParts,
+        'kahfOnFridays': isKahfOnFridays,
+        'scanEnabled': isScanEnabled,
       },
       'series': khatmahSeriesJson == null ? null : jsonDecode(khatmahSeriesJson!),
     });
@@ -439,6 +470,12 @@ class StorageService {
         }
         if (settings['readingPlanParts'] is int) {
           await setReadingPlanParts(settings['readingPlanParts'] as int);
+        }
+        if (settings['kahfOnFridays'] is bool) {
+          await setKahfOnFridays(settings['kahfOnFridays'] as bool);
+        }
+        if (settings['scanEnabled'] is bool) {
+          await setScanEnabled(settings['scanEnabled'] as bool);
         }
       }
       // A backup without a series (older, or a single khatmah) clears it.

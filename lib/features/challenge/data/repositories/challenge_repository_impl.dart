@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/khatmah_constants.dart';
 import '../../../../core/constants/khatmah_plan.dart';
@@ -33,22 +34,16 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     // They must remain as missed historical records (isCompleted: false, completedAt: null).
     bool needsSanitize = false;
     final sanitizedPortions = challenge.portions.map((p) {
-      if (challenge.rescheduledToDay(p) != null &&
-          (p.isCompleted || p.completedAt != null)) {
+      if (challenge.rescheduledToDay(p) != null && (p.isCompleted || p.completedAt != null)) {
         needsSanitize = true;
-        return p.copyWith(
-          isCompleted: false,
-          clearCompletedAt: true,
-        );
+        return p.copyWith(isCompleted: false, clearCompletedAt: true);
       }
       return p;
     }).toList();
 
     if (needsSanitize) {
       final updatedChallenge = _withDerivedCompletion(
-        ChallengeModel.fromEntity(challenge).copyWithModel(
-          portions: sanitizedPortions,
-        ),
+        ChallengeModel.fromEntity(challenge).copyWithModel(portions: sanitizedPortions),
       );
       await localDataSource.saveActiveChallenge(updatedChallenge);
       return updatedChallenge;
@@ -70,8 +65,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     final result = <Challenge>[];
     for (final raw in storageService.getHistoryJsonList()) {
       try {
-        result.add(
-            ChallengeModel.fromJson(jsonDecode(raw) as Map<String, dynamic>));
+        result.add(ChallengeModel.fromJson(jsonDecode(raw) as Map<String, dynamic>));
       } catch (_) {}
     }
     _historyCache = List.unmodifiable(result);
@@ -91,20 +85,22 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     required TimeOfDay reminderTime,
     int totalDays = 7,
     int startJuz = 1,
+    bool kahfOnFriday = false,
   }) async {
     final fromJuz = startJuz.clamp(1, KhatmahPlan.totalJuz);
     // Never more days than pages left to read.
-    final days = KhatmahPlan.clampDays(totalDays)
-        .clamp(1, KhatmahPlan.maxDaysFrom(fromJuz));
+    final days = KhatmahPlan.clampDays(totalDays).clamp(1, KhatmahPlan.maxDaysFrom(fromJuz));
     final start = AppDateUtils.dateOnly(startDate);
     final end = DateTime(start.year, start.month, start.day + days - 1);
 
     final planParts = storageService.readingPlanParts;
     final partsCount = planParts > 0 ? planParts : DayPortion.defaultPartsCount;
-    final slots = KhatmahPlan.slots(days, fromJuz: fromJuz);
+    final kahfDay = kahfOnFriday ? KhatmahPlan.kahfDayFor(days: days, start: start, fromJuz: fromJuz) : null;
+    final usual = KhatmahPlan.slots(days, fromJuz: fromJuz);
+    final slots = KhatmahPlan.slots(days, fromJuz: fromJuz, kahfDay: kahfDay);
     final portions = [
       for (var i = 0; i < slots.length; i++)
-        if (days == KhatmahConstants.totalDays && fromJuz == 1)
+        if (days == KhatmahConstants.totalDays && fromJuz == 1 && listEquals(slots, usual))
           // Keep the traditional surah names for the seven-part division.
           DayPortion(
             dayNumber: i + 1,
@@ -118,11 +114,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
             partsCount: partsCount,
           )
         else
-          DayPortion.forRange(
-            dayNumber: i + 1,
-            range: slots[i],
-            partsCount: partsCount,
-          ),
+          DayPortion.forRange(dayNumber: i + 1, range: slots[i], partsCount: partsCount),
     ];
 
     final challenge = ChallengeModel(
@@ -136,6 +128,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
       createdAt: DateTime.now(),
       totalDays: days,
       startJuz: fromJuz,
+      kahfDay: kahfDay,
     );
 
     await localDataSource.saveActiveChallenge(challenge);
@@ -158,10 +151,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     final now = DateTime.now();
     final updatedPortions = current.portions.map((p) {
       if (p.dayNumber == dayNumber && !p.isCompleted) {
-        return p.copyWith(
-          isCompleted: true,
-          completedAt: now,
-        );
+        return p.copyWith(isCompleted: true, completedAt: now);
       }
       return p;
     }).toList();
@@ -219,18 +209,13 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     final updatedPortions = current.portions.map((p) {
       if (p.dayNumber == dayNumber) {
         final count = p.parts.length;
-        final cleaned = readParts
-            .where((i) => i >= 0 && i < count)
-            .toSet()
-            .toList()
-          ..sort();
+        final cleaned = readParts.where((i) => i >= 0 && i < count).toSet().toList()..sort();
         return p.copyWith(readParts: cleaned);
       }
       return p;
     }).toList();
 
-    final updatedChallenge =
-        current.copyWithModel(portions: updatedPortions);
+    final updatedChallenge = current.copyWithModel(portions: updatedPortions);
     await localDataSource.saveActiveChallenge(updatedChallenge);
     // The follow-up reminder mentions the pages left.
     await _scheduleFor(updatedChallenge);
@@ -248,8 +233,28 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
         for (final p in current.portions)
           if (p.dayNumber == dayNumber && !p.isCompleted)
             page == null
-                ? p.copyWith(clearBookmark: true)
-                : p.copyWith(bookmarkPage: page.clamp(p.startPage, p.endPage))
+                ? p.copyWith(clearBookmark: true, clearStop: true)
+                : p.copyWith(bookmarkPage: page.clamp(p.startPage, p.endPage), clearStop: true)
+          else
+            p,
+      ],
+    );
+    await localDataSource.saveActiveChallenge(updatedChallenge);
+    await _scheduleFor(updatedChallenge);
+    return updatedChallenge;
+  }
+
+  @override
+  Future<Challenge> updateStop(int dayNumber, {required int ayah, required int page, required bool lastOnPage}) async {
+    final current = await localDataSource.getActiveChallenge();
+    if (current == null) {
+      throw StateError('No active challenge found');
+    }
+    final updatedChallenge = current.copyWithModel(
+      portions: [
+        for (final p in current.portions)
+          if (p.dayNumber == dayNumber && !p.isCompleted)
+            stoppedAt(p, ayah: ayah, page: page, lastOnPage: lastOnPage)
           else
             p,
       ],
@@ -269,10 +274,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     // days keep the plan they were read with (and their ticks), and days
     // given their own split keep it.
     final updated = current.copyWithModel(
-      portions: current.portions
-          .map((p) =>
-              p.isCompleted || p.partsCustom ? p : p.withPartsCount(parts))
-          .toList(),
+      portions: current.portions.map((p) => p.isCompleted || p.partsCustom ? p : p.withPartsCount(parts)).toList(),
     );
     await localDataSource.saveActiveChallenge(updated);
     return updated;
@@ -308,9 +310,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
       throw StateError('No active challenge found');
     }
 
-    final updatedChallenge = _withDerivedCompletion(
-      current.copyWithModel(portions: updatedPortions),
-    );
+    final updatedChallenge = _withDerivedCompletion(current.copyWithModel(portions: updatedPortions));
 
     await localDataSource.saveActiveChallenge(updatedChallenge);
     await _scheduleFor(updatedChallenge);
@@ -327,8 +327,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
 
     // Keep the previous attempt in history if any reading was recorded,
     // so restarting never silently erases the user's past effort.
-    final hasProgress = current.portions
-        .any((p) => p.isCompleted || p.readParts.isNotEmpty);
+    final hasProgress = current.portions.any((p) => p.isCompleted || p.readParts.isNotEmpty);
     if (hasProgress) {
       await localDataSource.archiveCompletedChallenge(current);
     }
@@ -339,6 +338,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
       reminderTime: current.reminderTime,
       totalDays: current.totalDays,
       startJuz: current.startJuz,
+      kahfOnFriday: current.kahfDay != null || storageService.isKahfOnFridays,
     );
   }
 
@@ -352,10 +352,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
   }
 
   @override
-  Future<void> updateReminderSettings({
-    required bool enabled,
-    required TimeOfDay reminderTime,
-  }) async {
+  Future<void> updateReminderSettings({required bool enabled, required TimeOfDay reminderTime}) async {
     await storageService.setReminderEnabled(enabled);
     await storageService.setReminderTime(reminderTime);
 
@@ -372,10 +369,7 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
   }
 
   @override
-  Future<void> updateFollowUpSettings({
-    required bool enabled,
-    required TimeOfDay followUpTime,
-  }) async {
+  Future<void> updateFollowUpSettings({required bool enabled, required TimeOfDay followUpTime}) async {
     await storageService.setFollowUpEnabled(enabled);
     await storageService.setFollowUpTime(followUpTime);
     await refreshReminders();
@@ -401,18 +395,13 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
         await notificationService.cancelAll();
         return;
       }
-      final completedDays = challenge.portions
-          .where((p) => p.isCompleted)
-          .map((p) => p.dayNumber)
-          .toSet();
+      final completedDays = challenge.portions.where((p) => p.isCompleted).map((p) => p.dayNumber).toSet();
       await notificationService.scheduleChallengeReminders(
         startDate: challenge.startDate,
         reminderTime: storageService.reminderTime,
         schedule: [for (final p in challenge.portions) p.reminderData],
         completedDays: completedDays,
-        followUpTime: storageService.isFollowUpEnabled
-            ? storageService.followUpTime
-            : null,
+        followUpTime: storageService.isFollowUpEnabled ? storageService.followUpTime : null,
         languageCode: storageService.languageCode,
       );
     } catch (_) {

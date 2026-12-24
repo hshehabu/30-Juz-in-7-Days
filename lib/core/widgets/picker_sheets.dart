@@ -126,7 +126,7 @@ class _TimeSheetState extends State<_TimeSheet> {
           borderRadius: BorderRadius.circular(AppColors.listRadius),
         ),
         child: CupertinoTheme(
-          data: const CupertinoThemeData(
+          data: CupertinoThemeData(
             textTheme: CupertinoTextThemeData(
               dateTimePickerTextStyle: TextStyle(
                 fontSize: 22,

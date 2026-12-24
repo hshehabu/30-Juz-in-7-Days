@@ -44,7 +44,10 @@ class KhatmahPlan {
 
   static const int totalJuz = 30;
 
-  static final Map<(int, int), List<PageRange>> _cache = {};
+  static final Map<(int, int, int?), List<PageRange>> _cache = {};
+
+  /// The pages of Surah Al-Kahf.
+  static final PageRange kahf = PageRange(QuranData.startPageOf(18), QuranData.endPageOf(18));
 
   static int clampDays(int days) => days.clamp(minDays, maxDays);
 
@@ -59,15 +62,96 @@ class KhatmahPlan {
   /// The daily page ranges ("slots") of a [days]-day khatmah, in order.
   ///
   /// [fromJuz] above 1 continues a khatmah begun before the app: the plan
-  /// covers only that juz to the end of the mushaf.
-  static List<PageRange> slots(int days, {int fromJuz = 1}) {
+  /// covers only that juz to the end of the mushaf. [kahfDay] is the day
+  /// (from 1) that holds all of Al-Kahf (see [kahfDayFor]).
+  static List<PageRange> slots(int days, {int fromJuz = 1, int? kahfDay}) {
     final juz = fromJuz.clamp(1, totalJuz);
     var n = days < 1 ? defaultDays : days;
     if (n > pagesFrom(juz)) n = pagesFrom(juz);
     return _cache.putIfAbsent(
-      (n, juz),
-      () => List.unmodifiable(_build(n, juz)),
+      (n, juz, kahfDay),
+      () {
+        final base = _build(n, juz);
+        return List.unmodifiable(
+          kahfDay == null ? base : _withKahf(base, kahfDay) ?? base,
+        );
+      },
     );
+  }
+
+  /// How much longer than usual a day may get to bring Al-Kahf to a Friday.
+  static const double _kahfStretch = 1.35;
+
+  /// The day (from 1) of a [days]-day khatmah starting on [start] that is a
+  /// Friday and can hold all of Al-Kahf, with the other days shared out
+  /// around it; null when no Friday is close enough to Al-Kahf's place.
+  static int? kahfDayFor({
+    required int days,
+    required DateTime start,
+    int fromJuz = 1,
+  }) {
+    final base = slots(days, fromJuz: fromJuz);
+    final usual = base.fold(0, (sum, r) => sum + r.pageCount) / base.length;
+    int? best;
+    var least = _kahfStretch;
+    for (var day = 1; day <= base.length; day++) {
+      final date = DateTime(start.year, start.month, start.day + day - 1);
+      if (date.weekday != DateTime.friday) continue;
+      if (base[day - 1].contains(kahf)) return day;
+      final plan = _withKahf(base, day);
+      if (plan == null) continue;
+      final stretch = _longest(plan) / usual;
+      if (stretch <= least) {
+        least = stretch;
+        best = day;
+      }
+    }
+    return best;
+  }
+
+  static int _longest(List<PageRange> plan) =>
+      plan.fold(0, (most, r) => r.pageCount > most ? r.pageCount : most);
+
+  /// [base] shared out again so that [day] holds all of Al-Kahf, keeping the
+  /// longest day as short as possible; null when that cannot be done.
+  static List<PageRange>? _withKahf(List<PageRange> base, int day) {
+    final i = day - 1, n = base.length;
+    if (i < 0 || i >= n) return null;
+    if (base[i].contains(kahf)) return base;
+    final first = base.first.start, last = base.last.end;
+    List<PageRange>? best;
+    for (final parts in [
+      // Al-Kahf ends its day, begins it, or is all of it.
+      [_spread(first, kahf.end, day), _spread(kahf.end + 1, last, n - day)],
+      [_spread(first, kahf.start - 1, i), _spread(kahf.start, last, n - i)],
+      [
+        _spread(first, kahf.start - 1, i),
+        [kahf],
+        _spread(kahf.end + 1, last, n - day),
+      ],
+    ]) {
+      if (parts.contains(null)) continue;
+      final plan = [for (final part in parts) ...part!];
+      if (!plan[i].contains(kahf)) continue;
+      if (best == null || _longest(plan) < _longest(best)) best = plan;
+    }
+    return best;
+  }
+
+  /// Pages [from]..[to] over [days] days, as evenly as they go; null when
+  /// there are fewer pages than days, or pages but no days.
+  static List<PageRange>? _spread(int from, int to, int days) {
+    final pages = to - from + 1;
+    if (days == 0 && pages == 0) return const [];
+    if (days <= 0 || pages < days) return null;
+    final ranges = <PageRange>[];
+    var cursor = from;
+    for (var left = days; left > 0; left--) {
+      final size = ((to - cursor + 1) / left).round();
+      ranges.add(PageRange(cursor, cursor + size - 1));
+      cursor += size;
+    }
+    return ranges;
   }
 
   static List<PageRange> _build(int days, int fromJuz) {
@@ -123,8 +207,9 @@ class KhatmahPlan {
     int days,
     Iterable<PageRange> read, {
     int fromJuz = 1,
+    int? kahfDay,
   }) {
-    final plan = slots(days, fromJuz: fromJuz);
+    final plan = slots(days, fromJuz: fromJuz, kahfDay: kahfDay);
     return coveredSlots(plan, read).length >= plan.length;
   }
 

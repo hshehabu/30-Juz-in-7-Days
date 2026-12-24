@@ -38,10 +38,18 @@ class DayPortion {
   /// Page reached inside this portion ("I stopped at page N"), if set.
   final int? bookmarkPage;
 
+  /// The exact ayah the reader stopped at (surah * 1000 + ayah), and its
+  /// page. The bookmark still counts whole pages: a page counts as read
+  /// only once its last ayah is.
+  final int? stopAyah;
+  final int? stopPage;
+
   const DayPortion({
     this.fromPage,
     this.toPage,
     this.bookmarkPage,
+    this.stopAyah,
+    this.stopPage,
     required this.dayNumber,
     required this.startSurah,
     required this.endSurah,
@@ -81,11 +89,8 @@ class DayPortion {
   }
 
   /// "Al-Baqarah → Aal-Imran", or just "Al-Baqarah" inside one surah.
-  String get rangeDisplay =>
-      startSurah == endSurah ? startSurah : '$startSurah → $endSurah';
-  String get rangeDisplayAr => startSurahAr == endSurahAr
-      ? startSurahAr
-      : '$startSurahAr ← $endSurahAr';
+  String get rangeDisplay => startSurah == endSurah ? startSurah : '$startSurah → $endSurah';
+  String get rangeDisplayAr => startSurahAr == endSurahAr ? startSurahAr : '$startSurahAr ← $endSurahAr';
 
   /// First surah number (1..114) of this portion.
   int get startSurahNumber {
@@ -102,9 +107,7 @@ class DayPortion {
     if (toPage != null) return QuranData.surahAtPage(toPage!).number;
     final idx = KhatmahConstants.getBlockIndexByEndSurah(endSurah);
     if (idx != -1) return KhatmahConstants.traditionalSchedule[idx].endSurahIndex;
-    return KhatmahConstants
-        .traditionalSchedule[(dayNumber - 1).clamp(0, KhatmahConstants.totalDays - 1)]
-        .endSurahIndex;
+    return KhatmahConstants.traditionalSchedule[(dayNumber - 1).clamp(0, KhatmahConstants.totalDays - 1)].endSurahIndex;
   }
 
   /// All surah numbers in reading order.
@@ -127,11 +130,11 @@ class DayPortion {
 
   /// The day split into [partsCount] roughly equal page ranges.
   List<ReadingSitting> get parts => QuranData.splitPages(
-        startPage,
-        endPage,
-        count: partsCount < 1 ? defaultPartsCount : partsCount,
-        firstSurah: QuranData.surah(startSurahNumber),
-      );
+    startPage,
+    endPage,
+    count: partsCount < 1 ? defaultPartsCount : partsCount,
+    firstSurah: QuranData.surah(startSurahNumber),
+  );
 
   /// Re-splits the day into [count] parts, keeping progress: a new part is
   /// ticked when every one of its pages was already covered by ticked parts.
@@ -147,9 +150,7 @@ class DayPortion {
     final resized = copyWith(partsCount: count, readParts: const []);
     final carried = [
       for (final part in resized.parts)
-        if (covered.isNotEmpty &&
-            [for (var p = part.startPage; p <= part.endPage; p++) p]
-                .every(covered.contains))
+        if (covered.isNotEmpty && [for (var p = part.startPage; p <= part.endPage; p++) p].every(covered.contains))
           part.index,
     ];
     return resized.copyWith(readParts: carried);
@@ -175,6 +176,17 @@ class DayPortion {
   /// Number of parts counted as read.
   int get readPartCount => readPartIndexes.length;
 
+  /// The ayah stopped at, while it still matches the bookmark: on the page
+  /// just after the last whole page read, or the last ayah of that page.
+  int? get validStop {
+    final ayah = stopAyah;
+    final page = stopPage;
+    if (ayah == null || page == null || isCompleted) return null;
+    if (page < startPage || page > endPage) return null;
+    final whole = validBookmark ?? startPage - 1;
+    return whole == page - 1 || whole == page ? ayah : null;
+  }
+
   /// Bookmark when it lies inside this portion.
   int? get validBookmark {
     final b = bookmarkPage;
@@ -194,9 +206,9 @@ class DayPortion {
   }
 
   Set<int> get _readPages => {
-        for (final r in readRanges)
-          for (var p = r.start; p <= r.end; p++) p,
-      };
+    for (final r in readRanges)
+      for (var p = r.start; p <= r.end; p++) p,
+  };
 
   /// Pages of this portion already read.
   int get pagesReadHere => isCompleted ? pageCount : _readPages.length;
@@ -214,19 +226,19 @@ class DayPortion {
   /// What a reminder about this day says: its pages, and once started, what
   /// is left of it.
   DefaultPortionData get reminderData => DefaultPortionData(
-        dayNumber: dayNumber,
-        startSurah: startSurah,
-        endSurah: endSurah,
-        startSurahAr: startSurahAr,
-        endSurahAr: endSurahAr,
-        surahCount: surahCount,
-        startSurahIndex: startSurahNumber,
-        endSurahIndex: endSurahNumber,
-        pagesLeft: !isCompleted && pagesReadHere > 0 ? pagesLeft : null,
-        fromPage: startPage,
-        toPage: endPage,
-        nextPage: continueFromPage,
-      );
+    dayNumber: dayNumber,
+    startSurah: startSurah,
+    endSurah: endSurah,
+    startSurahAr: startSurahAr,
+    endSurahAr: endSurahAr,
+    surahCount: surahCount,
+    startSurahIndex: startSurahNumber,
+    endSurahIndex: endSurahNumber,
+    pagesLeft: !isCompleted && pagesReadHere > 0 ? pagesLeft : null,
+    fromPage: startPage,
+    toPage: endPage,
+    nextPage: continueFromPage,
+  );
 
   /// First unread page, i.e. where to continue. Null when nothing has been
   /// started yet or everything is read.
@@ -279,6 +291,9 @@ class DayPortion {
     int? toPage,
     int? bookmarkPage,
     bool clearBookmark = false,
+    int? stopAyah,
+    int? stopPage,
+    bool clearStop = false,
   }) {
     final nextIsCompleted = isCompleted ?? this.isCompleted;
     final DateTime? nextCompletedAt;
@@ -304,6 +319,23 @@ class DayPortion {
       fromPage: fromPage ?? this.fromPage,
       toPage: toPage ?? this.toPage,
       bookmarkPage: clearBookmark ? null : (bookmarkPage ?? this.bookmarkPage),
+      stopAyah: clearStop ? null : (stopAyah ?? this.stopAyah),
+      stopPage: clearStop ? null : (stopPage ?? this.stopPage),
     );
   }
+}
+
+/// [portion] stopped at [ayah] on [page]. Pages before it are read; [page]
+/// too when [ayah] is its last. Ticked sittings after the stop are cleared.
+DayPortion stoppedAt(DayPortion portion, {required int ayah, required int page, required bool lastOnPage}) {
+  final whole = lastOnPage ? page : page - 1;
+  final parts = portion.parts;
+  final ticks = [
+    for (final i in portion.readParts)
+      if (i >= 0 && i < parts.length && parts[i].endPage <= whole) i,
+  ];
+  final base = whole >= portion.startPage
+      ? portion.copyWith(bookmarkPage: whole.clamp(portion.startPage, portion.endPage))
+      : portion.copyWith(clearBookmark: true);
+  return base.copyWith(readParts: ticks, stopAyah: ayah, stopPage: page);
 }

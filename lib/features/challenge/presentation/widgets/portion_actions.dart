@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/quran_data.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_confirmation_sheet.dart';
 import '../../../../core/widgets/countdown_undo_toast.dart';
-import '../../../../core/widgets/soft_ui.dart';
+import '../../../mushaf/presentation/mushaf_reader_page.dart';
+import '../../../mushaf/presentation/portion_peek.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
 import '../notifiers/challenge_providers.dart';
@@ -23,11 +23,7 @@ class PortionActions {
 
   /// Marks a portion complete immediately, with a countdown undo toast as the
   /// safety net (no extra confirmation step).
-  static Future<void> markCompleted(
-    BuildContext context,
-    WidgetRef ref,
-    int dayNumber,
-  ) async {
+  static Future<void> markCompleted(BuildContext context, WidgetRef ref, int dayNumber) async {
     final notifier = ref.read(challengeStateProvider.notifier);
     await notifier.markDayCompleted(dayNumber);
     if (!context.mounted) return;
@@ -40,146 +36,73 @@ class PortionActions {
     );
   }
 
-  /// "I stopped at page…": pick the last page read inside the day. Choosing
-  /// the day's last page completes it (with undo).
-  static Future<void> pickBookmark(
+  /// "Mark where I stopped": the mushaf opens where that likely is, and a
+  /// tap on the ayah marks it. The last ayah of the day completes the day;
+  /// either way with undo.
+  static Future<void> markStop(
     BuildContext context,
     WidgetRef ref,
     DayPortion portion, {
     BuildContext? sheetContext,
   }) async {
-    final first = portion.startPage;
-    final last = portion.endPage;
-    var page = (portion.validBookmark ??
-            (portion.continueFromPage ?? first + 1) - 1)
-        .clamp(first, last);
-
-    final result = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: AppColors.paper,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setLocal) {
-          final theme = Theme.of(sheetContext);
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SheetHeader(
-                    title: LocaleKeys.home.bookmark_title.tr(),
-                    subtitle: LocaleKeys.home.bookmark_desc
-                        .tr(args: [first.toString(), last.toString()]),
-                  ),
-                  const SizedBox(height: 22),
-                  Center(
-                    child: Text(
-                      LocaleKeys.home.bookmark_page.tr(args: [page.toString()]),
-                      key: const ValueKey('bookmark_page_label'),
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.dustyGreenDark,
-                      ),
-                    ),
-                  ),
-                  Center(
-                    child: Text(
-                      QuranData.surahAtPage(page)
-                          .name(AppLanguage.isArabic(sheetContext)),
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: AppColors.textMuted),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: page > first
-                            ? () => setLocal(() => page--)
-                            : null,
-                        icon: const Icon(Icons.remove_rounded),
-                      ),
-                      Expanded(
-                        child: SliderTheme(
-                          data: SliderTheme.of(sheetContext).copyWith(
-                            activeTrackColor: AppColors.ink,
-                            inactiveTrackColor: AppColors.secondaryNeutral,
-                            thumbColor: AppColors.ink,
-                            overlayColor:
-                                AppColors.ink.withValues(alpha: 0.12),
-                            trackHeight: 4,
-                            showValueIndicator: ShowValueIndicator.never,
-                            tickMarkShape: SliderTickMarkShape.noTickMark,
-                          ),
-                          child: Slider(
-                          key: const ValueKey('bookmark_slider'),
-                          value: page.toDouble(),
-                          min: first.toDouble(),
-                          max: last.toDouble(),
-                          divisions: last > first ? last - first : null,
-                          onChanged: last > first
-                              ? (v) => setLocal(() => page = v.round())
-                              : null,
-                        ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: page < last
-                            ? () => setLocal(() => page++)
-                            : null,
-                        icon: const Icon(Icons.add_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      if (portion.validBookmark != null)
-                        TextButton(
-                          key: const ValueKey('bookmark_clear'),
-                          onPressed: () => Navigator.of(sheetContext).pop(-1),
-                          child: Text(LocaleKeys.home.bookmark_clear.tr()),
-                        ),
-                      Expanded(
-                        child: ElevatedButton(
-                          key: const ValueKey('bookmark_save'),
-                          onPressed: () => Navigator.of(sheetContext).pop(page),
-                          child: Text(LocaleKeys.common.save.tr()),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+    DayPortion? before;
+    await MushafReaderPage.open(
+      context,
+      dayNumber: portion.dayNumber,
+      marking: true,
+      onMarked: (day) => before ??= day,
+      onFinish: () {
+        before = null;
+        if (sheetContext != null && sheetContext.mounted) Navigator.of(sheetContext).pop();
+        if (context.mounted) markCompleted(context, ref, portion.dayNumber);
+      },
     );
-
-    if (result == null || !context.mounted) return;
-    if (result == -1) {
-      await ref
-          .read(challengeStateProvider.notifier)
-          .setBookmark(portion.dayNumber, null);
-    } else if (result >= last) {
-      if (sheetContext != null && sheetContext.mounted) {
-        Navigator.of(sheetContext).pop();
-      }
-      if (context.mounted) await markCompleted(context, ref, portion.dayNumber);
-    } else {
-      await ref
-          .read(challengeStateProvider.notifier)
-          .setBookmark(portion.dayNumber, result);
-    }
+    final was = before;
+    if (was == null || !context.mounted) return;
+    final label = _stoppedAt(context, dayOf(ref, portion.dayNumber));
+    if (label == null) return;
+    CountdownUndoToast.show(
+      context,
+      message: label,
+      undoLabel: LocaleKeys.confirmation.undo_action.tr(),
+      onUndo: () => ref.read(challengeStateProvider.notifier).restoreDay(was),
+    );
   }
 
+  static String? _stoppedAt(BuildContext context, DayPortion? portion) {
+    final stop = portion?.validStop;
+    if (stop == null) return null;
+    final surah = QuranData.surah(stop ~/ 1000).name(AppLanguage.isArabic(context));
+    return LocaleKeys.home.bookmark_ayah.tr(args: ['$surah ${stop % 1000}']);
+  }
+
+  /// A day of the khatmah as it is now.
+  static DayPortion? dayOf(WidgetRef ref, int dayNumber) {
+    for (final p in ref.read(challengeStateProvider).challenge?.portions ?? const <DayPortion>[]) {
+      if (p.dayNumber == dayNumber) return p;
+    }
+    return null;
+  }
+
+  /// Opens a day in the mushaf, where reading continues or at [page].
+  static Future<void> read(BuildContext context, WidgetRef ref, int dayNumber, {int? page}) => MushafReaderPage.open(
+    context,
+    dayNumber: dayNumber,
+    page: page,
+    onFinish: () => markCompleted(context, ref, dayNumber),
+  );
+
+  /// A quick look at where a sitting ([part]), or the whole day, starts and
+  /// ends in the mushaf.
+  static Future<void> peek(BuildContext context, WidgetRef ref, DayPortion portion, {int? part}) => PortionPeek.show(
+    context,
+    readings: part == null ? [PeekReading.day(portion)] : PeekReading.sittings(portion),
+    index: part ?? 0,
+    onRead: (reading) => read(context, ref, portion.dayNumber, page: reading.from),
+  );
+
   /// Asks for confirmation, then undoes a completed portion.
-  static Future<void> confirmUndo(
-    BuildContext context,
-    WidgetRef ref,
-    int dayNumber,
-  ) async {
+  static Future<void> confirmUndo(BuildContext context, WidgetRef ref, int dayNumber) async {
     final confirmed = await AppConfirmationSheet.show(
       context,
       title: LocaleKeys.confirmation.undo_title.tr(),
@@ -214,15 +137,13 @@ class PortionActions {
 
     final notifier = ref.read(challengeStateProvider.notifier);
     final part = portion.parts[partIndex];
-    final coveredByBookmark = !portion.readParts.contains(partIndex) &&
-        portion.readPartIndexes.contains(partIndex);
+    final coveredByBookmark = !portion.readParts.contains(partIndex) && portion.readPartIndexes.contains(partIndex);
 
     if (coveredByBookmark) {
       // Unticking a part the bookmark covers moves the bookmark back to just
       // before that part.
       final back = part.startPage - 1;
-      await notifier.setBookmark(
-          dayNumber, back >= portion.startPage ? back : null);
+      await notifier.setBookmark(dayNumber, back >= portion.startPage ? back : null);
       return;
     }
 
@@ -255,9 +176,7 @@ class PortionActions {
     final active = ref.read(challengeStateProvider).challenge;
     final editable = active != null && active.id == challenge.id;
     final day = challenge.currentDayNumber;
-    final displayDay = challenge.isActive
-        ? day
-        : (challenge.isUpcoming ? 0 : 99);
+    final displayDay = challenge.isActive ? day : (challenge.isUpcoming ? 0 : 99);
     final canTrack = editable && challenge.canMarkCompleted(portion);
     final planOn = ref.read(challengeStateProvider).isReadingPlanOn;
 
@@ -279,8 +198,7 @@ class PortionActions {
               builder: (sheetContext, sheetRef, _) {
                 // Rebuild with live progress as parts are ticked or the
                 // bookmark moves in the sheet.
-                final planVisible =
-                    sheetRef.watch(challengeStateProvider).isReadingPlanOn;
+                final planVisible = sheetRef.watch(challengeStateProvider).isReadingPlanOn;
                 var live = portion;
                 final current = sheetRef.watch(challengeStateProvider).challenge;
                 for (final p in current?.portions ?? const <DayPortion>[]) {
@@ -291,22 +209,16 @@ class PortionActions {
                   children: [
                     PortionProgress(
                       portion: live,
-                      onBookmark: () => pickBookmark(context, ref, live,
-                          sheetContext: sheetContext),
+                      onBookmark: () => markStop(context, ref, live, sheetContext: sheetContext),
                     ),
                     if (planVisible) ...[
                       const SizedBox(height: 16),
                       ReadingPlan(
                         portion: live,
-                        onToggle: (index) => toggleReadingPart(
-                          context,
-                          ref,
-                          portion.dayNumber,
-                          index,
-                          sheetContext: sheetContext,
-                        ),
-                        onCustomize: () => ReadingPlanPicker.showForDay(
-                            sheetContext, ref, live),
+                        onToggle: (index) =>
+                            toggleReadingPart(context, ref, portion.dayNumber, index, sheetContext: sheetContext),
+                        onCustomize: () => ReadingPlanPicker.showForDay(sheetContext, ref, live),
+                        onPeek: (index) => peek(context, ref, live, part: index),
                       ),
                     ],
                   ],

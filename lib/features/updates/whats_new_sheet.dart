@@ -38,10 +38,11 @@ class WhatsNewSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isAr = AppLanguage.isArabic(context);
-    final items = [
-      (Icons.notifications_rounded, LocaleKeys.whats_new.reminder.tr(), LocaleKeys.whats_new.reminder_sub.tr()),
-      (Icons.format_list_bulleted_rounded, LocaleKeys.whats_new.index.tr(), null),
-      (Icons.check_rounded, LocaleKeys.whats_new.button.tr(), null),
+    final items = <(IconData, String)>[
+      (Icons.bookmark_rounded, LocaleKeys.whats_new.stop.tr()),
+      (Icons.event_repeat_rounded, LocaleKeys.whats_new.catch_up.tr()),
+      (Icons.menu_book_rounded, LocaleKeys.whats_new.kahf.tr()),
+      (Icons.dark_mode_rounded, LocaleKeys.whats_new.dark.tr()),
     ];
 
     return SafeArea(
@@ -76,8 +77,8 @@ class WhatsNewSheet extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  for (final (i, (icon, title, sub)) in items.indexed) ...[
-                    if (i > 0) const Divider(height: 1, color: AppColors.secondaryNeutral),
+                  for (final (i, (icon, title)) in items.indexed) ...[
+                    if (i > 0) Divider(height: 1, color: AppColors.secondaryNeutral),
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Row(
@@ -85,24 +86,17 @@ class WhatsNewSheet extends StatelessWidget {
                           Container(
                             width: 34,
                             height: 34,
-                            decoration: const BoxDecoration(color: AppColors.paper, shape: BoxShape.circle),
+                            decoration: BoxDecoration(color: AppColors.paper, shape: BoxShape.circle),
                             child: Icon(icon, size: 18, color: AppColors.dustyGreenDark),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.signalBlack,
-                                  ),
-                                ),
-                                if (sub != null)
-                                  Text(sub, style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted)),
-                              ],
+                            child: Text(
+                              title,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.signalBlack,
+                              ),
                             ),
                           ),
                         ],

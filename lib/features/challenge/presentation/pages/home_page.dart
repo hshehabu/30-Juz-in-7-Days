@@ -1,3 +1,4 @@
+import '../../../../core/widgets/theme_toggle_button.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,7 @@ import '../../../../core/widgets/soft_ui.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/reading_format.dart';
 import '../../../backup/backup_actions.dart';
-import '../../../mushaf/presentation/mushaf_reader_page.dart';
+import '../../../kahf/kahf_sitting.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
 import '../../domain/entities/reading_activity.dart';
@@ -44,6 +45,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   final ScrollController _scrollController = ScrollController();
+
   /// Folded away for this khatmah at this many missed days; kept across
   /// launches so "Continue today" sticks until another day is missed.
   String? _dismissedToken;
@@ -53,8 +55,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (!_dismissedLoaded) {
       _dismissedLoaded = true;
       try {
-        _dismissedToken =
-            ref.read(storageServiceProvider).behindBannerDismissedFor;
+        _dismissedToken = ref
+            .read(storageServiceProvider)
+            .behindBannerDismissedFor;
       } catch (_) {} // No storage (tests): remember for this session only.
     }
     return _dismissedToken == '${c.id}:${c.missedPortionsCount}';
@@ -63,9 +66,12 @@ class _HomePageState extends ConsumerState<HomePage> {
   void _setBannerDismissed(Challenge c, bool dismissed) {
     _dismissedToken = dismissed ? '${c.id}:${c.missedPortionsCount}' : null;
     try {
-      ref.read(storageServiceProvider).setBehindBannerDismissedFor(_dismissedToken);
+      ref
+          .read(storageServiceProvider)
+          .setBehindBannerDismissedFor(_dismissedToken);
     } catch (_) {}
   }
+
   bool _celebrationOpen = false;
 
   @override
@@ -94,14 +100,16 @@ class _HomePageState extends ConsumerState<HomePage> {
     // In a series the next khatmah follows by itself.
     final series = state.series;
     if (series != null && series.hasNext) {
-      return LocaleKeys.home.series_next
-          .tr(args: ['${series.index + 1}', '${series.total}']);
+      return LocaleKeys.home.series_next.tr(
+        args: ['${series.index + 1}', '${series.total}'],
+      );
     }
     if (!state.autoContinue) return null;
     final challenge = state.challenge;
     if (challenge == null) return null;
-    return LocaleKeys.home.next_starts_tomorrow
-        .tr(args: [ReadingFormat.days(challenge.totalDays)]);
+    return LocaleKeys.home.next_starts_tomorrow.tr(
+      args: [ReadingFormat.days(challenge.totalDays)],
+    );
   }
 
   void _showCelebration() {
@@ -209,8 +217,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       final series = state.series;
       subtitleText = series != null
           ? '${LocaleKeys.home.series_label.tr(args: ['${series.index}', '${series.total}'])} • ${LocaleKeys.common.day_x_of_n.tr(args: [currentDay.toString(), challenge.totalDays.toString()])}'
-          :
-          '${LocaleKeys.common.day_x_of_n.tr(args: [currentDay.toString(), challenge.totalDays.toString()])} • ${daysRemaining == 0 ? LocaleKeys.progress.ends_today.tr() : LocaleKeys.progress.days_left.tr(args: [ReadingFormat.days(daysRemaining)])}';
+          : '${LocaleKeys.common.day_x_of_n.tr(args: [currentDay.toString(), challenge.totalDays.toString()])} • ${daysRemaining == 0 ? LocaleKeys.progress.ends_today.tr() : LocaleKeys.progress.days_left.tr(args: [ReadingFormat.days(daysRemaining)])}';
     }
 
     // Today's portion during an active challenge (Day 1 before the start)
@@ -226,9 +233,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     final isBehindSchedule =
         challenge.isBehindSchedule && !_bannerDismissed(challenge);
     final readingPlanOn = state.isReadingPlanOn;
+    final hasToday = isActive && !isAllCompleted && !isExpired;
+    final kahf = KahfToday.of(ref, today: hasToday ? todayPortion : null);
 
     return Scaffold(
       appBar: AppBar(
+        actions: const [ThemeToggleButton()],
         title: Column(
           children: [
             Text(
@@ -256,12 +266,21 @@ class _HomePageState extends ConsumerState<HomePage> {
           controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
-              16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
+            16,
+            16,
+            16,
+            16 + MediaQuery.paddingOf(context).bottom,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // A new version from Play, when there is one.
               const UpdateCard(),
+              // Friday's Al-Kahf, on days without a portion to put it in.
+              if (kahf == KahfToday.own && !hasToday) ...[
+                const SoftGroup(children: [KahfSitting(horizontalPadding: 14)]),
+                const SizedBox(height: 16),
+              ],
               // 1. All portions completed
               if (isAllCompleted) ...[
                 _buildCompletedCard(context, challenge, isAr, locale),
@@ -291,15 +310,25 @@ class _HomePageState extends ConsumerState<HomePage> {
               else if (isActive) ...[
                 if (isBehindSchedule) ...[
                   BehindScheduleBanner(
-                    missedCount: challenge.missedPortionsCount,
-                    missedPages: challenge.missedPagesCount,
-                    daysRemaining: challenge.daysRemaining,
+                    missed: challenge.missedPortions,
+                    todayPages: todayPortion.pageCount,
+                    onTick: (day) => PortionActions.markCompleted(
+                      context,
+                      ref,
+                      day.dayNumber,
+                    ),
+                    onPeek: (day) => PortionActions.peek(context, ref, day),
+                    onRead: () => PortionActions.read(
+                      context,
+                      ref,
+                      challenge.missedPortions.first.dayNumber,
+                    ),
+                    onAdjustPlan: () => _openAdjustPlan(challenge),
                     // Folds the banner away; the slim bar keeps it one tap
                     // away, so no confirmation or undo is needed.
-                    onContinueToday: () {
+                    onFold: () {
                       setState(() => _setBannerDismissed(challenge, true));
                     },
-                    onAdjustPlan: () => _openAdjustPlan(challenge),
                   ),
                   const SizedBox(height: 20),
                 ] else if (challenge.isBehindSchedule &&
@@ -316,26 +345,44 @@ class _HomePageState extends ConsumerState<HomePage> {
                   currentDayNumber: displayDay,
                   onTogglePart: readingPlanOn
                       ? (index) => PortionActions.toggleReadingPart(
-                          context, ref, todayPortion.dayNumber, index)
+                          context,
+                          ref,
+                          todayPortion.dayNumber,
+                          index,
+                        )
                       : null,
-                  onCustomizePlan: () => ReadingPlanPicker.showForDay(
-                      context, ref, todayPortion),
+                  onCustomizePlan: () =>
+                      ReadingPlanPicker.showForDay(context, ref, todayPortion),
                   onBookmark: () =>
-                      PortionActions.pickBookmark(context, ref, todayPortion),
-                  onRead: () => MushafReaderPage.open(
+                      PortionActions.markStop(context, ref, todayPortion),
+                  onRead: () => PortionActions.read(
                     context,
-                    dayNumber: todayPortion.dayNumber,
-                    onFinish: () => PortionActions.markCompleted(
-                        context, ref, todayPortion.dayNumber),
+                    ref,
+                    todayPortion.dayNumber,
                   ),
+                  onPeek: (part) => PortionActions.peek(
+                    context,
+                    ref,
+                    todayPortion,
+                    part: part,
+                  ),
+                  first: kahf == KahfToday.own ? const KahfSitting() : null,
+                  note: kahf == KahfToday.inPortion
+                      ? LocaleKeys.kahf.in_today.tr()
+                      : null,
                   onMarkCompleted: () => PortionActions.markCompleted(
-                      context, ref, todayPortion.dayNumber),
+                    context,
+                    ref,
+                    todayPortion.dayNumber,
+                  ),
                   onUndoCompleted: () => PortionActions.confirmUndo(
-                      context, ref, todayPortion.dayNumber),
+                    context,
+                    ref,
+                    todayPortion.dayNumber,
+                  ),
                 ),
                 const SizedBox(height: 20),
               ],
-
 
               ReadingHeatmap(
                 activity: ReadingActivity.from([challenge, ...state.history]),
@@ -379,8 +426,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       padding: const EdgeInsets.all(22),
       child: Column(
         children: [
-          const Icon(Icons.event_available_rounded,
-              color: AppColors.ink, size: 36),
+          Icon(Icons.event_available_rounded, color: AppColors.ink, size: 36),
           const SizedBox(height: 12),
           Text(
             Ramadan.contains(challenge.startDate, orEve: true)
@@ -399,16 +445,21 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           const SizedBox(height: 8),
           Text(
-            LocaleKeys.home.upcoming_desc.tr(args: [
-              AppDateUtils.formatDateWithYear(challenge.startDate, locale),
-            ]),
-            style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.bodyGray),
+            LocaleKeys.home.upcoming_desc.tr(
+              args: [
+                AppDateUtils.formatDateWithYear(challenge.startDate, locale),
+              ],
+            ),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.bodyGray,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
           TextButton.icon(
-            onPressed: () =>
-                ref.read(challengeStateProvider.notifier).restartCurrentChallenge(),
+            onPressed: () => ref
+                .read(challengeStateProvider.notifier)
+                .restartCurrentChallenge(),
             icon: const Icon(Icons.play_arrow_rounded, size: 18),
             label: Text(LocaleKeys.home.start_today_instead.tr()),
           ),
@@ -429,7 +480,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       padding: const EdgeInsets.all(22),
       child: Column(
         children: [
-          const Icon(Icons.stars_rounded, color: AppColors.ink, size: 38),
+          Icon(Icons.stars_rounded, color: AppColors.ink, size: 38),
           const SizedBox(height: 12),
           Text(
             LocaleKeys.completion_dialog.title.tr(),
@@ -439,13 +490,17 @@ class _HomePageState extends ConsumerState<HomePage> {
           const SizedBox(height: 8),
           Text(
             LocaleKeys.completion_dialog.subtitle.tr(),
-            style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.bodyGray),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.bodyGray,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
           Text(
             '${AppDateUtils.formatDate(challenge.startDate, locale)} – ${AppDateUtils.formatDate(challenge.endDate, locale)}',
-            style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.textMuted,
+            ),
           ),
           if (_nextKhatmahNote() case final note?) ...[
             const SizedBox(height: 12),
@@ -478,8 +533,9 @@ class _HomePageState extends ConsumerState<HomePage> {
             const Divider(height: 24),
             Text(
               LocaleKeys.home.backup_prompt.tr(),
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: AppColors.textMuted),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.textMuted,
+              ),
               textAlign: TextAlign.center,
             ),
             Builder(
@@ -498,14 +554,17 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Widget _buildExpiredCard(
-      BuildContext context, Challenge challenge, bool isAr) {
+    BuildContext context,
+    Challenge challenge,
+    bool isAr,
+  ) {
     final theme = Theme.of(context);
     return SoftCard(
       gradient: true,
       padding: const EdgeInsets.all(22),
       child: Column(
         children: [
-          const Icon(Icons.history_edu_rounded, color: AppColors.ink, size: 36),
+          Icon(Icons.history_edu_rounded, color: AppColors.ink, size: 36),
           const SizedBox(height: 12),
           Text(
             LocaleKeys.home.concluded_title.tr(),
@@ -515,15 +574,19 @@ class _HomePageState extends ConsumerState<HomePage> {
           const SizedBox(height: 8),
           Text(
             LocaleKeys.home.concluded_desc.tr(),
-            style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.bodyGray),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.bodyGray,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
           Text(
-            LocaleKeys.home.pages_read_total.tr(args: [
-              challenge.pagesRead.toString(),
-              challenge.totalPages.toString(),
-            ]),
+            LocaleKeys.home.pages_read_total.tr(
+              args: [
+                challenge.pagesRead.toString(),
+                challenge.totalPages.toString(),
+              ],
+            ),
             key: const Key('home_expired_pages_read'),
             style: theme.textTheme.bodySmall?.copyWith(
               color: AppColors.textMuted,
@@ -544,10 +607,15 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget _buildCollapsedBehindBar(BuildContext context, Challenge challenge) {
     final theme = Theme.of(context);
     return SoftCard(
-      padding: const EdgeInsetsDirectional.only(start: 16, end: 4, top: 4, bottom: 4),
+      padding: const EdgeInsetsDirectional.only(
+        start: 16,
+        end: 4,
+        top: 4,
+        bottom: 4,
+      ),
       child: Row(
         children: [
-          const Icon(Icons.schedule_rounded, color: AppColors.dustyGreen, size: 16),
+          Icon(Icons.schedule_rounded, color: AppColors.dustyGreen, size: 16),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

@@ -22,12 +22,16 @@ class ScheduleSheet extends StatelessWidget {
   /// The juz the first khatmah continues from (1: from the start).
   final int startJuz;
 
+  /// Al-Kahf on a Friday, where the days allow.
+  final bool kahfOnFriday;
+
   const ScheduleSheet({
     super.key,
     required this.start,
     required this.end,
     required this.count,
     this.startJuz = 1,
+    this.kahfOnFriday = false,
   });
 
   static Future<void> show(
@@ -36,10 +40,16 @@ class ScheduleSheet extends StatelessWidget {
     required DateTime end,
     required int count,
     int startJuz = 1,
+    bool kahfOnFriday = false,
   }) => showPullDownSheet<void>(
     context,
-    builder: (_) =>
-        ScheduleSheet(start: start, end: end, count: count, startJuz: startJuz),
+    builder: (_) => ScheduleSheet(
+      start: start,
+      end: end,
+      count: count,
+      startJuz: startJuz,
+      kahfOnFriday: kahfOnFriday,
+    ),
   );
 
   @override
@@ -51,9 +61,14 @@ class ScheduleSheet extends StatelessWidget {
     final rows = <Widget>[];
     var date = start;
     for (var k = 1; k <= count; k++) {
+      final days = KhatmahSeries.lengthFor(date, end, count - k + 1);
+      final fromJuz = k == 1 ? startJuz : 1;
       final slots = KhatmahPlan.slots(
-        KhatmahSeries.lengthFor(date, end, count - k + 1),
-        fromJuz: k == 1 ? startJuz : 1,
+        days,
+        fromJuz: fromJuz,
+        kahfDay: kahfOnFriday
+            ? KhatmahPlan.kahfDayFor(days: days, start: date, fromJuz: fromJuz)
+            : null,
       );
       if (count > 1) rows.add(_heading(k, slots.length));
       for (final (i, slot) in slots.indexed) {
@@ -98,7 +113,7 @@ class ScheduleSheet extends StatelessWidget {
         Expanded(
           child: Text(
             LocaleKeys.onboarding.khatmah_number.tr(args: ['$khatmah']),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: AppColors.dustyGreenDark,
@@ -127,7 +142,7 @@ class ScheduleSheet extends StatelessWidget {
             width: 36,
             height: 36,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: AppColors.softTint,
             ),
@@ -137,7 +152,7 @@ class ScheduleSheet extends StatelessWidget {
                 args: ['$number'],
               ),
               textScaler: TextScaler.noScaling,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: AppColors.dustyGreenDark,
@@ -153,7 +168,7 @@ class ScheduleSheet extends StatelessWidget {
                   from.number == to.number
                       ? from.name(isAr)
                       : '${from.name(isAr)} – ${to.name(isAr)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: AppColors.signalBlack,
@@ -176,7 +191,7 @@ class ScheduleSheet extends StatelessWidget {
     );
   }
 
-  static const _muted = TextStyle(
+  static TextStyle get _muted => TextStyle(
     fontSize: 13,
     color: AppColors.textMuted,
     height: 1.4,

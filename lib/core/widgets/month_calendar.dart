@@ -81,7 +81,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
             Expanded(
               child: Text(
                 AppDateUtils.formatMonthYear(_month, locale),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: AppColors.signalBlack,
@@ -113,7 +113,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
                       DateTime(2026, 1, 4 + texts.firstDayOfWeekIndex + i),
                       locale,
                     ),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       color: AppColors.textMuted,
                     ),
@@ -288,7 +288,7 @@ class RamadanDates extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.nightlight_round,
                 size: 18,
                 color: AppColors.dustyGreenDark,
@@ -317,7 +317,7 @@ class RamadanDates extends StatelessWidget {
                           ),
                         ],
                       ),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         color: AppColors.bodyGray,
@@ -326,7 +326,7 @@ class RamadanDates extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       LocaleKeys.ramadan.moon.tr(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppColors.textMuted,
                         height: 1.35,
@@ -335,7 +335,7 @@ class RamadanDates extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 size: 20,
                 color: AppColors.textMuted,

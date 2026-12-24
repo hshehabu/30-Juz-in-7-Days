@@ -601,6 +601,7 @@ class NotificationService {
               PageRange(p['startPage'] as int, p['endPage'] as int),
         ],
         fromJuz: data['startJuz'] as int? ?? 1,
+        kahfDay: data['kahfDay'] as int?,
       );
 
       if (anyModified) {

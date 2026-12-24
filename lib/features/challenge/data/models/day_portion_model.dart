@@ -17,6 +17,8 @@ class DayPortionModel extends DayPortion {
     super.fromPage,
     super.toPage,
     super.bookmarkPage,
+    super.stopAyah,
+    super.stopPage,
   });
 
   factory DayPortionModel.fromJson(Map<String, dynamic> json) {
@@ -28,19 +30,16 @@ class DayPortionModel extends DayPortion {
       endSurahAr: json['endSurahAr'] as String? ?? '',
       surahCount: json['surahCount'] as int,
       isCompleted: json['isCompleted'] as bool? ?? false,
-      completedAt: json['completedAt'] != null
-          ? DateTime.tryParse(json['completedAt'] as String)
-          : null,
+      completedAt: json['completedAt'] != null ? DateTime.tryParse(json['completedAt'] as String) : null,
       isAdjusted: json['isAdjusted'] as bool? ?? false,
-      readParts: (json['readParts'] as List<dynamic>?)
-              ?.whereType<int>()
-              .toList() ??
-          const [],
+      readParts: (json['readParts'] as List<dynamic>?)?.whereType<int>().toList() ?? const [],
       partsCount: json['partsCount'] as int? ?? DayPortion.defaultPartsCount,
       partsCustom: json['partsCustom'] as bool? ?? false,
       fromPage: json['startPage'] as int?,
       toPage: json['endPage'] as int?,
       bookmarkPage: json['bookmarkPage'] as int?,
+      stopAyah: json['stopAyah'] as int?,
+      stopPage: json['stopPage'] as int?,
     );
   }
 
@@ -61,6 +60,8 @@ class DayPortionModel extends DayPortion {
       'startPage': startPage,
       'endPage': endPage,
       if (bookmarkPage != null) 'bookmarkPage': bookmarkPage,
+      if (stopAyah != null) 'stopAyah': stopAyah,
+      if (stopPage != null) 'stopPage': stopPage,
     };
   }
 
@@ -81,6 +82,8 @@ class DayPortionModel extends DayPortion {
       fromPage: entity.fromPage,
       toPage: entity.toPage,
       bookmarkPage: entity.bookmarkPage,
+      stopAyah: entity.stopAyah,
+      stopPage: entity.stopPage,
     );
   }
 }

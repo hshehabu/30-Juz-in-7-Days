@@ -117,7 +117,7 @@ class DayDetailSheet extends StatelessWidget {
                       portion.dayNumber.toString(),
                       totalDays.toString(),
                     ]),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textMuted,
@@ -134,7 +134,7 @@ class DayDetailSheet extends StatelessWidget {
                     isMissed
                         ? LocaleKeys.common.missed.tr()
                         : AppDateUtils.formatShortDate(portionDate, locale),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textMuted,
@@ -289,7 +289,7 @@ class DayDetailSheet extends StatelessWidget {
             Text(
               value,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: AppColors.signalBlack,
@@ -299,7 +299,7 @@ class DayDetailSheet extends StatelessWidget {
             Text(
               label,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
             ),
           ],
         ),

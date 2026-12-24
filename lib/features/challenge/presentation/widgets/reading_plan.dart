@@ -23,12 +23,20 @@ class ReadingPlan extends StatelessWidget {
   /// already sits inside a card, so it uses the card's full width.
   final bool boxed;
 
+  /// Shows where a part starts and ends; its pages are plain text when null.
+  final ValueChanged<int>? onPeek;
+
+  /// A reading that comes before the parts (Al-Kahf on a Friday).
+  final Widget? first;
+
   const ReadingPlan({
     super.key,
     required this.portion,
     this.onToggle,
     this.onCustomize,
     this.boxed = true,
+    this.onPeek,
+    this.first,
   });
 
   /// Prayer names for the five-part plan, numbered sittings otherwise.
@@ -59,6 +67,10 @@ class ReadingPlan extends StatelessWidget {
     final allTicked =
         finished && read.isNotEmpty && read.length >= parts.length - 1;
     final doneCount = finished ? parts.length : portion.readPartCount;
+    int? next;
+    for (final part in parts.reversed) {
+      if (!finished && !read.contains(part.index)) next = part.index;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,10 +131,15 @@ class ReadingPlan extends StatelessWidget {
           clipBehavior: boxed ? Clip.antiAlias : Clip.none,
           child: Column(
             children: [
+              if (first case final first?) ...[
+                if (!boxed)
+                  Divider(height: 1, color: AppColors.secondaryNeutral),
+                first,
+              ],
               for (final part in parts) ...[
-                if (part.index > 0 || !boxed)
-                  const Divider(height: 1, color: AppColors.secondaryNeutral),
-                _PartRow(
+                if (part.index > 0 || first != null || !boxed)
+                  Divider(height: 1, color: AppColors.secondaryNeutral),
+                ReadingRow(
                   key: ValueKey('reading_part_${part.index}'),
                   label: labelFor(part.index, parts.length),
                   pages: pageSpan(part.startPage, part.endPage),
@@ -130,6 +147,8 @@ class ReadingPlan extends StatelessWidget {
                   isDone: finished || read.contains(part.index),
                   isTicked: allTicked || read.contains(part.index),
                   onTap: interactive ? () => onToggle!(part.index) : null,
+                  onPeek: onPeek == null ? null : () => onPeek!(part.index),
+                  isNext: part.index == next,
                   horizontalPadding: boxed ? 14 : 0,
                 ),
               ],
@@ -141,7 +160,9 @@ class ReadingPlan extends StatelessWidget {
   }
 }
 
-class _PartRow extends StatelessWidget {
+/// Something to read and tick: a sitting, an unread day, or Al-Kahf on a
+/// Friday. Its pages are a small button that shows where it starts and ends.
+class ReadingRow extends StatelessWidget {
   final String label;
   final String pages;
   final String surah;
@@ -150,17 +171,27 @@ class _PartRow extends StatelessWidget {
   /// Ticked by the reader, not only part of a day marked as completed.
   final bool isTicked;
   final VoidCallback? onTap;
+  final VoidCallback? onPeek;
+
+  /// The one to read next: its pages stand out.
+  final bool isNext;
   final double horizontalPadding;
 
-  const _PartRow({
+  /// On a tinted card, what its pages' button is filled with to show.
+  final Color? chipColor;
+
+  const ReadingRow({
     super.key,
     required this.label,
     required this.pages,
     required this.surah,
     required this.isDone,
-    required this.isTicked,
+    this.isTicked = true,
     required this.onTap,
-    this.horizontalPadding = 12,
+    this.onPeek,
+    this.isNext = false,
+    this.horizontalPadding = 0,
+    this.chipColor,
   });
 
   @override
@@ -181,63 +212,135 @@ class _PartRow extends StatelessWidget {
         ),
       );
     } else {
-      leading = const Icon(
+      leading = Icon(
         Icons.schedule_rounded,
         size: 18,
         color: AppColors.textMuted,
       );
     }
 
-    return Semantics(
-      button: interactive,
-      checked: interactive ? isDone : null,
-      label: '$label, $pages, $surah',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontalPadding,
-              vertical: 8,
-            ),
-            child: Row(
-              children: [
-                SizedBox(width: 28, child: Center(child: leading)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            button: interactive,
+            checked: interactive ? isDone : null,
+            label: '$label, $pages, $surah',
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 54),
+                child: Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    horizontalPadding,
+                    8,
+                    8,
+                    8,
+                  ),
+                  child: Row(
                     children: [
-                      Text(
-                        label,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: isDone
-                              ? AppColors.textMuted
-                              : AppColors.signalBlack,
-                        ),
-                      ),
-                      Text(
-                        surah,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.textMuted,
+                      SizedBox(width: 28, child: Center(child: leading)),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              label,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: isDone
+                                    ? AppColors.textMuted
+                                    : AppColors.signalBlack,
+                              ),
+                            ),
+                            Text(
+                              surah,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+              ),
+            ),
+          ),
+        ),
+        if (onPeek != null)
+          PeekChip(pages, onTap: onPeek!, strong: isNext, color: chipColor)
+        else
+          Text(
+            pages,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: isDone ? AppColors.textMuted : AppColors.bodyGray,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        SizedBox(width: horizontalPadding),
+      ],
+    );
+  }
+}
+
+/// "p. 382–391" as a small soft button: shows where the reading starts and
+/// ends in the mushaf.
+class PeekChip extends StatelessWidget {
+  const PeekChip(
+    this.pages, {
+    super.key,
+    required this.onTap,
+    this.strong = false,
+    this.color,
+  });
+
+  final String pages;
+  final VoidCallback onTap;
+  final bool strong;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = strong ? AppColors.dustyGreenDark : AppColors.bodyGray;
+    return Semantics(
+      button: true,
+      label: '$pages, ${LocaleKeys.a11y.peek.tr()}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        // Taller to the finger than it looks.
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(11, 6, 9, 6),
+            decoration: BoxDecoration(
+              color:
+                  color ??
+                  (strong ? AppColors.secondaryNeutral : AppColors.softMark),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Text(
                   pages,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: isDone ? AppColors.textMuted : AppColors.bodyGray,
-                    fontWeight: FontWeight.w600,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.3,
+                    color: ink,
+                    fontWeight: strong ? FontWeight.w700 : FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
+                const SizedBox(width: 5),
+                Icon(Icons.visibility_outlined, size: 15, color: ink),
               ],
             ),
           ),
@@ -254,9 +357,10 @@ String pageSpan(int first, int last) => first == last
 
 /// "Al-Fatihah → Al-Baqarah" when a sitting crosses into another surah,
 /// otherwise the one surah's name.
-String _surahSpan(ReadingSitting part, bool isAr) {
-  final first = part.startSurah;
-  final last = QuranData.surahAtPage(part.endPage);
+String _surahSpan(ReadingSitting part, bool isAr) =>
+    surahSpan(part.startSurah, QuranData.surahAtPage(part.endPage), isAr);
+
+String surahSpan(SurahInfo first, SurahInfo last, bool isAr) {
   if (last.number == first.number) return first.name(isAr);
   return isAr
       ? '${first.name(true)} ← ${last.name(true)}'

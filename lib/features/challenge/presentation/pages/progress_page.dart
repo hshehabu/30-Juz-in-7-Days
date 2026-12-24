@@ -257,7 +257,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                 children: [
                   Text(
                     LocaleKeys.progress.title.tr(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.w700,
                       color: AppColors.signalBlack,
@@ -274,7 +274,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                     },
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,
                       color: AppColors.secondaryText,
@@ -295,7 +295,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         scrolledUnderElevation: 0,
         leading: IconButton(
           key: const Key('journey_step2_back_button'),
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 24,
             color: AppColors.signalBlack,
@@ -313,7 +313,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         centerTitle: true,
         title: Text(
           LocaleKeys.progress.journey_title_step2.tr(),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: AppColors.signalBlack,
@@ -368,11 +368,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             child: Ink(
               padding: const EdgeInsets.fromLTRB(16, 16, 10, 16),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: AlignmentDirectional.topStart,
-                  end: AlignmentDirectional.bottomEnd,
-                  colors: [Color(0xFFEFF6F2), Color(0xFFF8F5EC)],
-                ),
+                gradient: AppColors.softGradient,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
@@ -388,7 +384,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                     size: 68,
                     strokeWidth: 6.0,
                     progressColor: AppColors.dustyGreenDark,
-                    trackColor: Colors.white,
+                    trackColor: AppColors.paper,
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -401,7 +397,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                                 .tr(args: ['${s.index}', '${s.total}']),
                             null => LocaleKeys.progress.current_cycle.tr(),
                           },
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: AppColors.signalBlack,
@@ -415,7 +411,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                               '${challenge.juzInPlan}',
                             ],
                           ),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                             color: AppColors.dustyGreenDark,
@@ -426,7 +422,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                           challenge.isAllPortionsCompleted
                               ? daysRead
                               : '$daysRead · $daysLeft',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             color: AppColors.secondaryText,
                           ),
@@ -434,7 +430,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                       ],
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
                     color: AppColors.dustyGreenDark,
                   ),
@@ -447,7 +443,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
 
         Text(
           LocaleKeys.progress.todays_journey.tr(),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
             color: AppColors.signalBlack,
@@ -467,7 +463,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             children: [
               for (var i = 0; i < challenge.portions.length; i++) ...[
                 if (i > 0)
-                  const Divider(
+                  Divider(
                     height: 1,
                     thickness: 1,
                     indent: 64,
@@ -525,7 +521,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         shape: BoxShape.circle,
         color: isToday || isCompleted
             ? AppColors.dustyGreenDark
-            : const Color(0xFFF2F5F3),
+            : AppColors.softMark,
       ),
       child: isCompleted
           ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
@@ -563,7 +559,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     } else if (isMissed) {
       trailing = Text(
         LocaleKeys.common.missed.tr(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
           color: AppColors.textMuted,
@@ -574,7 +570,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: isToday ? const Color(0xFFF1F7F3) : null,
+        color: isToday ? AppColors.softTint : null,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Row(
           children: [
@@ -599,7 +595,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                   Text(
                     '${AppDateUtils.formatShortDate(portionDate, locale)} • '
                     '${ReadingFormat.pagesAndTime(portion.pageCount, portion.estimatedMinutes)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: AppColors.textMuted,
                     ),
@@ -744,7 +740,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             Expanded(
               child: Text(
                 LocaleKeys.progress.restarted_early.tr(args: ['$count']),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textMuted,
@@ -754,7 +750,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             AnimatedRotation(
               turns: open ? 0.5 : 0,
               duration: const Duration(milliseconds: 220),
-              child: const Icon(Icons.keyboard_arrow_down_rounded,
+              child: Icon(Icons.keyboard_arrow_down_rounded,
                   size: 20, color: AppColors.secondaryText),
             ),
           ],
@@ -891,7 +887,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                     turns: isExpanded ? 0.5 : 0.0,
                     duration: const Duration(milliseconds: 260),
                     curve: Curves.easeInOutCubic,
-                    child: const Icon(
+                    child: Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 20,
                       color: AppColors.secondaryText,
@@ -908,7 +904,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             child: isExpanded
                 ? Column(
                     children: [
-                      const Divider(
+                      Divider(
                         height: 1,
                         thickness: 1,
                         color: AppColors.secondaryNeutral,
@@ -922,7 +918,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                           children: [
                             for (var i = 0; i < cycle.portions.length; i++) ...[
                               if (i > 0)
-                                const Divider(
+                                Divider(
                                   height: 1,
                                   color: AppColors.secondaryNeutral,
                                 ),

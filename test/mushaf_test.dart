@@ -6,15 +6,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:thirty_juz_in_7_days/core/constants/khatmah_constants.dart';
+import 'package:thirty_juz_in_7_days/core/constants/quran_data.dart';
 import 'package:thirty_juz_in_7_days/core/constants/khatmah_plan.dart';
 import 'package:thirty_juz_in_7_days/core/services/notification_service.dart';
 import 'package:thirty_juz_in_7_days/core/services/storage_service.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/day_portion.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/presentation/notifiers/challenge_providers.dart';
+import 'package:thirty_juz_in_7_days/features/challenge/presentation/widgets/portion_actions.dart';
 import 'package:thirty_juz_in_7_days/features/mushaf/data/mushaf.dart';
 import 'package:thirty_juz_in_7_days/features/mushaf/data/mushaf_search.dart';
 import 'package:thirty_juz_in_7_days/features/mushaf/presentation/kashida.dart';
+import 'package:thirty_juz_in_7_days/features/mushaf/presentation/mushaf_page_view.dart';
 import 'package:thirty_juz_in_7_days/features/mushaf/presentation/mushaf_reader_page.dart';
+import 'package:thirty_juz_in_7_days/features/mushaf/presentation/portion_peek.dart';
 import 'package:thirty_juz_in_7_days/features/navigation/main_navigation_shell.dart';
 import 'package:thirty_juz_in_7_days/features/mushaf/presentation/read_in_mushaf_tile.dart';
 import 'test_helper.dart';
@@ -58,8 +62,7 @@ class _SilentNotifications extends NotificationService {
   Future<bool> areNotificationsEnabled() async => true;
 }
 
-Mushaf _realMushaf() =>
-    Mushaf.fromJson(jsonDecode(File(mushafAsset).readAsStringSync()) as Map<String, dynamic>);
+Mushaf _realMushaf() => Mushaf.fromJson(jsonDecode(File(mushafAsset).readAsStringSync()) as Map<String, dynamic>);
 
 void main() {
   setUpAll(() async {
@@ -180,19 +183,255 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a tap on the slider\'s handle picks a juz', (tester) async {
+    testWidgets('holding the page number brings the page slider', (tester) async {
       phone(tester);
       await pumpReader(tester, startJuz: 16);
-      await tester.tap(find.descendant(of: find.byKey(const ValueKey('mushaf_slider')), matching: find.text('Juz 16')));
+      expect(find.byKey(const ValueKey('mushaf_scrubber')), findsNothing);
+      // With the bars showing, the title is held; once they step aside, the page number.
+      final number = find.byKey(const ValueKey('mushaf_title'));
+      final hold = await tester.startGesture(tester.getCenter(number));
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      // All thirty are there at once, the one being read marked.
-      for (final juz in [1, 16, 30]) {
-        expect(find.byKey(ValueKey('mushaf_juz_$juz')).hitTestable(), findsOneWidget);
-      }
-      await tester.tap(find.byKey(const ValueKey('mushaf_juz_5')));
+      expect(find.byKey(const ValueKey('mushaf_scrubber')), findsOneWidget);
+      // Slide toward the end of the mushaf (left), let go: a jump, with a way back.
+      await hold.moveBy(const Offset(-120, 0));
+      await tester.pump();
+      await hold.up();
       await tester.pumpAndSettle();
-      expect(find.textContaining('Page 82'), findsOneWidget);
+      expect(find.byKey(const ValueKey('mushaf_scrubber')), findsNothing);
+      expect(find.text('Back to page 302'), findsOneWidget);
+      // A jump reads nothing.
       expect(bookmark(), isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the page just turned past can be taken back', (tester) async {
+      phone(tester);
+      await pumpReader(tester, startJuz: 16);
+      final view = tester.widget<PageView>(find.byType(PageView));
+      view.controller!.jumpToPage(302);
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      expect(bookmark(), 302);
+      await tester.tapAt(const Offset(200, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 302 not read'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('mushaf_not_read')).hitTestable());
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      expect(bookmark(), isNull);
+      expect(find.byKey(const ValueKey('mushaf_not_read')), findsNothing);
+    });
+
+    testWidgets('pages turned past can be marked not read', (tester) async {
+      phone(tester);
+      await pumpReader(tester, startJuz: 16);
+      final view = tester.widget<PageView>(find.byType(PageView));
+      Future<void> turnTo(int page) async {
+        view.controller!.jumpToPage(page - 1);
+        await tester.pumpAndSettle(const Duration(seconds: 3));
+      }
+
+      await turnTo(303);
+      await turnTo(304);
+      await turnTo(305);
+      expect(bookmark(), 304);
+      // Back on a page counted as read: the way to take it back shows.
+      await turnTo(303);
+      expect(find.byKey(const ValueKey('mushaf_not_read')), findsOneWidget);
+      // The bars have stepped aside: a tap on the page brings them back.
+      await tester.tapAt(const Offset(200, 400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mushaf_not_read')).hitTestable());
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      expect(bookmark(), 302);
+      // Now the page before, still read, can be taken back in turn.
+      expect(find.text('Page 302 not read'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the panel names the sitting and what is left of it', (tester) async {
+      phone(tester);
+      await pumpReader(tester, startJuz: 16);
+      // Day 1: pages 302–331 in five sittings of six pages.
+      expect(find.text('After Fajr · 6 pages left'), findsOneWidget);
+      expect(find.text('Page 1 of 30'), findsOneWidget);
+    });
+
+    DayPortion day() => container.read(challengeStateProvider).challenge!.portions.first;
+
+    testWidgets('a stop mid-page counts the pages before it; its last ayah counts the page', (tester) async {
+      await pumpReader(tester, startJuz: 16);
+      final mushaf = _realMushaf();
+      final ayahs = mushaf.ayahsOn(309);
+      // Day 1: pages 302–331 in sittings of six; the first two ticked.
+      final ticked = day().copyWith(readParts: [0, 1]);
+      final mid = stoppedAt(ticked, ayah: ayahs[2], page: 309, lastOnPage: false);
+      expect(mid.bookmarkPage, 308);
+      expect(mid.validStop, ayahs[2]);
+      // The second sitting (308–313) is past the stop: no longer ticked.
+      expect(mid.readParts, [0]);
+      final end = stoppedAt(ticked, ayah: ayahs.last, page: 309, lastOnPage: true);
+      expect(end.bookmarkPage, 309);
+      expect(end.validStop, ayahs.last);
+      // On the first page, before its last ayah: nothing whole read yet.
+      final first = stoppedAt(day(), ayah: mushaf.ayahsOn(302).first, page: 302, lastOnPage: false);
+      expect(first.bookmarkPage, isNull);
+      expect(first.validStop, isNotNull);
+      // A page bookmark saved later leaves the ayah behind.
+      expect(mid.copyWith(bookmarkPage: 310).validStop, isNull);
+    });
+
+    testWidgets('holding an ayah marks it at once, with undo, and the next ayah shows on return', (tester) async {
+      phone(tester);
+      await pumpReader(tester, startJuz: 16);
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      final page = find.byType(MushafPageView);
+      await tester.longPress(page);
+      await tester.pump(const Duration(milliseconds: 300));
+      final stop = day().stopAyah;
+      expect(stop, isNotNull);
+      expect(day().stopPage, 302);
+      expect(day().bookmarkPage, isNull);
+      expect(tester.widget<MushafPageView>(page).highlight, stop);
+      expect(tester.widget<MushafPageView>(page).stop, stop);
+      expect(find.textContaining('Stopped at'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('mushaf_note_action')));
+      await tester.pumpAndSettle();
+      expect(day().stopAyah, isNull);
+      expect(tester.widget<MushafPageView>(page).stop, isNull);
+
+      await tester.longPress(page);
+      await tester.pumpAndSettle(const Duration(seconds: 6));
+      expect(day().stopAyah, stop);
+      expect(find.byKey(const ValueKey('mushaf_note_action')), findsNothing);
+
+      // Opened again: on page 302, the ayah after the stop softly marked.
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: wrapWithLocalization(const MushafReaderPage(key: ValueKey('again'), dayNumber: 1)),
+        ),
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      final ayahs = _realMushaf().ayahsOn(302);
+      expect(tester.widget<MushafPageView>(find.byType(MushafPageView)).highlight, ayahs[ayahs.indexOf(stop!) + 1]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the bars never cover a line of the page', (tester) async {
+      phone(tester);
+      await pumpReader(tester, startJuz: 16);
+      final view = tester.widget<MushafPageView>(find.byType(MushafPageView));
+      final page = tester.getRect(find.byType(MushafPageView));
+      final top = tester.getRect(find.byTooltip('Close the mushaf')).bottom;
+      final panel = tester.getRect(find.text('Page 1 of 30')).top;
+      expect(page.top + view.room!.value.top, greaterThanOrEqualTo(top));
+      expect(page.bottom - view.room!.value.bottom, lessThanOrEqualTo(panel));
+      // Once they step aside, the page takes its room back.
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      expect(view.room!.value, EdgeInsets.zero);
+    });
+
+    testWidgets('the mushaf tile names the ayah to continue from', (tester) async {
+      phone(tester);
+      await pumpReader(
+        tester,
+        startJuz: 16,
+        home: Consumer(
+          builder: (context, ref, _) => Scaffold(
+            body: ReadInMushafTile(portion: ref.watch(challengeStateProvider).challenge!.portions.first, onTap: () {}),
+          ),
+        ),
+      );
+      final mushaf = _realMushaf();
+      final ayahs = mushaf.ayahsOn(305);
+      await tester.runAsync(
+        () => container.read(challengeStateProvider.notifier).setStop(1, ayah: ayahs[1], page: 305, lastOnPage: false),
+      );
+      await tester.pumpAndSettle();
+      final next = AyahKey(ayahs[2]);
+      final surah = QuranData.surah(next.surah).nameEn;
+      expect(find.text('Continue from $surah ${next.ayah} · page 305'), findsOneWidget);
+      expect(find.text(mushaf.ayahOpening(305, next.value)), findsOneWidget);
+    });
+
+    Widget opener(Future<void> Function(BuildContext, WidgetRef) open) => Consumer(
+      builder: (context, ref, _) => Scaffold(
+        body: Center(
+          child: TextButton(onPressed: () => open(context, ref), child: const Text('open')),
+        ),
+      ),
+    );
+
+    testWidgets('"Mark where I stopped": the mushaf opens at the next sitting\'s end, one tap marks', (tester) async {
+      phone(tester);
+      await pumpReader(
+        tester,
+        startJuz: 16,
+        home: opener((context, ref) => PortionActions.markStop(context, ref, day())),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      // Sittings of six pages: after Fajr ends on page 307.
+      expect(find.text('Where did you stop?'), findsOneWidget);
+      expect(find.text('Tap the ayah'), findsOneWidget);
+      MushafPageView shown() => tester.widget<MushafPageView>(find.byType(MushafPageView));
+      expect(shown().pageNumber, 307);
+      // Another sitting is a tap away, at its last page.
+      await tester.tap(find.byKey(const ValueKey('mushaf_sitting_1')));
+      await tester.pumpAndSettle();
+      expect(shown().pageNumber, 313);
+      expect(day().bookmarkPage, isNull, reason: 'looking for the page reads nothing');
+      await tester.tap(find.byType(MushafPageView));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(day().stopPage, 313);
+      expect(find.textContaining('Stopped at'), findsOneWidget);
+      // It closes by itself, with undo on the page behind.
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(MushafReaderPage), findsNothing);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(day().stopAyah, isNull);
+      expect(day().bookmarkPage, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a look at a sitting: where it starts and ends, and the next one a swipe away', (tester) async {
+      phone(tester);
+      await pumpReader(
+        tester,
+        startJuz: 16,
+        home: opener((context, ref) => PortionActions.peek(context, ref, day(), part: 1)),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final mushaf = _realMushaf();
+      String place(int ayah, int page) =>
+          '${QuranData.surah(ayah ~/ 1000).nameEn} ${ayah % 1000} · ${'Page $page'}';
+      expect(find.text('After Dhuhr').hitTestable(), findsOneWidget);
+      expect(find.text(place(mushaf.ayahsOn(308).first, 308)).hitTestable(), findsOneWidget);
+      expect(find.text(place(mushaf.ayahsOn(313).last, 313)).hitTestable(), findsOneWidget);
+      await tester.fling(find.byType(PageView), const Offset(-250, 0), 900);
+      await tester.pumpAndSettle();
+      expect(find.text('After Asr').hitTestable(), findsOneWidget);
+      // Reading from there: the mushaf at its first page.
+      await tester.tap(find.byKey(const ValueKey('peek_read')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<MushafPageView>(find.byType(MushafPageView)).pageNumber, 314);
+      expect(day().bookmarkPage, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('a look starts where reading continues', () async {
+      final mushaf = _realMushaf();
+      final portion = DayPortion.forRange(dayNumber: 1, range: const PageRange(302, 331));
+      final ayahs = mushaf.ayahsOn(304);
+      final stopped = stoppedAt(portion, ayah: ayahs[1], page: 304, lastOnPage: false);
+      final now = PeekReading.sittings(stopped).first;
+      expect((now.from, now.to, now.fromAyah), (304, 307, ayahs[1]));
+      final next = PeekReading.sittings(stopped)[1];
+      expect((next.from, next.to, next.fromAyah), (308, 313, null));
     });
 
     testWidgets('the index opens at the surah being read', (tester) async {

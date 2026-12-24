@@ -135,7 +135,7 @@ class LifetimeStatsCard extends StatelessWidget {
                           if (values[i] > 0)
                             Text(
                               '${values[i]}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textMuted,
@@ -195,7 +195,7 @@ class LifetimeStatsCard extends StatelessWidget {
           children: [
             Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: AppColors.dustyGreenDark,
@@ -205,7 +205,7 @@ class LifetimeStatsCard extends StatelessWidget {
             Text(
               label,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
           ],
         ),

@@ -108,7 +108,7 @@ class _CountdownToastContentState extends State<_CountdownToastContent> {
       child: Row(
         children: [
           // Checkmark Icon
-          const Icon(
+          Icon(
             Icons.check_circle_rounded,
             color: AppColors.dustyGreen,
             size: 20,

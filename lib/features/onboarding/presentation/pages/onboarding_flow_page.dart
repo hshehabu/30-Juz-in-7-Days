@@ -19,6 +19,7 @@ import '../../../../core/widgets/soft_ui.dart';
 import '../../../challenge/domain/entities/khatmah_series.dart';
 import '../../../challenge/presentation/notifiers/challenge_providers.dart';
 import '../../../../core/widgets/app_logo.dart';
+import '../../../kahf/kahf_friday.dart';
 import '../widgets/schedule_sheet.dart';
 
 class OnboardingFlowPage extends ConsumerStatefulWidget {
@@ -70,6 +71,17 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
   int _startJuz = 1;
 
   bool get _continuing => _startJuz > 1;
+
+  /// Al-Kahf on Fridays: inside a Friday's portion where the days allow,
+  /// else as a reading of its own.
+  late bool _kahf = ref.read(kahfFridayProvider).enabled;
+
+  /// The Friday (as a day from 1) whose portion can hold Al-Kahf, if any.
+  int? get _kahfDay => KhatmahPlan.kahfDayFor(
+    days: _firstLength,
+    start: _startDate,
+    fromJuz: _startJuz,
+  );
 
   static const int _maxCount = 10;
 
@@ -295,6 +307,11 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
     final count = _count;
     final end = _endDate;
     final startJuz = _startJuz;
+    final kahf = _kahf;
+    try {
+      await ref.read(kahfFridayProvider.notifier).setEnabled(kahf);
+    } catch (_) {}
+    if (!mounted) return;
 
     // Trigger completion callback first to pop the dialog gracefully
     // before the global loading state unmounts the navigation shell.
@@ -311,6 +328,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         startJuz: startJuz,
         seriesCount: count,
         seriesEnd: end,
+        kahfOnFriday: kahf,
       );
     } else {
       await notifier.startChallenge(
@@ -320,6 +338,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         startJuz: startJuz,
         seriesCount: count,
         seriesEnd: end,
+        kahfOnFriday: kahf,
       );
     }
   }
@@ -385,7 +404,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.translate_rounded,
                                 size: 14,
                                 color: AppColors.dustyGreenDark,
@@ -393,7 +412,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                               const SizedBox(width: 6),
                               Text(
                                 isAr ? 'English' : 'العربية',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.dustyGreenDark,
@@ -484,7 +503,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                 ],
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w700,
                     color: AppColors.signalBlack,
@@ -495,7 +514,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                   const SizedBox(height: 8),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       color: AppColors.secondaryText,
                       height: 1.45,
@@ -537,7 +556,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w600,
                 color: AppColors.signalBlack,
@@ -560,7 +579,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                   width: 128,
                   height: 128,
                   alignment: Alignment.center,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: AppColors.softGradient,
                   ),
@@ -575,7 +594,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                 const SizedBox(height: 10),
                 Text(
                   LocaleKeys.onboarding.step1_tagline.tr(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15.5,
                     color: AppColors.secondaryText,
                     height: 1.5,
@@ -647,7 +666,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                   children: [
                     Text(
                       text,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.signalBlack,
@@ -656,7 +675,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     if (detail != null)
                       Text(
                         detail,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           color: AppColors.textMuted,
                         ),
@@ -727,7 +746,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: AppColors.signalBlack,
@@ -812,7 +831,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         const SizedBox(height: 6),
         Text(
           LocaleKeys.onboarding.duration_estimate.tr(),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             color: AppColors.textMuted,
             height: 1.4,
@@ -916,7 +935,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                       '$_count',
                       key: const ValueKey('plan_count'),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 52,
                         fontWeight: FontWeight.w700,
                         color: AppColors.signalBlack,
@@ -938,7 +957,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                 _perDay(_firstLength),
                 key: const ValueKey('duration_per_day'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: AppColors.signalBlack,
@@ -950,7 +969,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                 _lengthSummary,
                 key: const ValueKey('plan_series_summary'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
                   color: AppColors.dustyGreenDark,
@@ -1008,7 +1027,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
         Text(
           LocaleKeys.onboarding.reflect.tr(),
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
             color: AppColors.dustyGreenDark,
@@ -1016,7 +1035,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           _reflectionAyah,
           textAlign: TextAlign.center,
           textDirection: ui.TextDirection.rtl,
@@ -1028,7 +1047,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'سورة ص',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
@@ -1047,7 +1066,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       ),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13.5,
           fontWeight: FontWeight.w700,
           color: AppColors.dustyGreenDark,
@@ -1069,7 +1088,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 color: AppColors.secondaryText,
                 height: 1.4,
@@ -1105,7 +1124,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               const SizedBox(height: 12),
               Text(
                 AppDateUtils.formatTimeOfDay(_reminderTime, locale, MediaQuery.alwaysUse24HourFormatOf(context)),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 38,
                   fontWeight: FontWeight.w700,
                   color: AppColors.signalBlack,
@@ -1115,7 +1134,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               const SizedBox(height: 6),
               Text(
                 LocaleKeys.onboarding.tap_to_change.tr(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   color: AppColors.textMuted,
                 ),
@@ -1143,13 +1162,15 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
 
   /// The first three days' pages, and the way to all of them.
   Widget _schedulePreview() {
-    const label = TextStyle(fontSize: 14.5, color: AppColors.secondaryText);
+    final label = TextStyle(fontSize: 14.5, color: AppColors.secondaryText);
     return SoftGroup(
       children: [
         for (final (i, pages)
-            in KhatmahPlan.slots(_firstLength, fromJuz: _startJuz)
-                .take(3)
-                .indexed)
+            in KhatmahPlan.slots(
+              _firstLength,
+              fromJuz: _startJuz,
+              kahfDay: _kahf ? _kahfDay : null,
+            ).take(3).indexed)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             child: Row(
@@ -1165,7 +1186,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                       args: ['${pages.start}', '${pages.end}'],
                     ),
                     textAlign: TextAlign.end,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: AppColors.signalBlack,
@@ -1183,6 +1204,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
             end: _endDate,
             count: _count,
             startJuz: _startJuz,
+            kahfOnFriday: _kahf,
           ),
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 13, 10, 13),
@@ -1191,14 +1213,14 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                 Expanded(
                   child: Text(
                     LocaleKeys.onboarding.view_schedule.tr(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.dustyGreenDark,
                     ),
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
                   size: 22,
                   color: AppColors.dustyGreenDark,
@@ -1210,6 +1232,68 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
       ],
     );
   }
+
+  /// Where Al-Kahf goes on Fridays.
+  String _kahfNote(String locale) {
+    final day = _kahfDay;
+    if (day == null) return LocaleKeys.kahf.own.tr();
+    DateTime date(int day) =>
+        DateTime(_startDate.year, _startDate.month, _startDate.day + day - 1);
+    final fridays = [
+      for (var d = 1; d <= _firstLength; d++)
+        if (KahfFriday.isFriday(date(d))) d,
+    ].length;
+    return [
+      LocaleKeys.kahf.in_plan.tr(
+        args: [AppDateUtils.formatDate(date(day), locale)],
+      ),
+      if (fridays > 1) LocaleKeys.kahf.others.tr(),
+    ].join('\n');
+  }
+
+  Widget _kahfRow(String locale) => MergeSemantics(
+    child: InkWell(
+      onTap: () => setState(() => _kahf = !_kahf),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 9, 10, 9),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    LocaleKeys.kahf.title.tr(),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      color: AppColors.secondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _kahfNote(locale),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Switch(
+              key: const ValueKey('plan_kahf'),
+              value: _kahf,
+              activeThumbColor: AppColors.buttonText,
+              activeTrackColor: AppColors.ink,
+              onChanged: (on) => setState(() => _kahf = on),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   // --- Review ---
   Widget _reviewStep() {
@@ -1230,7 +1314,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     color: AppColors.secondaryText,
                   ),
@@ -1248,7 +1332,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                         : Text(
                             value,
                             textAlign: TextAlign.end,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w600,
                               color: AppColors.signalBlack,
@@ -1273,7 +1357,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
             args: [AppDateUtils.formatDate(_startDate, locale)],
           ),
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+          style: TextStyle(fontSize: 13, color: AppColors.textMuted),
         ),
       ),
       children: [
@@ -1289,7 +1373,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                   children: [
                     Text(
                       _lengthSummary,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: AppColors.signalBlack,
@@ -1298,7 +1382,7 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
                     const SizedBox(height: 2),
                     Text(
                       _perDay(_firstLength),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         color: AppColors.dustyGreenDark,
                         fontWeight: FontWeight.w600,
@@ -1345,12 +1429,13 @@ class _OnboardingFlowPageState extends ConsumerState<OnboardingFlowPage> {
               key: const ValueKey('plan_reminder'),
               onTap: () => _goTo(_Step.reminder),
             ),
+            _kahfRow(locale),
           ],
         ),
         const SizedBox(height: 12),
         Text(
           [LocaleKeys.onboarding.days_included.tr(), ?ramadanNote].join('\n'),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             color: AppColors.textMuted,
             height: 1.5,
@@ -1419,7 +1504,7 @@ class _StartJuzSheet extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               LocaleKeys.onboarding.start_juz_hint.tr(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 color: AppColors.textMuted,
                 height: 1.4,
@@ -1442,7 +1527,7 @@ class _StartJuzSheet extends StatelessWidget {
                         Expanded(
                           child: Text(
                             LocaleKeys.onboarding.from_beginning.tr(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: AppColors.signalBlack,
@@ -1450,7 +1535,7 @@ class _StartJuzSheet extends StatelessWidget {
                           ),
                         ),
                         if (selected == 1)
-                          const Icon(
+                          Icon(
                             Icons.check_rounded,
                             color: AppColors.dustyGreen,
                           ),

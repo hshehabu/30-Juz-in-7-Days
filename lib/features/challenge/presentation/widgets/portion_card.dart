@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/quran_data.dart';
+import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/reading_format.dart';
@@ -30,11 +31,21 @@ class PortionCard extends StatelessWidget {
   /// Whether the complete / undo button is shown.
   final bool showCompletionAction;
 
-  /// Opens the "I stopped at page…" picker; hidden when null.
+  /// Opens the mushaf to mark the ayah reading stopped at; hidden when null.
   final VoidCallback? onBookmark;
 
   /// Opens the day in the mushaf; the tile is hidden when null.
   final VoidCallback? onRead;
+
+  /// Shows where a sitting (its index) or the whole day (null) starts and
+  /// ends in the mushaf.
+  final ValueChanged<int?>? onPeek;
+
+  /// A reading before the day's own (Al-Kahf on a Friday), as a row.
+  final Widget? first;
+
+  /// A quiet word on the day's portion.
+  final String? note;
 
   const PortionCard({
     super.key,
@@ -48,6 +59,9 @@ class PortionCard extends StatelessWidget {
     this.showCompletionAction = true,
     this.onBookmark,
     this.onRead,
+    this.onPeek,
+    this.first,
+    this.note,
   });
 
   @override
@@ -113,8 +127,20 @@ class PortionCard extends StatelessWidget {
                   ),
                 ),
               ),
+              // With sittings, each has its own.
+              if (onPeek != null && onTogglePart == null)
+                PeekChip(
+                  pageSpan(portion.startPage, portion.endPage),
+                  key: const ValueKey('peek_day'),
+                  strong: true,
+                  onTap: () => onPeek!(null),
+                ),
             ],
           ),
+          if (note != null) ...[
+            const SizedBox(height: 8),
+            SoftPill(note!, strong: false),
+          ],
 
           const SizedBox(height: 18),
 
@@ -132,12 +158,19 @@ class PortionCard extends StatelessWidget {
 
           // Reading plan: five parts that double as the progress tracker. A
           // finished day keeps it, to look at.
+          if (onTogglePart == null && first != null) ...[
+            Divider(height: 1, color: AppColors.secondaryNeutral),
+            first!,
+            const SizedBox(height: 12),
+          ],
           if (onTogglePart != null) ...[
             ReadingPlan(
               portion: portion,
               onToggle: onTogglePart,
               onCustomize: onCustomizePlan,
               boxed: false,
+              onPeek: onPeek,
+              first: first,
             ),
             const SizedBox(height: 16),
           ],
@@ -150,14 +183,14 @@ class PortionCard extends StatelessWidget {
             child: isCompleted
                 ? OutlinedButton.icon(
                     onPressed: onUndoCompleted,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.check_circle_rounded,
                       color: AppColors.dustyGreen,
                       size: 20,
                     ),
                     label: Text(
                       LocaleKeys.home.completed_status.tr(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.dustyGreen,
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
@@ -186,6 +219,18 @@ class PortionProgress extends StatelessWidget {
   final VoidCallback? onBookmark;
 
   const PortionProgress({super.key, required this.portion, this.onBookmark});
+
+  /// "Stopped at Ghafir 45", "Stopped at page 473", or the button's ask.
+  String _stopLabel(BuildContext context, int? bookmark) {
+    final stop = portion.validStop;
+    if (stop != null) {
+      final surah = QuranData.surah(stop ~/ 1000).name(AppLanguage.isArabic(context));
+      return LocaleKeys.home.bookmark_ayah.tr(args: ['$surah ${stop % 1000}']);
+    }
+    return bookmark == null
+        ? LocaleKeys.home.bookmark_button.tr()
+        : LocaleKeys.home.bookmark_saved.tr(args: [bookmark.toString()]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -219,7 +264,7 @@ class PortionProgress extends StatelessWidget {
               value: portion.readingProgress,
               minHeight: 6,
               backgroundColor: AppColors.secondaryNeutral,
-              valueColor: const AlwaysStoppedAnimation(AppColors.ink),
+              valueColor: AlwaysStoppedAnimation(AppColors.ink),
             ),
           ),
           const SizedBox(height: 12),
@@ -246,10 +291,7 @@ class PortionProgress extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      bookmark == null
-                          ? LocaleKeys.home.bookmark_button.tr()
-                          : LocaleKeys.home.bookmark_saved
-                              .tr(args: [bookmark.toString()]),
+                      _stopLabel(context, bookmark),
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 14,

@@ -119,8 +119,6 @@
     "journey_strip": "YOUR DAYS",
     "behind_schedule_title": "Some days are unread",
     "behind_schedule_count": "{} unread · {}",
-    "behind_schedule_desc": "Read today's portion as usual, or share the missed pages over the days left so you still finish on time.",
-    "catch_up": "Continue today",
     "adjust_plan": "Spread missed pages",
     "concluded_title": "This khatmah's days have ended",
     "concluded_desc": "Start a new khatmah whenever you're ready.",
@@ -139,14 +137,14 @@
     "pages_left_today": "{} left today · {}",
     "pages_read_total": "{} of {} pages read",
     "today_done": "Today's portion is done. Alhamdulillah.",
+    "bookmark_ayah": "Stopped at {}",
     "bookmark_button": "Mark where I stopped",
     "bookmark_title": "Where did you stop?",
-    "bookmark_desc": "Last page you read today (pages {}–{}).",
     "bookmark_saved": "Stopped at page {}",
-    "bookmark_clear": "Clear",
-    "bookmark_page": "Page {}",
     "all_read": "All pages read. Mark the day as completed.",
-    "ramadan_title": "Your Ramadan khatmah"
+    "ramadan_title": "Your Ramadan khatmah",
+    "catch_up_read": "Read them now",
+    "catch_up_spread": "Spread them"
   },
   "progress": {
     "title": "Your Journey",
@@ -272,23 +270,21 @@
     "view_summary": "View Journey Summary"
   },
   "settings": {
+    "appearance": "Appearance",
+    "theme_system": "Match phone",
+    "theme_light": "Light",
+    "theme_dark": "Dark",
     "series_started": "Khatmah {} of {} has begun. May Allah bless it.",
     "title": "Settings",
-    "notifications_section": "DAILY REMINDER",
     "daily_reminder": "Daily Reminder Notification",
     "daily_reminder_desc": "A notification with the day's portion",
     "next_reminder_in": "Next reminder in",
     "due_now": "Due now 🔔",
     "reminder_time": "Reminder Time",
-    "language_section": "LANGUAGE",
-    "app_language": "App Language",
     "choose_language": "Choose Language",
     "english": "English",
     "arabic": "العربية (Arabic)",
     "management_section": "CURRENT KHATMAH",
-    "started": "Started",
-    "ends": "Ends",
-    "progress_label": "Progress",
     "no_active_khatmah": "No active khatmah in progress",
     "ended_progress": "Ended • {}/{} read",
     "active_progress": "Day {} of {} • {}/{} read",
@@ -300,7 +296,6 @@
     "new_dialog_title": "Start a new khatmah?",
     "new_dialog_desc": "Your current khatmah moves to your history.",
     "new_confirm": "Start New",
-    "about_section": "ABOUT",
     "send_feedback": "Send feedback",
     "no_browser": "Couldn't open the browser",
     "app_desc": "A companion for finishing the Qur'an in the number of days you choose, with a daily portion and a reminder.",
@@ -320,11 +315,9 @@
     "follow_up_desc": "A second reminder if the day's portion is still unread",
     "follow_up_time": "Follow-up time",
     "follow_up_must_be_later": "Choose a time after your daily reminder.",
-    "khatmah_section": "KHATMAH PREFERENCES",
     "auto_continue": "Continuous khatmah",
     "auto_continue_desc": "After finishing, start the next khatmah with the same length",
     "auto_continue_started": "A new khatmah has begun. May Allah bless it.",
-    "backup_section": "BACKUP",
     "import_backup": "Restore backup",
     "import_backup_desc": "From a backup file or text you saved earlier",
     "import_hint": "Paste backup text here",
@@ -338,7 +331,12 @@
     "restore_from_file": "Choose backup file",
     "restore_from_text": "Paste backup text",
     "backup_subject": "Khatmah backup",
-    "backup_auto_note": "When your phone's backup is turned on, your progress is also saved to it automatically."
+    "backup_auto_note": "When your phone's backup is turned on, your progress is also saved to it automatically.",
+    "reminders": "Reminders",
+    "reading": "Reading",
+    "language": "Language",
+    "backup": "Backup",
+    "off": "Off"
   },
   "confirmation": {
     "mark_completed_title": "Mark Portion Completed?",
@@ -390,7 +388,8 @@
   "a11y": {
     "day_status": "Day {}, {}",
     "percent_complete": "{} percent complete",
-    "show_details": "Show details"
+    "show_details": "Show details",
+    "peek": "See where it starts and ends"
   },
   "share": {
     "button": "Share",
@@ -421,7 +420,7 @@
     "card_body": "Tap here when you finish today's portion.",
     "card_title": "Done for today?",
     "bookmark_title": "Stopped midway?",
-    "bookmark_body": "Save the page you reached, and pick up from there next time.",
+    "bookmark_body": "Tap the ayah you stopped at, and carry on from there next time.",
     "journey_title": "Your journey",
     "journey_body": "Every day of the plan, and how much of the Quran you have read.",
     "settings_title": "Make it yours",
@@ -430,8 +429,7 @@
     "skip": "Skip",
     "done": "Start reading",
     "step": "Tip {} of {}",
-    "replay": "Quick tour",
-    "replay_desc": "A short look at the main screens"
+    "replay": "Quick tour"
   },
   "ramadan": {
     "name": "Ramadan",
@@ -443,7 +441,16 @@
     "before": "You finish {} before Ramadan is expected."
   },
   "mushaf": {
+    "stopped_at": "Stopped at {}",
+    "slide_to_page": "Slide to a page",
+    "back_to_page": "Back to page {}",
+    "sitting_left": "{} · {} left",
+    "sitting_last": "{} · last page",
+    "sitting_end": "End of {}",
+    "day_end": "End of today's portion",
+    "not_read": "Page {} not read",
     "read": "Read in the mushaf",
+    "continue_ayah": "Continue from {} · page {}",
     "continue_page": "Continue from page {}",
     "start_page": "Starts on page {}",
     "reread": "Read it again",
@@ -463,7 +470,9 @@
     "no_results": "Nothing found",
     "ayahs_found": "Ayahs · {}",
     "ayahs_more": "Ayahs · {}+",
-    "pages_left": "{} left"
+    "pages_left": "{} left",
+    "tap_ayah": "Tap the ayah",
+    "hold_hint": "Hold an ayah to mark where you stop"
   },
   "update": {
     "available": "A new version is ready",
@@ -474,10 +483,32 @@
   },
   "whats_new": {
     "title": "What's new",
-    "reminder": "“Read now” on your reminder",
-    "reminder_sub": "Or have it remind you in an hour",
-    "index": "A clearer surah index and juz list",
-    "button": "“Mark as completed” always in view",
+    "stop": "Mark the ayah you stopped at",
+    "catch_up": "Easier catch-up",
+    "kahf": "Al-Kahf on Fridays",
+    "dark": "Dark mode",
     "ok": "Got it"
+  },
+  "kahf": {
+    "title": "Al-Kahf on Fridays",
+    "own": "A reading of its own at the top of every Friday",
+    "in_plan": "On {}, within that day's portion",
+    "others": "On other Fridays, a reading of its own",
+    "surah": "Surah Al-Kahf",
+    "friday": "For Friday",
+    "in_today": "Friday's Al-Kahf is in this portion",
+    "read": "Al-Kahf read"
+  },
+  "scan": {
+    "button": "Scan",
+    "title": "Scan my mushaf",
+    "desc": "The camera finds your page when you mark where you stopped",
+    "aim": "Point at your page",
+    "reading": "Finding the page…",
+    "missed": "Page not found. Come closer, in good light.",
+    "allow": "Allow the camera to see your page. The picture never leaves your phone.",
+    "allow_button": "Allow",
+    "no_camera": "The camera could not open",
+    "light": "Light"
   }
 }

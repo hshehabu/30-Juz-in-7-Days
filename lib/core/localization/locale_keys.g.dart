@@ -23,6 +23,8 @@ abstract class LocaleKeys {
   static const update = _UpdateKeys();
   static const whats_new = _WhatsNewKeys();
   static const mushaf = _MushafKeys();
+  static const scan = _ScanKeys();
+  static const kahf = _KahfKeys();
 }
 
 class _CommonKeys {
@@ -143,6 +145,8 @@ class _OnboardingKeys {
 
 class _HomeKeys {
   const _HomeKeys();
+  final String catch_up_read = 'home.catch_up_read';
+  final String catch_up_spread = 'home.catch_up_spread';
   final String ramadan_title = 'home.ramadan_title';
   final String series_label = 'home.series_label';
   final String series_next = 'home.series_next';
@@ -153,8 +157,6 @@ class _HomeKeys {
   final String journey_strip = 'home.journey_strip';
   final String behind_schedule_title = 'home.behind_schedule_title';
   final String behind_schedule_count = 'home.behind_schedule_count';
-  final String behind_schedule_desc = 'home.behind_schedule_desc';
-  final String catch_up = 'home.catch_up';
   final String adjust_plan = 'home.adjust_plan';
   final String concluded_title = 'home.concluded_title';
   final String concluded_desc = 'home.concluded_desc';
@@ -173,12 +175,10 @@ class _HomeKeys {
   final String pages_left_today = 'home.pages_left_today';
   final String pages_read_total = 'home.pages_read_total';
   final String today_done = 'home.today_done';
+  final String bookmark_ayah = 'home.bookmark_ayah';
   final String bookmark_button = 'home.bookmark_button';
   final String bookmark_title = 'home.bookmark_title';
-  final String bookmark_desc = 'home.bookmark_desc';
   final String bookmark_saved = 'home.bookmark_saved';
-  final String bookmark_clear = 'home.bookmark_clear';
-  final String bookmark_page = 'home.bookmark_page';
   final String all_read = 'home.all_read';
 }
 
@@ -315,23 +315,26 @@ class _CompletionDialogKeys {
 
 class _SettingsKeys {
   const _SettingsKeys();
+  final String reminders = 'settings.reminders';
+  final String reading = 'settings.reading';
+  final String language = 'settings.language';
+  final String backup = 'settings.backup';
+  final String off = 'settings.off';
+  final String appearance = 'settings.appearance';
+  final String theme_system = 'settings.theme_system';
+  final String theme_light = 'settings.theme_light';
+  final String theme_dark = 'settings.theme_dark';
   final String series_started = 'settings.series_started';
   final String title = 'settings.title';
-  final String notifications_section = 'settings.notifications_section';
   final String daily_reminder = 'settings.daily_reminder';
   final String daily_reminder_desc = 'settings.daily_reminder_desc';
   final String next_reminder_in = 'settings.next_reminder_in';
   final String due_now = 'settings.due_now';
   final String reminder_time = 'settings.reminder_time';
-  final String language_section = 'settings.language_section';
-  final String app_language = 'settings.app_language';
   final String choose_language = 'settings.choose_language';
   final String english = 'settings.english';
   final String arabic = 'settings.arabic';
   final String management_section = 'settings.management_section';
-  final String started = 'settings.started';
-  final String ends = 'settings.ends';
-  final String progress_label = 'settings.progress_label';
   final String no_active_khatmah = 'settings.no_active_khatmah';
   final String ended_progress = 'settings.ended_progress';
   final String active_progress = 'settings.active_progress';
@@ -343,7 +346,6 @@ class _SettingsKeys {
   final String new_dialog_title = 'settings.new_dialog_title';
   final String new_dialog_desc = 'settings.new_dialog_desc';
   final String new_confirm = 'settings.new_confirm';
-  final String about_section = 'settings.about_section';
   final String send_feedback = 'settings.send_feedback';
   final String no_browser = 'settings.no_browser';
   final String app_desc = 'settings.app_desc';
@@ -363,11 +365,9 @@ class _SettingsKeys {
   final String follow_up_desc = 'settings.follow_up_desc';
   final String follow_up_time = 'settings.follow_up_time';
   final String follow_up_must_be_later = 'settings.follow_up_must_be_later';
-  final String khatmah_section = 'settings.khatmah_section';
   final String auto_continue = 'settings.auto_continue';
   final String auto_continue_desc = 'settings.auto_continue_desc';
   final String auto_continue_started = 'settings.auto_continue_started';
-  final String backup_section = 'settings.backup_section';
   final String import_backup = 'settings.import_backup';
   final String import_backup_desc = 'settings.import_backup_desc';
   final String import_hint = 'settings.import_hint';
@@ -441,6 +441,7 @@ class _ErrorsKeys {
 
 class _A11yKeys {
   const _A11yKeys();
+  final String peek = 'a11y.peek';
   final String day_status = 'a11y.day_status';
   final String percent_complete = 'a11y.percent_complete';
   final String show_details = 'a11y.show_details';
@@ -490,7 +491,6 @@ class _TourKeys {
   final String done = 'tour.done';
   final String step = 'tour.step';
   final String replay = 'tour.replay';
-  final String replay_desc = 'tour.replay_desc';
 }
 
 class _RamadanKeys {
@@ -506,7 +506,18 @@ class _RamadanKeys {
 
 class _MushafKeys {
   const _MushafKeys();
+  final String tap_ayah = 'mushaf.tap_ayah';
+  final String hold_hint = 'mushaf.hold_hint';
+  final String stopped_at = 'mushaf.stopped_at';
+  final String back_to_page = 'mushaf.back_to_page';
+  final String slide_to_page = 'mushaf.slide_to_page';
+  final String sitting_left = 'mushaf.sitting_left';
+  final String sitting_last = 'mushaf.sitting_last';
+  final String sitting_end = 'mushaf.sitting_end';
+  final String day_end = 'mushaf.day_end';
+  final String not_read = 'mushaf.not_read';
   final String read = 'mushaf.read';
+  final String continue_ayah = 'mushaf.continue_ayah';
   final String continue_page = 'mushaf.continue_page';
   final String start_page = 'mushaf.start_page';
   final String reread = 'mushaf.reread';
@@ -541,9 +552,35 @@ class _UpdateKeys {
 class _WhatsNewKeys {
   const _WhatsNewKeys();
   final String title = 'whats_new.title';
-  final String reminder = 'whats_new.reminder';
-  final String reminder_sub = 'whats_new.reminder_sub';
-  final String index = 'whats_new.index';
-  final String button = 'whats_new.button';
+  final String stop = 'whats_new.stop';
+  final String catch_up = 'whats_new.catch_up';
+  final String kahf = 'whats_new.kahf';
+  final String dark = 'whats_new.dark';
   final String ok = 'whats_new.ok';
+}
+
+class _KahfKeys {
+  const _KahfKeys();
+  final String title = 'kahf.title';
+  final String own = 'kahf.own';
+  final String in_plan = 'kahf.in_plan';
+  final String others = 'kahf.others';
+  final String surah = 'kahf.surah';
+  final String friday = 'kahf.friday';
+  final String in_today = 'kahf.in_today';
+  final String read = 'kahf.read';
+}
+
+class _ScanKeys {
+  const _ScanKeys();
+  final String button = 'scan.button';
+  final String title = 'scan.title';
+  final String desc = 'scan.desc';
+  final String aim = 'scan.aim';
+  final String reading = 'scan.reading';
+  final String missed = 'scan.missed';
+  final String allow = 'scan.allow';
+  final String allow_button = 'scan.allow_button';
+  final String no_camera = 'scan.no_camera';
+  final String light = 'scan.light';
 }

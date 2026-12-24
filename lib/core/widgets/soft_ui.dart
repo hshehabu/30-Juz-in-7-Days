@@ -61,13 +61,13 @@ class SoftGroup extends StatelessWidget {
 
   /// Start inset of the dividers, to line up with the rows' text.
   final double dividerIndent;
-  final Color color;
+  final Color? color;
 
   const SoftGroup({
     super.key,
     required this.children,
     this.dividerIndent = 0,
-    this.color = AppColors.paper,
+    this.color,
   });
 
   @override
@@ -75,25 +75,29 @@ class SoftGroup extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: color,
+        color: color ?? AppColors.paper,
         borderRadius: BorderRadius.circular(AppColors.listRadius),
         border: Border.all(color: AppColors.secondaryNeutral),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                thickness: 1,
-                indent: dividerIndent,
-                color: AppColors.secondaryNeutral,
-              ),
-            children[i],
+      // So that a touch shows on the rows, over the box's color.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: dividerIndent,
+                  color: AppColors.secondaryNeutral,
+                ),
+              children[i],
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -117,7 +121,7 @@ class SectionTitle extends StatelessWidget {
               header: true,
               child: Text(
                 text,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: AppColors.signalBlack,
@@ -143,7 +147,7 @@ class GroupLabel extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
           color: AppColors.textMuted,
@@ -253,7 +257,7 @@ class SheetHeader extends StatelessWidget {
               Expanded(
                 child: Text(
                   title!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                     color: AppColors.signalBlack,
@@ -269,7 +273,7 @@ class SheetHeader extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             subtitle!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               color: AppColors.secondaryText,
               height: 1.4,

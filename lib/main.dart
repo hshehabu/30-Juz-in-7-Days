@@ -12,6 +12,7 @@ import 'core/services/notification_service.dart';
 import 'core/services/storage_service.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'core/theme/app_typography.dart';
 import 'features/challenge/presentation/notifiers/challenge_providers.dart';
 import 'features/challenge/presentation/notifiers/challenge_state.dart';
@@ -52,14 +53,16 @@ Future<void> main() async {
   // Not awaited: time-zone data and the plugin load while the first frame
   // draws. Everything that schedules or reads notifications awaits the same
   // one-time setup itself.
-  unawaited(notificationService.initialize(
-    languageCode: storageService.languageCode,
-    onMarkCompleted: (dayNumber) {
-      container
-          .read(challengeStateProvider.notifier)
-          .markDayCompleted(dayNumber);
-    },
-  ));
+  unawaited(
+    notificationService.initialize(
+      languageCode: storageService.languageCode,
+      onMarkCompleted: (dayNumber) {
+        container
+            .read(challengeStateProvider.notifier)
+            .markDayCompleted(dayNumber);
+      },
+    ),
+  );
 
   runApp(
     EasyLocalization(
@@ -143,7 +146,9 @@ class _ThirtyJuzAppState extends ConsumerState<ThirtyJuzApp>
       await notifications.setLanguage(languageCode);
       if (changed) {
         await HomeWidgetService.update(
-            ref.read(challengeStateProvider).challenge, languageCode);
+          ref.read(challengeStateProvider).challenge,
+          languageCode,
+        );
       }
       if (changed || (isFirstSync && !_startupRefreshDone)) {
         _startupRefreshDone = true;
@@ -176,10 +181,13 @@ class _ThirtyJuzAppState extends ConsumerState<ThirtyJuzApp>
       }
       if (next.autoStartedNewCycle && !(prev?.autoStartedNewCycle ?? false)) {
         final series = next.series;
-        _showSnack(series != null
-            ? LocaleKeys.settings.series_started
-                .tr(args: ['${series.index}', '${series.total}'])
-            : LocaleKeys.settings.auto_continue_started.tr());
+        _showSnack(
+          series != null
+              ? LocaleKeys.settings.series_started.tr(
+                  args: ['${series.index}', '${series.total}'],
+                )
+              : LocaleKeys.settings.auto_continue_started.tr(),
+        );
       }
       // Keep the home-screen widget in sync with every progress change.
       if (next.isInitialized && !identical(prev?.challenge, next.challenge)) {
@@ -187,16 +195,38 @@ class _ThirtyJuzAppState extends ConsumerState<ThirtyJuzApp>
       }
     });
 
-    return MaterialApp(
-      onGenerateTitle: (context) => LocaleKeys.common.app_name.tr(),
-      debugShowCheckedModeBanner: false,
-      scaffoldMessengerKey: appScaffoldMessengerKey,
-      theme: AppTheme.lightTheme,
-      scrollBehavior: const SoftScrollBehavior(),
-      localizationsDelegates: context.localizationDelegates,
-      supportedLocales: context.supportedLocales,
-      locale: context.locale,
-      home: _buildHomeWidget(state),
+    // Light or dark: every color reads the palette, so a change rebuilds
+    // all widgets under the app.
+    final dark = isDarkFor(
+      ref.watch(themeModeProvider),
+      MediaQuery.platformBrightnessOf(context),
+    );
+    if (AppColors.isDark != dark) {
+      AppColors.isDark = dark;
+      rebuildAll(context as Element);
+    }
+    final overlay =
+        (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: AppColors.paper,
+            );
+
+    return ThemeFade(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlay,
+        child: MaterialApp(
+          onGenerateTitle: (context) => LocaleKeys.common.app_name.tr(),
+          debugShowCheckedModeBanner: false,
+          scaffoldMessengerKey: appScaffoldMessengerKey,
+          theme: AppTheme.lightTheme,
+          scrollBehavior: const SoftScrollBehavior(),
+          localizationsDelegates: context.localizationDelegates,
+          supportedLocales: context.supportedLocales,
+          locale: context.locale,
+          home: _buildHomeWidget(state),
+        ),
+      ),
     );
   }
 
@@ -239,7 +269,7 @@ class _SplashScreen extends StatelessWidget {
               style: AppTypography.appName(AppColors.signalBlack, size: 26),
             ),
             const SizedBox(height: 16),
-            const SizedBox(
+            SizedBox(
               width: 24,
               height: 24,
               child: CircularProgressIndicator(

@@ -15,6 +15,7 @@ class ChallengeModel extends Challenge {
     required super.createdAt,
     super.totalDays,
     super.startJuz,
+    super.kahfDay,
   });
 
   factory ChallengeModel.fromJson(Map<String, dynamic> raw) {
@@ -34,6 +35,7 @@ class ChallengeModel extends Challenge {
       createdAt: DateTime.parse(json['createdAt'] as String),
       totalDays: json['totalDays'] as int? ?? portionsList.length,
       startJuz: (json['startJuz'] as int? ?? 1).clamp(1, 30),
+      kahfDay: json['kahfDay'] as int?,
     );
   }
 
@@ -52,6 +54,7 @@ class ChallengeModel extends Challenge {
       'createdAt': createdAt.toIso8601String(),
       'totalDays': totalDays,
       'startJuz': startJuz,
+      'kahfDay': ?kahfDay,
     };
   }
 
@@ -67,6 +70,7 @@ class ChallengeModel extends Challenge {
       createdAt: entity.createdAt,
       totalDays: entity.totalDays,
       startJuz: entity.startJuz,
+      kahfDay: entity.kahfDay,
     );
   }
 
@@ -93,6 +97,7 @@ class ChallengeModel extends Challenge {
       createdAt: createdAt ?? this.createdAt,
       totalDays: totalDays ?? this.totalDays,
       startJuz: startJuz ?? this.startJuz,
+      kahfDay: kahfDay,
     );
   }
 }

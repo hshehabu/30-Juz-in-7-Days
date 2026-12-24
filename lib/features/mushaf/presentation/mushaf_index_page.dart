@@ -92,16 +92,20 @@ class _MushafIndexPageState extends ConsumerState<MushafIndexPage> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 20, 4),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 4),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back_rounded),
+                  Expanded(
+                    child: _SearchField(controller: _query, autofocus: widget.search, onChanged: _onQuery),
                   ),
                   const SizedBox(width: 4),
-                  Expanded(child: _SearchField(controller: _query, autofocus: widget.search, onChanged: _onQuery)),
+                  // Closes at the end: the right in English, the left in Arabic.
+                  IconButton(
+                    key: const ValueKey('mushaf_index_close'),
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(Icons.close_rounded, color: AppColors.signalBlack),
+                  ),
                 ],
               ),
             ),
@@ -161,7 +165,7 @@ class _SearchField extends StatelessWidget {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: LocaleKeys.mushaf.search_hint.tr(),
-        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
+        prefixIcon: Icon(Icons.search_rounded, color: AppColors.textMuted),
         suffixIcon: ListenableBuilder(
           listenable: controller,
           builder: (context, _) => controller.text.isEmpty
@@ -235,12 +239,7 @@ class _Tabs extends StatelessWidget {
               ),
             ),
           ),
-          Row(
-            children: [
-              tab(LocaleKeys.mushaf.surahs.tr(), !juz, false),
-              tab(LocaleKeys.mushaf.juzs.tr(), juz, true),
-            ],
-          ),
+          Row(children: [tab(LocaleKeys.mushaf.surahs.tr(), !juz, false), tab(LocaleKeys.mushaf.juzs.tr(), juz, true)]),
         ],
       ),
     );
@@ -374,17 +373,13 @@ class _SurahRow extends StatelessWidget {
                       surah.name(AppLanguage.isArabic(context)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.signalBlack,
-                      ),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.signalBlack),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Text(
                     LocaleKeys.common.page_number.tr(args: ['${surah.startPage}']),
-                    style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 13, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -538,14 +533,12 @@ class _Results extends ConsumerWidget {
         if (found.ayahs.isNotEmpty) ...[
           if (found.surahs.isNotEmpty) const SizedBox(height: 22),
           GroupLabel(
-            (found.more ? LocaleKeys.mushaf.ayahs_more : LocaleKeys.mushaf.ayahs_found)
-                .tr(args: ['${found.ayahs.length}']),
+            (found.more ? LocaleKeys.mushaf.ayahs_more : LocaleKeys.mushaf.ayahs_found).tr(
+              args: ['${found.ayahs.length}'],
+            ),
           ),
           SoftGroup(
-            children: [
-              for (final ayah in found.ayahs)
-                _AyahRow(ayah: ayah, onTap: () => onTap(ayah.page)),
-            ],
+            children: [for (final ayah in found.ayahs) _AyahRow(ayah: ayah, onTap: () => onTap(ayah.page))],
           ),
         ],
       ],
@@ -577,12 +570,12 @@ class _AyahRow extends StatelessWidget {
                       '${QuranData.surah(ayah.surah).name(AppLanguage.isArabic(context))} ${ayah.number}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.dustyGreenDark),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.dustyGreenDark),
                     ),
                   ),
                   Text(
                     LocaleKeys.common.page_number.tr(args: ['${ayah.page}']),
-                    style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 13, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -592,12 +585,7 @@ class _AyahRow extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textDirection: TextDirection.rtl,
-                style: const TextStyle(
-                  fontFamily: MushafFonts.hafs,
-                  fontSize: 21,
-                  height: 1.7,
-                  color: MushafColors.ink,
-                ),
+                style: TextStyle(fontFamily: MushafFonts.hafs, fontSize: 21, height: 1.7, color: MushafColors.ink),
               ),
             ],
           ),

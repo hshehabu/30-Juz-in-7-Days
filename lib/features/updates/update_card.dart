@@ -44,13 +44,13 @@ class UpdateCard extends ConsumerWidget {
               Container(
                 width: 36,
                 height: 36,
-                decoration: const BoxDecoration(color: AppColors.paper, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: AppColors.paper, shape: BoxShape.circle),
                 child: stage == UpdateStage.downloading
                     ? const Padding(
                         padding: EdgeInsets.all(10),
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.dustyGreenDark),
+                    : Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.dustyGreenDark),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -76,7 +76,7 @@ class UpdateCard extends ConsumerWidget {
                 IconButton(
                   tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                   onPressed: notifier.dismiss,
-                  icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textMuted),
+                  icon: Icon(Icons.close_rounded, size: 18, color: AppColors.textMuted),
                 ),
             ],
           ),

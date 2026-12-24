@@ -14,8 +14,8 @@ class CircularProgressBadge extends StatelessWidget {
   final String? centerLabel;
   final double size;
   final double strokeWidth;
-  final Color progressColor;
-  final Color trackColor;
+  final Color? progressColor;
+  final Color? trackColor;
 
   const CircularProgressBadge({
     super.key,
@@ -25,8 +25,8 @@ class CircularProgressBadge extends StatelessWidget {
     this.centerLabel,
     this.size = 72,
     this.strokeWidth = 6.0,
-    this.progressColor = AppColors.dustyGreenDark,
-    this.trackColor = AppColors.secondaryNeutral,
+    this.progressColor,
+    this.trackColor,
   });
 
   @override
@@ -49,8 +49,8 @@ class CircularProgressBadge extends StatelessWidget {
               painter: _CircularProgressPainter(
                 progress: progress,
                 strokeWidth: strokeWidth,
-                progressColor: progressColor,
-                trackColor: trackColor,
+                progressColor: progressColor ?? AppColors.dustyGreenDark,
+                trackColor: trackColor ?? AppColors.secondaryNeutral,
               ),
             ),
             // The label always fits inside the ring.
@@ -74,7 +74,7 @@ class CircularProgressBadge extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         sublabel,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w500,
                           color: AppColors.secondaryText,

@@ -79,7 +79,7 @@ class PortionRoute extends StatelessWidget {
                     name,
                     style: isAr
                         ? AppTypography.arabicSurahTitle(AppColors.ink, 24)
-                        : const TextStyle(
+                        : TextStyle(
                             fontSize: 21,
                             fontWeight: FontWeight.w700,
                             color: AppColors.signalBlack,
@@ -92,7 +92,7 @@ class PortionRoute extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               LocaleKeys.common.page_number.tr(args: ['$page']),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: AppColors.dustyGreenDark,

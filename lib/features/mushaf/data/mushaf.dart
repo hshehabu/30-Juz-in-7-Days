@@ -13,13 +13,24 @@ enum MushafLineKind { ayah, surahTitle, basmala }
 /// One word on a page, or the end-of-ayah number after an ayah's last word.
 @immutable
 class MushafWord {
-  const MushafWord(this.text, {this.isAyahEnd = false});
+  const MushafWord(this.text, {this.isAyahEnd = false, this.ayah = 0});
 
   /// KFGQPC Hafs text, exactly as stored.
   final String text;
 
   /// The ayah number, which the Hafs font draws as the end-of-ayah ornament.
   final bool isAyahEnd;
+
+  /// The ayah this word belongs to, as an [AyahKey] (0 when unknown).
+  final int ayah;
+}
+
+/// An ayah as one number: surah * 1000 + ayah, e.g. 40045 for Ghafir 45.
+extension type const AyahKey(int value) {
+  AyahKey.of(int surah, int ayah) : value = surah * 1000 + ayah;
+
+  int get surah => value ~/ 1000;
+  int get ayah => value % 1000;
 }
 
 @immutable
@@ -73,22 +84,17 @@ class Mushaf {
   static Future<Mushaf>? _loading;
 
   /// Loads once; later calls share the same mushaf.
-  static Future<Mushaf> load({AssetBundle? bundle}) =>
-      _loading ??= (bundle ?? rootBundle)
-          .loadString(mushafAsset, cache: false)
-          .then((raw) => compute(_decode, raw))
-          .then(Mushaf.fromJson);
+  static Future<Mushaf> load({AssetBundle? bundle}) => _loading ??= (bundle ?? rootBundle)
+      .loadString(mushafAsset, cache: false)
+      .then((raw) => compute(_decode, raw))
+      .then(Mushaf.fromJson);
 
   static Map<String, dynamic> _decode(String raw) => jsonDecode(raw) as Map<String, dynamic>;
 
-  factory Mushaf.fromJson(Map<String, dynamic> json) => Mushaf._(
-    (json['w'] as List).cast<String>(),
-    (json['e'] as List).cast<int>().toSet(),
-    [
-      for (final page in json['p'] as List)
-        [for (final line in page as List) (line as List).cast<int>()],
-    ],
-  );
+  factory Mushaf.fromJson(Map<String, dynamic> json) =>
+      Mushaf._((json['w'] as List).cast<String>(), (json['e'] as List).cast<int>().toSet(), [
+        for (final page in json['p'] as List) [for (final line in page as List) (line as List).cast<int>()],
+      ]);
 
   MushafPage page(int number) => _built.putIfAbsent(number, () {
     final lines = _pages[(number.clamp(1, pageCount)) - 1];
@@ -100,12 +106,49 @@ class Mushaf {
             kind: MushafLineKind.values[kind],
             surah: surah,
             words: kind == 0
-                ? [for (var id = first; id <= last; id++) MushafWord(_words[id - 1], isAyahEnd: _ends.contains(id))]
+                ? [
+                    for (var id = first; id <= last; id++)
+                      MushafWord(_words[id - 1], isAyahEnd: _ends.contains(id), ayah: _wordAyah[id - 1]),
+                  ]
                 : const [],
           ),
       ],
     );
   });
+
+  /// The ayah ([AyahKey]) of every word, in word order, built on first use.
+  late final List<int> _wordAyah = _buildWordAyahs();
+
+  List<int> _buildWordAyahs() {
+    final out = List<int>.filled(_words.length, 0);
+    var surah = 0;
+    var number = 1;
+    for (final page in _pages) {
+      for (final [kind, s, first, last] in page) {
+        if (kind == MushafLineKind.surahTitle.index) {
+          surah = s;
+          number = 1;
+        }
+        if (kind != MushafLineKind.ayah.index) continue;
+        for (var id = first; id <= last; id++) {
+          out[id - 1] = AyahKey.of(surah, number).value;
+          if (_ends.contains(id)) number++;
+        }
+      }
+    }
+    return out;
+  }
+
+  /// The ayahs on page [number], in reading order, as [AyahKey] values.
+  List<int> ayahsOn(int number) {
+    final out = <int>[];
+    for (final line in page(number).lines) {
+      for (final w in line.words) {
+        if (out.isEmpty || out.last != w.ayah) out.add(w.ayah);
+      }
+    }
+    return out;
+  }
 
   /// Every ayah in order, built on first use.
   late final List<MushafAyah> ayahs = _buildAyahs();
@@ -136,6 +179,21 @@ class Mushaf {
     }
     return out;
   }
+
+  /// The ayah after [ayah] on [page], or null when [ayah] ends the page.
+  int? ayahAfter(int page, int ayah) {
+    final ayahs = ayahsOn(page);
+    final i = ayahs.indexOf(ayah);
+    return i < 0 || i == ayahs.length - 1 ? null : ayahs[i + 1];
+  }
+
+  /// The first words of [ayah] on [page], for a small preview.
+  String ayahOpening(int page, int ayah, {int words = 5}) => [
+    for (final line in this.page(page).lines)
+      if (line.kind == MushafLineKind.ayah)
+        for (final w in line.words)
+          if (w.ayah == ayah && !w.isAyahEnd) w.text,
+  ].take(words).join(' ');
 
   /// The first words of [number]'s first ayah line, for a small preview.
   String opening(int number, {int words = 5}) {

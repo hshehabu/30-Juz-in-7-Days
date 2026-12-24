@@ -81,8 +81,7 @@ class PlanAdjuster {
   static AdjustProposal? propose(Challenge challenge) {
     final open = _openDays(challenge);
     if (open == null) return null;
-    return _build(
-        challenge, open, _split(open.unread, open.openDays.length));
+    return _build(challenge, open, _split(open.unread, open.openDays.length));
   }
 
   /// The plan with each remaining day reading [sizes] pages, in day order,
@@ -108,6 +107,33 @@ class PlanAdjuster {
     return _build(challenge, open, ranges);
   }
 
+  /// Repairs a plan where a day still ahead was given pages a finished day
+  /// already read (2.0.2 could do this when spreading after a partly read
+  /// day). Re-spreads only the unread pages over the days ahead. Null when
+  /// the plan is fine, or when past days are missed: the reader then decides
+  /// through "Adjust plan", which now counts correctly.
+  static List<DayPortion>? repairOverlaps(Challenge challenge) {
+    if (!challenge.isActive || challenge.isBehindSchedule) return null;
+    final done = _donePages(challenge);
+    final today = challenge.currentDayNumber;
+    final overlaps = challenge.portions.any(
+      (p) =>
+          p.dayNumber >= today &&
+          !p.isCompleted &&
+          [
+            for (var page = p.startPage; page <= p.endPage; page++) page,
+          ].any(done.contains),
+    );
+    if (!overlaps) return null;
+    return propose(challenge)?.portions;
+  }
+
+  static Set<int> _donePages(Challenge challenge) => {
+    for (final p in challenge.portions)
+      if (p.isCompleted)
+        for (var page = p.startPage; page <= p.endPage; page++) page,
+  };
+
   static bool _isOneRun(List<int> pages) =>
       pages.isNotEmpty && pages.last - pages.first + 1 == pages.length;
 
@@ -116,7 +142,6 @@ class PlanAdjuster {
     if (!challenge.isActive) return null;
     final today = challenge.currentDayNumber;
     final slots = challenge.slots;
-    final covered = challenge.completedBlockIndices;
 
     final openDays = [
       for (final p in challenge.portions)
@@ -136,18 +161,19 @@ class PlanAdjuster {
         readPrefixes[p.dayNumber] = PageRange(p.startPage, end);
       }
     }
+    // Read = every page of a finished day, plus what missed days read. A
+    // finished day need not cover a whole plan day (a partly read day closes
+    // with just its pages), so count pages, not plan days.
     final alreadyRead = {
+      ..._donePages(challenge),
       for (final r in readPrefixes.values)
         for (var page = r.start; page <= r.end; page++) page,
     };
 
-    // Unread pages = every page of a plan day not yet fully read, less what
-    // missed days read.
     final unread = <int>[
-      for (var i = 0; i < slots.length; i++)
-        if (!covered.contains(i))
-          for (var p = slots[i].start; p <= slots[i].end; p++)
-            if (!alreadyRead.contains(p)) p,
+      for (final slot in slots)
+        for (var p = slot.start; p <= slot.end; p++)
+          if (!alreadyRead.contains(p)) p,
     ];
     if (unread.isEmpty) return null;
     return (openDays: openDays, unread: unread, readPrefixes: readPrefixes);
@@ -200,15 +226,16 @@ class PlanAdjuster {
     // A partly read missed day closes with the pages it read.
     readPrefixes.forEach((day, range) {
       final old = challenge.portions.firstWhere((p) => p.dayNumber == day);
-      newByDay[day] = DayPortion.forRange(
-        dayNumber: day,
-        range: range,
-        partsCount: old.partsCount,
-      ).copyWith(
-        partsCustom: old.partsCustom,
-        isCompleted: true,
-        completedAt: now,
-      );
+      newByDay[day] =
+          DayPortion.forRange(
+            dayNumber: day,
+            range: range,
+            partsCount: old.partsCount,
+          ).copyWith(
+            partsCustom: old.partsCustom,
+            isCompleted: true,
+            completedAt: now,
+          );
     });
 
     return AdjustProposal(
@@ -225,9 +252,11 @@ class PlanAdjuster {
             after: newByDay[old.dayNumber]!,
           ),
       ],
-      clearsProgress: openDays.any((p) =>
-          (p.readParts.isNotEmpty || p.validBookmark != null) &&
-          newByDay[p.dayNumber]!.pageRange != p.pageRange),
+      clearsProgress: openDays.any(
+        (p) =>
+            (p.readParts.isNotEmpty || p.validBookmark != null) &&
+            newByDay[p.dayNumber]!.pageRange != p.pageRange,
+      ),
       unreadPages: unread.length,
       canCustomize: openDays.length > 1 && _isOneRun(unread),
     );

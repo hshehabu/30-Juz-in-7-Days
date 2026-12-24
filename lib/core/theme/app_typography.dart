@@ -108,10 +108,8 @@ class AppTypography {
   }
 
   // Specialized styles for classical quotes & arabic citations
-  static TextStyle scholarlyQuote([
-    Color color = AppColors.dustyGreen,
-    bool isArabic = false,
-  ]) {
+  static TextStyle scholarlyQuote([Color? color, bool isArabic = false]) {
+    color ??= AppColors.dustyGreen;
     if (isArabic) {
       return GoogleFonts.amiri(
         fontSize: 18,
@@ -143,10 +141,8 @@ class AppTypography {
         ],
       );
 
-  static TextStyle appBarTitle([
-    Color color = AppColors.signalBlack,
-    bool isArabic = false,
-  ]) {
+  static TextStyle appBarTitle([Color? color, bool isArabic = false]) {
+    color ??= AppColors.signalBlack;
     if (isArabic) {
       return GoogleFonts.tajawal(
         fontSize: 20,
@@ -162,10 +158,8 @@ class AppTypography {
     );
   }
 
-  static TextStyle arabicSurahTitle([
-    Color color = AppColors.dustyGreen,
-    double fontSize = 18,
-  ]) {
+  static TextStyle arabicSurahTitle([Color? color, double fontSize = 18]) {
+    color ??= AppColors.dustyGreen;
     return GoogleFonts.amiri(
       fontSize: fontSize,
       fontWeight: FontWeight.w700,

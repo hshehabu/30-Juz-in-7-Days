@@ -22,6 +22,9 @@ class Challenge {
   /// khatmah already partway through. The plan covers this juz to the end.
   final int startJuz;
 
+  /// The day arranged to hold all of Al-Kahf on a Friday, if one was.
+  final int? kahfDay;
+
   const Challenge({
     required this.id,
     required this.startDate,
@@ -33,6 +36,7 @@ class Challenge {
     required this.createdAt,
     this.totalDays = KhatmahConstants.totalDays,
     this.startJuz = 1,
+    this.kahfDay,
   });
 
   TimeOfDay get reminderTime =>
@@ -41,7 +45,7 @@ class Challenge {
   /// The plan's daily page ranges. Progress is measured by how many of these
   /// are fully read, so an adjusted portion that absorbs a missed day counts
   /// for both days.
-  List<PageRange> get slots => KhatmahPlan.slots(totalDays, fromJuz: startJuz);
+  List<PageRange> get slots => KhatmahPlan.slots(totalDays, fromJuz: startJuz, kahfDay: kahfDay);
 
   /// Juz in this khatmah's plan: 30, or fewer when it continues from later on.
   int get juzInPlan => KhatmahPlan.totalJuz - startJuz + 1;
@@ -255,25 +259,23 @@ class Challenge {
     return portions.any((p) => _isMissed(p, day - 1, covered));
   }
 
-  /// Number of past portions neither completed nor rescheduled.
-  int get missedPortionsCount {
+  /// Past portions neither completed nor rescheduled, oldest first.
+  List<DayPortion> get missedPortions {
     final day = currentDayNumber;
-    if (day <= 1) return 0;
+    if (day <= 1) return const [];
     final lastPast = day > totalDays ? totalDays : day - 1;
     final covered = _coveredOrScheduled;
-    return portions.where((p) => _isMissed(p, lastPast, covered)).length;
+    return [
+      for (final p in portions)
+        if (_isMissed(p, lastPast, covered)) p,
+    ]..sort((a, b) => a.dayNumber.compareTo(b.dayNumber));
   }
 
-  /// Unread pages of the past portions counted in [missedPortionsCount].
-  int get missedPagesCount {
-    final day = currentDayNumber;
-    if (day <= 1) return 0;
-    final lastPast = day > totalDays ? totalDays : day - 1;
-    final covered = _coveredOrScheduled;
-    return portions
-        .where((p) => _isMissed(p, lastPast, covered))
-        .fold(0, (sum, p) => sum + p.pagesLeft);
-  }
+  int get missedPortionsCount => missedPortions.length;
+
+  /// Unread pages of the [missedPortions].
+  int get missedPagesCount =>
+      missedPortions.fold(0, (sum, p) => sum + p.pagesLeft);
 
   /// Pages still to read today: today's portion minus what is already read.
   int get pagesLeftToday {
@@ -321,6 +323,7 @@ class Challenge {
       createdAt: createdAt ?? this.createdAt,
       totalDays: totalDays ?? this.totalDays,
       startJuz: startJuz ?? this.startJuz,
+      kahfDay: kahfDay,
     );
   }
 }

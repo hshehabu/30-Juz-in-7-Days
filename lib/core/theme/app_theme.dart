@@ -6,19 +6,23 @@ import 'app_typography.dart';
 class AppTheme {
   AppTheme._();
 
+  /// The theme for the palette in use ([AppColors.isDark]).
   static ThemeData get lightTheme {
+    final dark = AppColors.isDark;
     final base = ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
-      colorScheme: const ColorScheme.light(
-        primary: AppColors.ink,
-        onPrimary: AppColors.buttonText,
-        secondary: AppColors.secondaryNeutral,
-        onSecondary: AppColors.secondaryText,
-        surface: AppColors.paper,
-        onSurface: AppColors.bodyGray,
-        outline: AppColors.mistGray,
-      ),
+      brightness: dark ? Brightness.dark : Brightness.light,
+      colorScheme: (dark ? const ColorScheme.dark() : const ColorScheme.light())
+          .copyWith(
+            primary: AppColors.ink,
+            onPrimary: AppColors.buttonText,
+            secondary: AppColors.secondaryNeutral,
+            onSecondary: AppColors.secondaryText,
+            surface: AppColors.paper,
+            onSurface: AppColors.bodyGray,
+            outline: AppColors.mistGray,
+            error: AppColors.terracotta,
+          ),
     );
 
     return base.copyWith(
@@ -38,7 +42,7 @@ class AppTheme {
         color: AppColors.paper,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppColors.cardRadius),
-          side: const BorderSide(color: AppColors.secondaryNeutral, width: 1),
+          side: BorderSide(color: AppColors.secondaryNeutral, width: 1),
         ),
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
@@ -52,7 +56,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: true,
         titleTextStyle: AppTypography.appBarTitle(AppColors.signalBlack),
-        iconTheme: const IconThemeData(color: AppColors.signalBlack),
+        iconTheme: IconThemeData(color: AppColors.signalBlack),
       ),
 
       // Primary CTA button: Dusty Green, 4.8px radius, zero elevation
@@ -116,7 +120,7 @@ class AppTheme {
       ),
 
       // Bottom sheets: rounded, borderless
-      bottomSheetTheme: const BottomSheetThemeData(
+      bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: AppColors.paper,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -127,14 +131,14 @@ class AppTheme {
       ),
 
       // Dividers: Subtle secondary neutral
-      dividerTheme: const DividerThemeData(
+      dividerTheme: DividerThemeData(
         color: AppColors.secondaryNeutral,
         thickness: 1,
         space: 20,
       ),
 
       // Bottom Navigation Bar: Flat white, dusty green active items
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.paper,
         selectedItemColor: AppColors.dustyGreen,
         unselectedItemColor: AppColors.secondaryText,
@@ -160,7 +164,7 @@ class AppTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.standardRadius),
-          borderSide: const BorderSide(color: AppColors.mistGray),
+          borderSide: BorderSide(color: AppColors.mistGray),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.standardRadius),
@@ -168,7 +172,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.standardRadius),
-          borderSide: const BorderSide(color: AppColors.dustyGreen, width: 1.5),
+          borderSide: BorderSide(color: AppColors.dustyGreen, width: 1.5),
         ),
       ),
     );
@@ -195,14 +199,27 @@ class SoftPageTransitionsBuilder extends PageTransitionsBuilder {
     Widget child,
   ) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final enter = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-    final under = CurvedAnimation(parent: secondaryAnimation, curve: Curves.easeOutCubic);
+    final enter = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final under = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeOutCubic,
+    );
     return SlideTransition(
-      position: Tween(begin: Offset.zero, end: Offset(rtl ? 0.04 : -0.04, 0)).animate(under),
+      position: Tween(
+        begin: Offset.zero,
+        end: Offset(rtl ? 0.04 : -0.04, 0),
+      ).animate(under),
       child: FadeTransition(
         opacity: enter,
         child: SlideTransition(
-          position: Tween(begin: Offset(rtl ? -0.08 : 0.08, 0), end: Offset.zero).animate(enter),
+          position: Tween(
+            begin: Offset(rtl ? -0.08 : 0.08, 0),
+            end: Offset.zero,
+          ).animate(enter),
           child: child,
         ),
       ),

@@ -83,7 +83,7 @@ class AppConfirmationSheet extends StatelessWidget {
             : AppColors.controlSurface);
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.paper,
         borderRadius:
             BorderRadius.vertical(top: Radius.circular(AppColors.sheetRadius)),

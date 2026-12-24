@@ -36,7 +36,11 @@ void main() {
     }).toList();
   }
 
-  Challenge challengeOnDay(int day, {bool day1Completed = false, String id = 'adj'}) {
+  Challenge challengeOnDay(
+    int day, {
+    bool day1Completed = false,
+    String id = 'adj',
+  }) {
     final start = DateTime.now().subtract(Duration(days: day - 1));
     return Challenge(
       id: id,
@@ -49,14 +53,20 @@ void main() {
     );
   }
 
-  Future<void> pumpSheet(WidgetTester tester, Challenge challenge,
-      void Function(List<DayPortion>) onConfirm) async {
+  Future<void> pumpSheet(
+    WidgetTester tester,
+    Challenge challenge,
+    void Function(List<DayPortion>) onConfirm,
+  ) async {
     await tester.pumpWidget(
       wrapWithLocalization(
         Builder(
           builder: (context) => TextButton(
-            onPressed: () => AdjustPlanSheet.show(context,
-                challenge: challenge, onConfirm: onConfirm),
+            onPressed: () => AdjustPlanSheet.show(
+              context,
+              challenge: challenge,
+              onConfirm: onConfirm,
+            ),
             child: const Text("open"),
           ),
         ),
@@ -77,8 +87,11 @@ void main() {
       // Pages 106..604 = 499 pages over 5 days.
       final sizes = proposal.days.map((d) => d.after.pageCount).toList();
       expect(sizes.reduce((a, b) => a + b), 499);
-      expect(sizes.reduce((a, b) => a > b ? a : b) -
-          sizes.reduce((a, b) => a < b ? a : b), lessThanOrEqualTo(1));
+      expect(
+        sizes.reduce((a, b) => a > b ? a : b) -
+            sizes.reduce((a, b) => a < b ? a : b),
+        lessThanOrEqualTo(1),
+      );
       expect(proposal.days.first.after.startPage, 106);
       expect(proposal.days.first.after.startSurah, 'Al-Ma\'idah');
       expect(proposal.days.last.after.endPage, 604);
@@ -100,18 +113,22 @@ void main() {
       expect(adjusted.missedPortionsCount, 0);
       expect(adjusted.rescheduledToDay(adjusted.portions.first), 2);
 
-      final read = adjusted.copyWith(portions: [
-        for (final p in adjusted.portions)
-          p.dayNumber == 2 ? p.copyWith(isCompleted: true) : p,
-      ]);
+      final read = adjusted.copyWith(
+        portions: [
+          for (final p in adjusted.portions)
+            p.dayNumber == 2 ? p.copyWith(isCompleted: true) : p,
+        ],
+      );
       // ~100 pages read counts as one day, not zero.
       expect(read.completedPortionsCount, 1);
       expect(read.isBehindSchedule, isFalse);
 
-      final all = read.copyWith(portions: [
-        for (final p in read.portions)
-          p.dayNumber >= 2 ? p.copyWith(isCompleted: true) : p,
-      ]);
+      final all = read.copyWith(
+        portions: [
+          for (final p in read.portions)
+            p.dayNumber >= 2 ? p.copyWith(isCompleted: true) : p,
+        ],
+      );
       expect(all.isAllPortionsCompleted, isTrue);
       expect(all.completedPortionsCount, 7);
     });
@@ -126,8 +143,10 @@ void main() {
         totalDays: 30,
         portions: [
           for (var i = 0; i < 30; i++)
-            DayPortion.forRange(dayNumber: i + 1, range: slots[i])
-                .copyWith(isCompleted: i < 5),
+            DayPortion.forRange(
+              dayNumber: i + 1,
+              range: slots[i],
+            ).copyWith(isCompleted: i < 5),
         ],
         reminderHour: 18,
         reminderMinute: 0,
@@ -165,10 +184,12 @@ void main() {
     test('pages a missed day already read are skipped, not read again', () {
       // Day 1 stopped at page 72, day 2 untouched, today is day 3.
       final base = challengeOnDay(3);
-      final c = base.copyWith(portions: [
-        for (final p in base.portions)
-          p.dayNumber == 1 ? p.copyWith(bookmarkPage: 72) : p,
-      ]);
+      final c = base.copyWith(
+        portions: [
+          for (final p in base.portions)
+            p.dayNumber == 1 ? p.copyWith(bookmarkPage: 72) : p,
+        ],
+      );
       final day1 = c.portions.first;
       final proposal = PlanAdjuster.propose(c)!;
 
@@ -189,23 +210,32 @@ void main() {
       expect(adjusted.isBehindSchedule, isFalse);
       expect(adjusted.pagesRead, c.pagesRead);
       // Reading every remaining day still finishes the khatmah.
-      final done = adjusted.copyWith(portions: [
-        for (final p in adjusted.portions) p.copyWith(isCompleted: true),
-      ]);
+      final done = adjusted.copyWith(
+        portions: [
+          for (final p in adjusted.portions) p.copyWith(isCompleted: true),
+        ],
+      );
       expect(done.isAllPortionsCompleted, isTrue);
 
       // Hand-picked sizes skip the same pages.
-      final custom = PlanAdjuster.withSizes(
-          c, [proposal.unreadPages - 4, 1, 1, 1, 1])!;
+      final custom = PlanAdjuster.withSizes(c, [
+        proposal.unreadPages - 4,
+        1,
+        1,
+        1,
+        1,
+      ])!;
       expect(custom.days.first.after.startPage, 73);
     });
 
     test('a sitting ticked out of order is not skipped', () {
       final base = challengeOnDay(3);
-      final c = base.copyWith(portions: [
-        for (final p in base.portions)
-          p.dayNumber == 1 ? p.copyWith(readParts: [2]) : p,
-      ]);
+      final c = base.copyWith(
+        portions: [
+          for (final p in base.portions)
+            p.dayNumber == 1 ? p.copyWith(readParts: [2]) : p,
+        ],
+      );
       final proposal = PlanAdjuster.propose(c)!;
       expect(proposal.days.first.after.startPage, c.portions.first.startPage);
       final byDay = {for (final p in proposal.portions) p.dayNumber: p};
@@ -215,11 +245,96 @@ void main() {
     test('no hand sizing when a later day was already read', () {
       // Day 1 missed, today is day 2, day 4 read ahead: two separate runs.
       final base = challengeOnDay(2);
-      final c = base.copyWith(portions: [
-        for (final p in base.portions)
-          p.dayNumber == 4 ? p.copyWith(isCompleted: true) : p,
-      ]);
+      final c = base.copyWith(
+        portions: [
+          for (final p in base.portions)
+            p.dayNumber == 4 ? p.copyWith(isCompleted: true) : p,
+        ],
+      );
       expect(PlanAdjuster.propose(c)!.canCustomize, isFalse);
+    });
+
+    test('a second catch-up starts where the reader stopped', () {
+      // 4 days from juz 20 (pages 382..604), as on the user's phone.
+      Challenge onDay(int day, List<DayPortion> portions) {
+        final start = DateTime.now().subtract(Duration(days: day - 1));
+        return Challenge(
+          id: 'twice',
+          startDate: start,
+          endDate: start.add(const Duration(days: 3)),
+          portions: portions,
+          reminderHour: 18,
+          reminderMinute: 0,
+          createdAt: start,
+          totalDays: 4,
+          startJuz: 20,
+        );
+      }
+
+      final slots = KhatmahPlan.slots(4, fromJuz: 20);
+      final fresh = [
+        for (var i = 0; i < 4; i++)
+          DayPortion.forRange(dayNumber: i + 1, range: slots[i]),
+      ];
+
+      // Day 2: day 1 stopped at page 427, spread.
+      var c = onDay(2, [
+        fresh[0].copyWith(bookmarkPage: 427),
+        ...fresh.skip(1),
+      ]);
+      c = c.copyWith(portions: PlanAdjuster.propose(c)!.portions);
+      expect(c.portions[1].startPage, 428);
+
+      // Day 3: day 2 stopped at page 457 (end of Sad), spread again.
+      c = onDay(3, [
+        c.portions[0],
+        c.portions[1].copyWith(bookmarkPage: 457),
+        ...c.portions.skip(2),
+      ]);
+      final second = PlanAdjuster.propose(c)!;
+      final byDay = {for (final p in second.portions) p.dayNumber: p};
+      expect(byDay[3]!.startPage, 458);
+      expect(byDay[4]!.endPage, 604);
+      expect(
+        byDay[3]!.pageCount - byDay[4]!.pageCount,
+        inInclusiveRange(-1, 1),
+      );
+      expect(second.unreadPages, 604 - 458 + 1);
+    });
+
+    test('a plan that repeats pages already read is repaired', () {
+      // What 2.0.2 saved on the user's phone.
+      final start = DateTime.now().subtract(const Duration(days: 2));
+      DayPortion day(int n, int from, int to, {bool done = false}) =>
+          DayPortion.forRange(
+            dayNumber: n,
+            range: PageRange(from, to),
+          ).copyWith(isCompleted: done);
+      final c = Challenge(
+        id: 'broken',
+        startDate: start,
+        endDate: start.add(const Duration(days: 3)),
+        portions: [
+          day(1, 382, 427, done: true),
+          day(2, 428, 457, done: true),
+          day(3, 382, 427),
+          day(4, 458, 604),
+        ],
+        reminderHour: 18,
+        reminderMinute: 0,
+        createdAt: start,
+        totalDays: 4,
+        startJuz: 20,
+      );
+      final fixed = PlanAdjuster.repairOverlaps(c)!;
+      expect(fixed[0].pageRange, const PageRange(382, 427));
+      expect(fixed[1].pageRange, const PageRange(428, 457));
+      expect(fixed[2].startPage, 458);
+      expect(fixed[3].endPage, 604);
+      expect(fixed[2].endPage + 1, fixed[3].startPage);
+
+      // A sound plan is left alone.
+      expect(PlanAdjuster.repairOverlaps(c.copyWith(portions: fixed)), isNull);
     });
 
     test('nothing to propose once the period has ended', () {
@@ -229,22 +344,31 @@ void main() {
 
   group('Catch-up sheet', () {
     Finder sliderOf(int day) => find.descendant(
-        of: find.byKey(Key('adjust_day_$day')), matching: find.byType(Slider));
+      of: find.byKey(Key('adjust_day_$day')),
+      matching: find.byType(Slider),
+    );
     String status(WidgetTester tester) => tester
-        .widgetList<Text>(find.descendant(
+        .widgetList<Text>(
+          find.descendant(
             of: find.byKey(const Key('adjust_status')),
-            matching: find.byType(Text)))
+            matching: find.byType(Text),
+          ),
+        )
         .first
         .data!;
     bool applyEnabled(WidgetTester tester) => tester
         .widget<ElevatedButton>(find.byKey(const Key('adjust_apply')))
         .enabled;
 
-    testWidgets('opens prefilled and evenly shared, applies in one tap',
-        (tester) async {
+    testWidgets('opens prefilled and evenly shared, applies in one tap', (
+      tester,
+    ) async {
       List<DayPortion>? result;
-      await pumpSheet(tester, challengeOnDay(3, day1Completed: true),
-          (p) => result = p);
+      await pumpSheet(
+        tester,
+        challengeOnDay(3, day1Completed: true),
+        (p) => result = p,
+      );
 
       expect(find.text('Catch up'), findsOneWidget);
       expect(find.text('You are 102 pages behind (day 2).'), findsOneWidget);
@@ -260,11 +384,15 @@ void main() {
       expect(find.text('Catch up'), findsNothing);
     });
 
-    testWidgets('sliding a day down frees pages; Even out puts them back',
-        (tester) async {
+    testWidgets('sliding a day down frees pages; Even out puts them back', (
+      tester,
+    ) async {
       List<DayPortion>? result;
-      await pumpSheet(tester, challengeOnDay(3, day1Completed: true),
-          (p) => result = p);
+      await pumpSheet(
+        tester,
+        challengeOnDay(3, day1Completed: true),
+        (p) => result = p,
+      );
 
       await tester.drag(sliderOf(3), const Offset(-120, 0));
       await tester.pumpAndSettle();
@@ -302,8 +430,9 @@ void main() {
       expect(applyEnabled(tester), isTrue);
     });
 
-    testWidgets('after the period ends there is nothing to adjust',
-        (tester) async {
+    testWidgets('after the period ends there is nothing to adjust', (
+      tester,
+    ) async {
       await pumpSheet(tester, challengeOnDay(10), (_) {});
       expect(find.text('Nothing to adjust'), findsOneWidget);
       expect(find.text('Spread it'), findsNothing);
@@ -313,11 +442,13 @@ void main() {
     testWidgets('applying from Home hides the banner', (tester) async {
       final initial = challengeOnDay(4); // Days 1-3 missed
       expect(initial.missedPortionsCount, 3);
-      final fakeNotifier = _FakeChallengeNotifier(ChallengeState(
-        isLoading: false,
-        challenge: initial,
-        hasCompletedOnboarding: true,
-      ));
+      final fakeNotifier = _FakeChallengeNotifier(
+        ChallengeState(
+          isLoading: false,
+          challenge: initial,
+          hasCompletedOnboarding: true,
+        ),
+      );
 
       await tester.pumpWidget(
         wrapWithLocalization(
@@ -332,7 +463,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining(' unread · '), findsOneWidget);
-      await tester.tap(find.text('Spread missed pages'));
+      await tester.tap(find.text('Spread them'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('adjust_apply')));
       await tester.pumpAndSettle();
@@ -345,38 +476,39 @@ void main() {
   });
 
   testWidgets(
-      'Settings page does NOT display adjust plan button even when behind schedule',
-      (tester) async {
-    final challenge = challengeOnDay(3);
-    expect(challenge.isBehindSchedule, isTrue);
+    'Settings page does NOT display adjust plan button even when behind schedule',
+    (tester) async {
+      final challenge = challengeOnDay(3);
+      expect(challenge.isBehindSchedule, isTrue);
 
-    final prefs = await SharedPreferences.getInstance();
-    final storageService = StorageService(prefs);
+      final prefs = await SharedPreferences.getInstance();
+      final storageService = StorageService(prefs);
 
-    await tester.pumpWidget(
-      wrapWithLocalization(
-        ProviderScope(
-          overrides: [
-            storageServiceProvider.overrideWithValue(storageService),
-            challengeStateProvider.overrideWith(
-              (ref) => _FakeChallengeNotifier(
-                ChallengeState(
-                  isLoading: false,
-                  challenge: challenge,
-                  hasCompletedOnboarding: true,
+      await tester.pumpWidget(
+        wrapWithLocalization(
+          ProviderScope(
+            overrides: [
+              storageServiceProvider.overrideWithValue(storageService),
+              challengeStateProvider.overrideWith(
+                (ref) => _FakeChallengeNotifier(
+                  ChallengeState(
+                    isLoading: false,
+                    challenge: challenge,
+                    hasCompletedOnboarding: true,
+                  ),
                 ),
               ),
-            ),
-          ],
-          child: SettingsPage(onStartNewKhatmah: () {}),
+            ],
+            child: SettingsPage(onStartNewKhatmah: () {}),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Spread missed pages'), findsNothing);
-    expect(find.byIcon(Icons.auto_fix_high_rounded), findsNothing);
-  });
+      expect(find.text('Spread missed pages'), findsNothing);
+      expect(find.byIcon(Icons.auto_fix_high_rounded), findsNothing);
+    },
+  );
 }
 
 class _FakeChallengeNotifier extends StateNotifier<ChallengeState>
@@ -396,4 +528,3 @@ class _FakeChallengeNotifier extends StateNotifier<ChallengeState>
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
-

@@ -289,7 +289,7 @@ class _TourViewState extends State<_TourView> with TickerProviderStateMixin {
                 padding: const EdgeInsetsDirectional.only(end: 6),
                 child: Text(
                   step.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: AppColors.signalBlack,

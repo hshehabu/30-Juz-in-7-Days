@@ -57,6 +57,14 @@ android {
     }
 
     buildTypes {
+        // Debug and profile builds install as a separate test copy
+        // ("Khatmah Test"), next to the Play app and its data.
+        configureEach {
+            if (name != "release") {
+                applicationIdSuffix = ".test"
+                versionNameSuffix = "-test"
+            }
+        }
         release {
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")

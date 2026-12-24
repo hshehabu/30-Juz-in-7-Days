@@ -210,7 +210,7 @@ void main() {
   });
 
   group('BehindScheduleBanner Confirmations & Restored Bar', () {
-    testWidgets('Tapping Continue Today folds into the accessible bar without confirmation', (tester) async {
+    testWidgets('Closing the card folds it into the accessible bar without confirmation', (tester) async {
       final start = DateTime.now().subtract(const Duration(days: 2)); // Day 3
       final challenge = Challenge(
         id: 'test_behind_schedule',
@@ -274,13 +274,16 @@ void main() {
 
       // Banner should be visible initially
       expect(find.textContaining(' unread · '), findsOneWidget);
-      expect(find.text('Continue today'), findsOneWidget);
-      expect(find.text('Spread missed pages'), findsOneWidget);
+      expect(find.text('Read them now'), findsOneWidget);
+      expect(find.text('Spread them'), findsOneWidget);
+      // Each unread day, to tick or look at.
+      expect(find.byKey(const ValueKey('missed_day_1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('missed_day_2')), findsOneWidget);
 
-      // Tap "Continue Today": it folds at once, no confirmation.
-      await tester.tap(find.text('Continue today'));
+      // The X folds it at once.
+      await tester.tap(find.byKey(const ValueKey('behind_fold')));
       await tester.pumpAndSettle();
-      expect(find.text("Continue Today's Portion?"), findsNothing);
+      expect(find.byKey(const ValueKey('missed_day_1')), findsNothing);
 
       // Collapsed bar appears so user never loses adjust plan banner
       expect(find.text('Spread missed pages'), findsOneWidget);
@@ -293,8 +296,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Full banner is restored!
-      expect(find.text('Continue today'), findsOneWidget);
-      expect(find.textContaining("Read today's portion as usual"), findsOneWidget);
+      expect(find.text('Read them now'), findsOneWidget);
     });
 
     testWidgets('Spread missed pages opens the dialog directly and applies in one tap', (tester) async {
@@ -360,7 +362,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap "Spread missed pages" on the banner
-      await tester.tap(find.text('Spread missed pages'));
+      await tester.tap(find.text('Spread them'));
       await tester.pumpAndSettle();
 
       // No redundant pre-confirmation popup: dialog opens directly!

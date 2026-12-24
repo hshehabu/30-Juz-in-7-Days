@@ -1,17 +1,26 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/mushaf.dart';
+import '../../../core/theme/app_colors.dart';
 import 'kashida.dart';
 
-/// The mushaf's colours: warm paper, near-black ink, gold ornaments.
+/// The mushaf's colours: warm paper, near-black ink, gold ornaments; at
+/// night a deep page with soft warm ink.
 abstract final class MushafColors {
-  static const paper = Color(0xFFFCFAF4);
-  static const ink = Color(0xFF1E2B25);
-  static const gold = Color(0xFFA8823A);
-  static const edge = Color(0x80CDD9D3);
+  static Color get paper => Color(AppColors.isDark ? 0xFF121715 : 0xFFFCFAF4);
+  static Color get ink => Color(AppColors.isDark ? 0xFFE3DFD2 : 0xFF1E2B25);
+  static Color get gold => Color(AppColors.isDark ? 0xFFC9A75E : 0xFFA8823A);
+  static Color get edge => Color(AppColors.isDark ? 0x8033413A : 0x80CDD9D3);
+
+  /// A soft band behind a chosen ayah.
+  static Color get band => Color(AppColors.isDark ? 0x334F8069 : 0x2E5B8171);
+
+  /// Behind the marker of the ayah reading stopped at.
+  static Color get stop => Color(AppColors.isDark ? 0xFF2F5A47 : 0xFFBFD6CB);
 }
 
 abstract final class MushafFonts {
@@ -28,25 +37,78 @@ abstract final class MushafFonts {
 /// One Madani mushaf page: 15 lines that fill the width, like the print.
 /// Laid out once per size and drawn by one [CustomPainter].
 class MushafPageView extends StatefulWidget {
-  const MushafPageView({super.key, required this.mushaf, required this.pageNumber});
+  const MushafPageView({
+    super.key,
+    required this.mushaf,
+    required this.pageNumber,
+    this.highlight,
+    this.stop,
+    this.room,
+    this.onAyahPress,
+    this.onAyahTap,
+  });
 
   final Mushaf mushaf;
   final int pageNumber;
 
+  /// An ayah ([AyahKey] value) shown on a soft band, if any.
+  final int? highlight;
+
+  /// The ayah reading stopped at: its marker is filled.
+  final int? stop;
+
+  /// Space to leave at the top and bottom, for the reader's bars: the lines
+  /// draw closer together, so no bar ever covers one. Only repaints.
+  final ValueListenable<EdgeInsets>? room;
+
+  /// A long press on an ayah, with its [AyahKey] value.
+  final ValueChanged<int>? onAyahPress;
+
+  /// A tap on an ayah (when picking one), with its [AyahKey] value.
+  final ValueChanged<int>? onAyahTap;
+
   /// Sizes the font for the whole mushaf from a few ordinary pages. Call once
   /// before the first page is drawn.
-  static void measure(Mushaf mushaf) => _FontScale.measure([for (final n in const [50, 150, 300, 450, 580]) mushaf.page(n)]);
+  static void measure(Mushaf mushaf) => _FontScale.measure([
+    for (final n in const [50, 150, 300, 450, 580]) mushaf.page(n),
+  ]);
 
   @override
   State<MushafPageView> createState() => _MushafPageViewState();
 }
 
-class _MushafPageViewState extends State<MushafPageView> {
+class _MushafPageViewState extends State<MushafPageView> with SingleTickerProviderStateMixin {
   Timer? _ahead;
+
+  /// How visible the band is: it comes and goes softly.
+  late final _band = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    reverseDuration: const Duration(milliseconds: 600),
+    value: widget.highlight == null ? 0 : 1,
+  );
+  late int? _banded = widget.highlight;
+
+  @override
+  void didUpdateWidget(MushafPageView old) {
+    super.didUpdateWidget(old);
+    if (old.pageNumber != widget.pageNumber) {
+      _banded = widget.highlight;
+      _band.value = _banded == null ? 0 : 1;
+    } else if (old.highlight != widget.highlight) {
+      if (widget.highlight == null) {
+        _band.reverse();
+      } else {
+        _banded = widget.highlight;
+        _band.forward(from: 0);
+      }
+    }
+  }
 
   @override
   void dispose() {
     _ahead?.cancel();
+    _band.dispose();
     super.dispose();
   }
 
@@ -56,13 +118,32 @@ class _MushafPageViewState extends State<MushafPageView> {
       builder: (context, box) {
         final size = box.biggest;
         final page = widget.pageNumber;
-        final layout = _LayoutCache.get(page, size) ??
-            _LayoutCache.put(page, size, _PageLayout(widget.mushaf.page(page), size));
+        final layout =
+            _LayoutCache.get(page, size) ?? _LayoutCache.put(page, size, _PageLayout(widget.mushaf.page(page), size));
         _prepareNeighbours(size);
-        return Semantics(
-          label: layout.semanticsLabel,
-          child: CustomPaint(size: size, painter: _PagePainter(layout)),
+        final press = widget.onAyahPress;
+        final tap = widget.onAyahTap;
+        Widget drawn = CustomPaint(
+          size: size,
+          painter: _PagePainter(layout, band: _band, banded: _banded, stop: widget.stop, room: widget.room),
         );
+        if (press != null || tap != null) {
+          int? at(Offset point) => _Fit(layout, widget.room?.value ?? EdgeInsets.zero).ayahAt(point);
+          drawn = GestureDetector(
+            onLongPressStart: press == null
+                ? null
+                : (d) {
+                    if (at(d.localPosition) case final ayah?) press(ayah);
+                  },
+            onTapUp: tap == null
+                ? null
+                : (d) {
+                    if (at(d.localPosition) case final ayah?) tap(ayah);
+                  },
+            child: drawn,
+          );
+        }
+        return Semantics(label: layout.semanticsLabel, child: drawn);
       },
     );
   }
@@ -74,9 +155,10 @@ class _MushafPageViewState extends State<MushafPageView> {
   /// as long as anything animates, and the finish button's ring never stops.
   void _prepareNeighbours(Size size) {
     _ahead?.cancel();
-    final next = [widget.pageNumber + 1, widget.pageNumber - 1]
-        .where((n) => n >= 1 && n <= Mushaf.pageCount && !_LayoutCache.contains(n, size))
-        .firstOrNull;
+    final next = [
+      widget.pageNumber + 1,
+      widget.pageNumber - 1,
+    ].where((n) => n >= 1 && n <= Mushaf.pageCount && !_LayoutCache.contains(n, size)).firstOrNull;
     if (next == null) return;
     _ahead = Timer(const Duration(milliseconds: 60), () {
       if (!mounted) return;
@@ -91,10 +173,11 @@ class _MushafPageViewState extends State<MushafPageView> {
 
 /// Recently laid-out pages: the page on screen, its neighbours, a few visited.
 abstract final class _LayoutCache {
-  static const _capacity = 7;
+  static const _capacity = 10;
   static final _entries = <String, _PageLayout>{};
 
-  static String _key(int page, Size size) => '$page|${size.width}|${size.height}';
+  // Colors are baked into a layout, so light and dark keep their own.
+  static String _key(int page, Size size) => '$page|${size.width}|${size.height}|${AppColors.isDark}';
 
   static bool contains(int page, Size size) => _entries.containsKey(_key(page, size));
 
@@ -129,17 +212,23 @@ class _PageLayout {
   final List<_Decoration> decorations = [];
   late final String semanticsLabel;
 
-  TextStyle _quranStyle(double size, [Color color = MushafColors.ink]) => TextStyle(
+  TextStyle _quranStyle(double size, [Color? color]) => TextStyle(
     fontFamily: MushafFonts.hafs,
     fontSize: size,
     height: 1,
-    color: color,
+    color: color ?? MushafColors.ink,
     // Thin upright strokes get a hair more ink, which keeps them clear when narrowed.
-    shadows: [for (final side in const [-1, 1]) Shadow(color: color, offset: Offset(side * size * 0.007, 0))],
+    shadows: [
+      for (final side in const [-1, 1])
+        Shadow(color: color ?? MushafColors.ink, offset: Offset(side * size * 0.007, 0)),
+    ],
   );
 
-  TextPainter _painter(String text, TextStyle style) =>
-      TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.rtl, maxLines: 1)..layout();
+  TextPainter _painter(String text, TextStyle style) => TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.rtl,
+    maxLines: 1,
+  )..layout();
 
   void _build() {
     lineHeight = size.height / Mushaf.linesPerPage;
@@ -174,6 +263,36 @@ class _PageLayout {
     semanticsLabel = labels.join('\n');
   }
 
+  /// The ayah under [point]: the word there, or on that line the nearest one.
+  int? ayahAt(Offset point) {
+    _PlacedWord? best;
+    var bestDx = double.infinity;
+    for (final w in words) {
+      if (point.dy < w.rect.top || point.dy > w.rect.bottom) continue;
+      final dx = point.dx < w.rect.left
+          ? w.rect.left - point.dx
+          : point.dx > w.rect.right
+          ? point.dx - w.rect.right
+          : 0.0;
+      if (dx < bestDx) {
+        bestDx = dx;
+        best = w;
+      }
+    }
+    return best?.ayah;
+  }
+
+  /// Where [ayah] is: one rect for each line it is on.
+  Iterable<Rect> linesOf(int ayah) {
+    final lines = <double, Rect>{};
+    for (final w in words) {
+      if (w.ayah != ayah) continue;
+      final r = w.rect;
+      lines[r.top] = lines[r.top]?.expandToInclude(r) ?? r;
+    }
+    return lines.values;
+  }
+
   /// The printed mushaf's surah header: a gold ornate frame, the name in ink.
   _Decoration _title(double y, int surah) {
     final frame = _fitted(
@@ -201,12 +320,12 @@ class _PageLayout {
     required double maxWidth,
     required double maxHeight,
     TextDirection direction = TextDirection.rtl,
-    Color color = MushafColors.ink,
+    Color? color,
   }) {
     TextPainter make(double fontSize) => TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(fontFamily: family, fontSize: fontSize, height: 1, color: color),
+        style: TextStyle(fontFamily: family, fontSize: fontSize, height: 1, color: color ?? MushafColors.ink),
       ),
       textDirection: direction,
       maxLines: 1,
@@ -277,18 +396,30 @@ class _PageLayout {
     for (var i = 0; i < painters.length; i++) {
       final w = painters[i].width * narrow;
       x -= w;
-      words.add(_PlacedWord(painters[i], Rect.fromLTWH(x, y, w, lineHeight), narrow));
+      words.add(
+        _PlacedWord(
+          painters[i],
+          Rect.fromLTWH(x, y, w, lineHeight),
+          narrow,
+          line.words[i].ayah,
+          line.words[i].isAyahEnd,
+        ),
+      );
       x -= gap;
     }
   }
 }
 
 class _PlacedWord {
-  _PlacedWord(this.painter, this.rect, this.narrow);
+  _PlacedWord(this.painter, this.rect, this.narrow, this.ayah, this.isAyahEnd);
 
   final TextPainter painter;
   final Rect rect;
   final double narrow;
+
+  /// The [AyahKey] value of the ayah it belongs to.
+  final int ayah;
+  final bool isAyahEnd;
 }
 
 class _Decoration {
@@ -298,34 +429,155 @@ class _Decoration {
   final List<TextPainter> layers;
 }
 
-class _PagePainter extends CustomPainter {
-  _PagePainter(this.layout);
+/// How a laid-out page sits in the room it is given: the same letters on lines
+/// closer together, and a little smaller only when the lines would touch.
+class _Fit {
+  _Fit(this.layout, this.room)
+    : _closer = layout.size.height <= 0
+          ? 1
+          : math.max(0.0, layout.size.height - room.top - room.bottom) / layout.size.height {
+    scale = math.min(1, lineHeight / (layout.fontSize * _closestLines));
+  }
 
   final _PageLayout layout;
+  final EdgeInsets room;
+  final double _closer;
+  late final double scale;
+
+  double get lineHeight => layout.lineHeight * _closer;
+
+  double x(double x) => layout.size.width / 2 + (x - layout.size.width / 2) * scale;
+
+  /// The middle of the line whose top is laid out at [top].
+  double middle(double top) => room.top + (top + layout.lineHeight / 2) * _closer;
+
+  int? ayahAt(Offset point) => _closer <= 0
+      ? null
+      : layout.ayahAt(
+          Offset(layout.size.width / 2 + (point.dx - layout.size.width / 2) / scale, (point.dy - room.top) / _closer),
+        );
+}
+
+class _PagePainter extends CustomPainter {
+  _PagePainter(this.layout, {this.band, this.banded, this.stop, this.room})
+    : super(repaint: Listenable.merge([band, room]));
+
+  final _PageLayout layout;
+  final Animation<double>? band;
+  final int? banded;
+  final int? stop;
+  final ValueListenable<EdgeInsets>? room;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final lh = layout.lineHeight;
+    final fit = _Fit(layout, room?.value ?? EdgeInsets.zero);
+    final s = fit.scale, lh = fit.lineHeight;
+    final shown = band?.value ?? 0;
+    final ayah = banded;
+    if (ayah != null && shown > 0) {
+      final color = MushafColors.band;
+      final paint = Paint()..color = color.withValues(alpha: color.a * shown);
+      for (final r in layout.linesOf(ayah)) {
+        final y = fit.middle(r.top);
+        canvas.drawRRect(
+          RRect.fromLTRBR(
+            fit.x(r.left) - 3,
+            y - lh * 0.43,
+            fit.x(r.right) + 3,
+            y + lh * 0.43,
+            Radius.circular(lh * 0.22),
+          ),
+          paint,
+        );
+      }
+    }
     for (final w in layout.words) {
       final p = w.painter;
+      final y = fit.middle(w.rect.top);
+      if (w.isAyahEnd && w.ayah == stop) {
+        canvas.drawCircle(
+          Offset(fit.x(w.rect.center.dx), y),
+          math.max(w.rect.width * s * 0.56, layout.fontSize * s * 0.5),
+          Paint()..color = MushafColors.stop,
+        );
+      }
       canvas
         ..save()
-        ..translate(w.rect.left, w.rect.top + (lh - p.height) / 2)
-        ..scale(w.narrow, 1);
+        ..translate(fit.x(w.rect.left), y - p.height * s / 2)
+        ..scale(w.narrow * s, s);
       p.paint(canvas, Offset.zero);
       canvas.restore();
     }
+    // Titles fill their line, so they follow it more closely than the letters.
+    final title = math.min(1.0, lh / layout.lineHeight);
     for (final d in layout.decorations) {
+      final y = fit.middle(d.y);
       for (final p in d.layers) {
-        p.paint(canvas, Offset((size.width - p.width) / 2, d.y + (lh - p.height) / 2));
+        canvas
+          ..save()
+          ..translate(size.width / 2 - p.width * s / 2, y - p.height * title / 2)
+          ..scale(s, title);
+        p.paint(canvas, Offset.zero);
+        canvas.restore();
       }
     }
   }
 
   @override
-  bool shouldRepaint(_PagePainter old) => old.layout != layout;
+  bool shouldRepaint(_PagePainter old) => old.layout != layout || old.banded != banded || old.stop != stop;
 }
 
+/// A few lines of a page as the mushaf prints them, for a quick look at where
+/// a portion starts ([from] a line) or ends ([from] null: the page's last lines).
+class MushafLines extends StatelessWidget {
+  const MushafLines({super.key, required this.mushaf, required this.pageNumber, this.from, this.count = 3, this.stop});
+
+  final Mushaf mushaf;
+  final int pageNumber;
+  final int? from;
+  final int count;
+  final int? stop;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        // The lines of a page this wide, comfortably apart.
+        final size = Size(
+          box.maxWidth,
+          box.maxWidth * _larger / _FontScale.typicalLinePerFontPx * 1.95 * Mushaf.linesPerPage,
+        );
+        final layout =
+            _LayoutCache.get(pageNumber, size) ??
+            _LayoutCache.put(pageNumber, size, _PageLayout(mushaf.page(pageNumber), size));
+        final lines = layout.page.lines.length;
+        final shown = math.min(count, lines);
+        final first = (from ?? lines - shown).clamp(0, lines - shown);
+        return SizedBox(
+          width: size.width,
+          height: shown * layout.lineHeight,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              minHeight: size.height,
+              maxHeight: size.height,
+              child: Transform.translate(
+                offset: Offset(0, -layout.top - first * layout.lineHeight),
+                child: CustomPaint(
+                  size: size,
+                  painter: _PagePainter(layout, stop: stop),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Lines closer than this many letter sizes would touch.
+const _closestLines = 1.5;
 const _typicalQuantile = 0.75;
 const _larger = 1.10;
 const _tightGap = 0.13;

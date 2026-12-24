@@ -9,7 +9,7 @@ Future<T?> showPullDownSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   double radius = AppColors.sheetRadius,
-  Color color = AppColors.paper,
+  Color? color,
   bool useSafeArea = true,
 }) {
   return showModalBottomSheet<T>(
@@ -21,7 +21,7 @@ Future<T?> showPullDownSheet<T>(
     elevation: 0,
     builder: (sheetContext) => PullDownToClose(
       radius: radius,
-      color: color,
+      color: color ?? AppColors.paper,
       // The sheet's colour runs to the screen's edge, its content stays above
       // the phone's navigation bar (three buttons are far taller than the
       // gesture line).
@@ -36,13 +36,13 @@ Future<T?> showPullDownSheet<T>(
 class PullDownToClose extends StatefulWidget {
   final Widget child;
   final double radius;
-  final Color color;
+  final Color? color;
 
   const PullDownToClose({
     super.key,
     required this.child,
     this.radius = AppColors.sheetRadius,
-    this.color = AppColors.paper,
+    this.color,
   });
 
   @override
@@ -117,7 +117,7 @@ class _PullDownToCloseState extends State<PullDownToClose>
     return Transform.translate(
       offset: Offset(0, _offset),
       child: Material(
-        color: widget.color,
+        color: widget.color ?? AppColors.paper,
         borderRadius: BorderRadius.vertical(top: Radius.circular(widget.radius)),
         clipBehavior: Clip.antiAlias,
         child: NotificationListener<ScrollNotification>(

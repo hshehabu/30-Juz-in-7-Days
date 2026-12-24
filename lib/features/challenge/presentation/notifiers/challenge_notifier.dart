@@ -7,6 +7,7 @@ import '../../../../core/utils/date_utils.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
 import '../../domain/entities/khatmah_series.dart';
+import '../../domain/entities/plan_adjuster.dart';
 import '../../domain/repositories/challenge_repository.dart';
 import 'challenge_state.dart';
 
@@ -14,10 +15,8 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
   final ChallengeRepository repository;
   final StorageService storageService;
 
-  ChallengeNotifier({
-    required this.repository,
-    required this.storageService,
-  }) : super(const ChallengeState(isLoading: true)) {
+  ChallengeNotifier({required this.repository, required this.storageService})
+    : super(const ChallengeState(isLoading: true)) {
     _initialLoad = loadInitialData();
   }
 
@@ -52,8 +51,12 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
           challenge = await repository.startChallenge(
             startDate: today,
             reminderTime: challenge.reminderTime,
-            totalDays:
-                KhatmahSeries.lengthFor(today, next.end, next.total - next.index + 1),
+            totalDays: KhatmahSeries.lengthFor(
+              today,
+              next.end,
+              next.total - next.index + 1,
+            ),
+            kahfOnFriday: storageService.isKahfOnFridays,
           );
           history = await repository.getHistory();
           await _saveSeries(next);
@@ -70,9 +73,18 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
           startDate: AppDateUtils.dateOnly(DateTime.now()),
           reminderTime: challenge.reminderTime,
           totalDays: challenge.totalDays,
+          kahfOnFriday: storageService.isKahfOnFridays,
         );
         history = await repository.getHistory();
         autoStarted = true;
+      }
+
+      // Fix days ahead that were given pages already read.
+      final repaired = challenge == null
+          ? null
+          : PlanAdjuster.repairOverlaps(challenge);
+      if (repaired != null) {
+        challenge = await repository.adjustRemainingPlan(repaired);
       }
 
       state = state.copyWith(
@@ -119,11 +131,14 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     DateTime? lastCompletion;
     for (final p in challenge.portions) {
       final at = p.completedAt;
-      if (at != null && (lastCompletion == null || at.isAfter(lastCompletion))) {
+      if (at != null &&
+          (lastCompletion == null || at.isAfter(lastCompletion))) {
         lastCompletion = at;
       }
     }
-    final finishedOn = AppDateUtils.dateOnly(lastCompletion ?? challenge.endDate);
+    final finishedOn = AppDateUtils.dateOnly(
+      lastCompletion ?? challenge.endDate,
+    );
     final today = AppDateUtils.dateOnly(DateTime.now());
     return finishedOn.isBefore(today);
   }
@@ -146,12 +161,16 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
 
   Future<void> _saveSeries(KhatmahSeries? series) async {
     await storageService.setKhatmahSeriesJson(
-        series == null ? null : jsonEncode(series.toJson()));
+      series == null ? null : jsonEncode(series.toJson()),
+    );
   }
 
   /// [seriesCount] above 1 starts a series ending on [seriesEnd]; anything
   /// else is a single khatmah and ends a series in progress.
-  Future<KhatmahSeries?> _beginSeries(int seriesCount, DateTime? seriesEnd) async {
+  Future<KhatmahSeries?> _beginSeries(
+    int seriesCount,
+    DateTime? seriesEnd,
+  ) async {
     final series = seriesCount > 1 && seriesEnd != null
         ? KhatmahSeries(total: seriesCount, index: 1, end: seriesEnd)
         : null;
@@ -166,6 +185,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     int startJuz = 1,
     int seriesCount = 1,
     DateTime? seriesEnd,
+    bool kahfOnFriday = false,
   }) async {
     state = state.copyWith(isLoading: true);
     try {
@@ -175,6 +195,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         reminderTime: reminderTime,
         totalDays: totalDays,
         startJuz: startJuz,
+        kahfOnFriday: kahfOnFriday,
       );
       state = state.copyWith(
         isLoading: false,
@@ -185,10 +206,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         clearSeries: series == null,
       );
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: e.toString(),
-      );
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
     }
   }
 
@@ -203,10 +221,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     final now = DateTime.now();
     final optimisticPortions = current.portions.map((p) {
       if (p.dayNumber == dayNumber && !p.isCompleted) {
-        return p.copyWith(
-          isCompleted: true,
-          completedAt: now,
-        );
+        return p.copyWith(isCompleted: true, completedAt: now);
       }
       return p;
     }).toList();
@@ -263,10 +278,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
       final updated = await repository.undoDayCompletion(dayNumber);
       state = state.copyWith(challenge: updated);
     } catch (e) {
-      state = state.copyWith(
-        challenge: current,
-        errorMessage: e.toString(),
-      );
+      state = state.copyWith(challenge: current, errorMessage: e.toString());
     }
   }
 
@@ -278,14 +290,64 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     state = state.copyWith(
       challenge: current.copyWith(
         portions: current.portions
-            .map((p) =>
-                p.dayNumber == dayNumber ? p.copyWith(readParts: readParts) : p)
+            .map(
+              (p) => p.dayNumber == dayNumber
+                  ? p.copyWith(readParts: readParts)
+                  : p,
+            )
             .toList(),
       ),
     );
 
     try {
       final updated = await repository.updateReadParts(dayNumber, readParts);
+      state = state.copyWith(challenge: updated);
+    } catch (e) {
+      state = state.copyWith(challenge: current, errorMessage: e.toString());
+    }
+  }
+
+  /// Takes back reading counted from [page] on (pages turned past without
+  /// reading them): the bookmark moves to just before it, and sittings that
+  /// reach it are unticked.
+  Future<void> markUnreadFrom(int dayNumber, int page) async {
+    DayPortion? portion;
+    for (final p in state.challenge?.portions ?? const <DayPortion>[]) {
+      if (p.dayNumber == dayNumber) portion = p;
+    }
+    if (portion == null || portion.isCompleted) return;
+    final parts = portion.parts;
+    final keep = [
+      for (final i in portion.readParts)
+        if (i >= 0 && i < parts.length && parts[i].endPage < page) i,
+    ];
+    if (keep.length != portion.readParts.length) {
+      await setReadParts(dayNumber, keep);
+    }
+    final bookmark = portion.validBookmark;
+    if (bookmark != null && bookmark >= page) {
+      await setBookmark(
+          dayNumber, page - 1 >= portion.startPage ? page - 1 : null);
+    }
+  }
+
+  /// Saves the exact ayah [dayNumber] stopped at ([AyahKey] value) on [page].
+  Future<void> setStop(int dayNumber, {required int ayah, required int page, required bool lastOnPage}) async {
+    final current = state.challenge;
+    if (current == null) return;
+    state = state.copyWith(
+      challenge: current.copyWith(
+        portions: [
+          for (final p in current.portions)
+            if (p.dayNumber == dayNumber && !p.isCompleted)
+              stoppedAt(p, ayah: ayah, page: page, lastOnPage: lastOnPage)
+            else
+              p,
+        ],
+      ),
+    );
+    try {
+      final updated = await repository.updateStop(dayNumber, ayah: ayah, page: page, lastOnPage: lastOnPage);
       state = state.copyWith(challenge: updated);
     } catch (e) {
       state = state.copyWith(challenge: current, errorMessage: e.toString());
@@ -303,8 +365,8 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
           for (final p in current.portions)
             if (p.dayNumber == dayNumber)
               page == null
-                  ? p.copyWith(clearBookmark: true)
-                  : p.copyWith(bookmarkPage: page)
+                  ? p.copyWith(clearBookmark: true, clearStop: true)
+                  : p.copyWith(bookmarkPage: page, clearStop: true)
             else
               p,
         ],
@@ -317,6 +379,18 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     } catch (e) {
       state = state.copyWith(challenge: current, errorMessage: e.toString());
     }
+  }
+
+  /// Puts a day back exactly as it was in [before] ("Undo").
+  Future<void> restoreDay(DayPortion before) async {
+    final current = state.challenge;
+    if (current == null) return;
+    final portions = [
+      for (final p in current.portions)
+        if (p.dayNumber == before.dayNumber) before else p,
+    ];
+    state = state.copyWith(challenge: current.copyWith(portions: portions));
+    await adjustRemainingPlan(portions);
   }
 
   Future<void> adjustRemainingPlan(List<DayPortion> updatedPortions) async {
@@ -349,6 +423,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
     int startJuz = 1,
     int seriesCount = 1,
     DateTime? seriesEnd,
+    bool kahfOnFriday = false,
   }) async {
     state = state.copyWith(isLoading: true);
     try {
@@ -359,6 +434,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         reminderTime: reminderTime,
         totalDays: totalDays,
         startJuz: startJuz,
+        kahfOnFriday: kahfOnFriday,
       );
       final history = await repository.getHistory();
       state = state.copyWith(
@@ -370,10 +446,7 @@ class ChallengeNotifier extends StateNotifier<ChallengeState> {
         clearSeries: series == null,
       );
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: e.toString(),
-      );
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
     }
   }
 
