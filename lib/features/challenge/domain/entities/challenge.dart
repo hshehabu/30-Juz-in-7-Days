@@ -66,6 +66,10 @@ class Challenge {
   /// The period has passed without finishing.
   bool get isExpired => currentDayNumber > totalDays && !isAllPortionsCompleted;
 
+  /// Begun and not all read: its pages can still be read and marked, also
+  /// after its last day.
+  bool get isOpen => currentDayNumber >= 1 && !isAllPortionsCompleted;
+
   /// Scheduled to begin on a future date.
   bool get isUpcoming => currentDayNumber < 1 && !isAllPortionsCompleted;
 
@@ -81,39 +85,39 @@ class Challenge {
     return DateTime(start.year, start.month, start.day + dayNumber - 1);
   }
 
-  /// Slot indexes a portion covers (its own day's slot when its range covers
-  /// no full slot).
-  Set<int> slotsOf(DayPortion portion) {
-    final within = KhatmahPlan.slotsWithin(slots, portion.pageRange);
-    if (within.isNotEmpty) return within;
-    return {(portion.dayNumber - 1).clamp(0, slots.length - 1)};
-  }
-
-  /// If [portion]'s reading was moved into a later adjusted day, returns that
-  /// day's number. Such a portion stays a "missed" historical record.
+  /// If [portion]'s pages were all given to later days, returns the day they
+  /// are read on now. Such a portion stays a "missed" historical record.
+  ///
+  /// Counted in pages, not plan days: after a spread a day's pages no longer
+  /// line up with the plan's original days.
   int? rescheduledToDay(DayPortion portion) {
-    final own = KhatmahPlan.slotsWithin(slots, portion.pageRange);
-    if (own.isEmpty) return null;
+    final pages = pagesOf([portion]);
     final later = [
       for (final other in portions)
-        if (other.dayNumber > portion.dayNumber && other.isAdjusted) other,
+        if (other.dayNumber > portion.dayNumber &&
+            other.startPage <= portion.endPage &&
+            other.endPage >= portion.startPage)
+          other,
     ]..sort((a, b) => a.dayNumber.compareTo(b.dayNumber));
-    // Its reading may be split over several adjusted days.
-    final coveredLater =
-        KhatmahPlan.coveredSlots(slots, later.map((p) => p.pageRange));
-    if (!own.every(coveredLater.contains)) return null;
-    final range = portion.pageRange;
+    if (later.isEmpty || !pagesOf(later).containsAll(pages)) return null;
+    // Moved more than once: the days before today that were missed too have
+    // passed the pages on.
+    final today = currentDayNumber;
     for (final other in later) {
-      if (other.startPage <= range.end && other.endPage >= range.start) {
-        return other.dayNumber;
-      }
+      if (other.isCompleted || other.dayNumber >= today) return other.dayNumber;
     }
-    return later.isEmpty ? null : later.first.dayNumber;
+    return later.last.dayNumber;
   }
+
+  /// Every page of [days].
+  static Set<int> pagesOf(Iterable<DayPortion> days) => {
+        for (final p in days)
+          for (var page = p.startPage; page <= p.endPage; page++) page,
+      };
 
   /// A past, unread portion can still be checked in late.
   bool canLateCheckIn(DayPortion portion) {
-    return isActive &&
+    return isOpen &&
         portion.dayNumber < currentDayNumber &&
         !portion.isCompleted &&
         rescheduledToDay(portion) == null;
@@ -121,7 +125,7 @@ class Challenge {
 
   /// Whether [portion] may be marked completed right now.
   bool canMarkCompleted(DayPortion portion) {
-    if (portion.isCompleted || !isActive) return false;
+    if (portion.isCompleted || !isOpen) return false;
     return portion.dayNumber == currentDayNumber || canLateCheckIn(portion);
   }
 
@@ -165,6 +169,13 @@ class Challenge {
 
   int get pagesRemaining => (totalPages - pagesRead).clamp(0, totalPages);
 
+  /// How much of the plan is read, in whole percent: 100 only once all is.
+  int get percentRead => isAllPortionsCompleted
+      ? 100
+      : totalPages == 0
+      ? 0
+      : (pagesRead * 100 ~/ totalPages).clamp(0, 99);
+
   /// Slot indexes fully covered by completed portions.
   Set<int> get completedBlockIndices => KhatmahPlan.coveredSlots(
         slots,
@@ -173,17 +184,6 @@ class Challenge {
             if (p.isCompleted) p.pageRange,
         ],
       );
-
-  /// Slot indexes scheduled in the remaining active days.
-  Set<int> get upcomingScheduledBlockIndices {
-    final day = currentDayNumber;
-    final upcoming = [
-      for (final p in portions)
-        if (p.dayNumber >= day && p.dayNumber <= totalDays) p,
-    ];
-    // Union of ranges: a missed day spread over several days still counts.
-    return KhatmahPlan.coveredSlots(slots, upcoming.map((p) => p.pageRange));
-  }
 
   /// Number of plan days read (0..totalDays), counting every day's worth of
   /// reading covered — an adjusted portion can count for several days.
@@ -240,36 +240,36 @@ class Challenge {
     return portions.isNotEmpty ? portions.first : null;
   }
 
-  bool _isMissed(DayPortion p, int lastPastDay, Set<int> coveredOrScheduled) {
-    if (p.dayNumber > lastPastDay || p.isCompleted) return false;
-    return !slotsOf(p).every(coveredOrScheduled.contains);
+  /// Days not ticked that hold pages no ticked day has and no later day will
+  /// still bring, in order: ticking them is what finishes the khatmah. A day
+  /// whose pages moved to a later one is that one's to finish.
+  List<DayPortion> get _owedDays {
+    final held = pagesOf(portions.where((p) => p.isCompleted));
+    final owed = <DayPortion>[];
+    for (final p in [...portions]..sort((a, b) => b.dayNumber.compareTo(a.dayNumber))) {
+      if (p.isCompleted) continue;
+      final pages = pagesOf([p]);
+      if (!held.containsAll(pages)) owed.add(p);
+      held.addAll(pages);
+    }
+    return owed.reversed.toList();
   }
-
-  Set<int> get _coveredOrScheduled => {
-        ...completedBlockIndices,
-        ...upcomingScheduledBlockIndices,
-      };
 
   /// Active, and some past day's reading is neither done nor rescheduled.
-  bool get isBehindSchedule {
-    if (!isActive) return false;
-    final day = currentDayNumber;
-    if (day <= 1) return false;
-    final covered = _coveredOrScheduled;
-    return portions.any((p) => _isMissed(p, day - 1, covered));
-  }
+  bool get isBehindSchedule => isActive && missedPortions.isNotEmpty;
 
   /// Past portions neither completed nor rescheduled, oldest first.
   List<DayPortion> get missedPortions {
     final day = currentDayNumber;
     if (day <= 1) return const [];
-    final lastPast = day > totalDays ? totalDays : day - 1;
-    final covered = _coveredOrScheduled;
     return [
-      for (final p in portions)
-        if (_isMissed(p, lastPast, covered)) p,
-    ]..sort((a, b) => a.dayNumber.compareTo(b.dayNumber));
+      for (final p in _owedDays)
+        if (p.dayNumber < day) p,
+    ];
   }
+
+  /// Days with pages still to read once the last day has passed, in order.
+  List<DayPortion> get unfinishedPortions => _owedDays;
 
   int get missedPortionsCount => missedPortions.length;
 

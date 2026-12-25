@@ -40,9 +40,9 @@ class WhatsNewSheet extends StatelessWidget {
     final isAr = AppLanguage.isArabic(context);
     final items = <(IconData, String)>[
       (Icons.bookmark_rounded, LocaleKeys.whats_new.stop.tr()),
-      (Icons.event_repeat_rounded, LocaleKeys.whats_new.catch_up.tr()),
-      (Icons.menu_book_rounded, LocaleKeys.whats_new.kahf.tr()),
-      (Icons.dark_mode_rounded, LocaleKeys.whats_new.dark.tr()),
+      (Icons.widgets_rounded, LocaleKeys.whats_new.widgets.tr()),
+      (Icons.grid_on_rounded, LocaleKeys.whats_new.map.tr()),
+      (Icons.screen_rotation_rounded, LocaleKeys.whats_new.sideways.tr()),
     ];
 
     return SafeArea(

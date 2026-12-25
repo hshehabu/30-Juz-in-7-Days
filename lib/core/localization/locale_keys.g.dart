@@ -25,6 +25,7 @@ abstract class LocaleKeys {
   static const mushaf = _MushafKeys();
   static const scan = _ScanKeys();
   static const kahf = _KahfKeys();
+  static const widget = _WidgetKeys();
 }
 
 class _CommonKeys {
@@ -58,7 +59,6 @@ class _CommonKeys {
   final String start = 'common.start';
   final String completed = 'common.completed';
   final String completed_check = 'common.completed_check';
-  final String missed = 'common.missed';
   final String adjusted = 'common.adjusted';
   final String upcoming = 'common.upcoming';
   final String today = 'common.today';
@@ -161,6 +161,7 @@ class _HomeKeys {
   final String concluded_title = 'home.concluded_title';
   final String concluded_desc = 'home.concluded_desc';
   final String start_new = 'home.start_new';
+  final String unfinished_desc = 'home.unfinished_desc';
   final String portions_completed_count = 'home.portions_completed_count';
   final String view_journey = 'home.view_journey';
   final String upcoming_title = 'home.upcoming_title';
@@ -170,7 +171,6 @@ class _HomeKeys {
   final String first_portion = 'home.first_portion';
   final String start_today_instead = 'home.start_today_instead';
   final String continue_from = 'home.continue_from';
-  final String backup_prompt = 'home.backup_prompt';
   final String next_starts_tomorrow = 'home.next_starts_tomorrow';
   final String pages_left_today = 'home.pages_left_today';
   final String pages_read_total = 'home.pages_read_total';
@@ -178,7 +178,7 @@ class _HomeKeys {
   final String bookmark_ayah = 'home.bookmark_ayah';
   final String bookmark_button = 'home.bookmark_button';
   final String bookmark_title = 'home.bookmark_title';
-  final String bookmark_saved = 'home.bookmark_saved';
+  final String bookmark_change = 'home.bookmark_change';
   final String all_read = 'home.all_read';
 }
 
@@ -186,12 +186,9 @@ class _ProgressKeys {
   const _ProgressKeys();
   final String title = 'progress.title';
   final String overall_progress = 'progress.overall_progress';
-  final String days_read = 'progress.days_read';
   final String days_left = 'progress.days_left';
   final String day_completed = 'progress.day_completed';
   final String tap_to_view = 'progress.tap_to_view';
-  final String concluded_banner_title = 'progress.concluded_banner_title';
-  final String concluded_banner_desc = 'progress.concluded_banner_desc';
   final String monthly_stream_title = 'progress.monthly_stream_title';
   final String cycle_label = 'progress.cycle_label';
   final String cycle_in_progress = 'progress.cycle_in_progress';
@@ -242,7 +239,8 @@ class _ProgressKeys {
   final String not_finished = 'progress.not_finished';
   final String of_quran = 'progress.of_quran';
   final String juz_read = 'progress.juz_read';
-  final String past_partial = 'progress.past_partial';
+  final String unread = 'progress.unread';
+  final String unread_yet = 'progress.unread_yet';
   final String stat_pages = 'progress.stat_pages';
   final String restarted_early = 'progress.restarted_early';
 }
@@ -284,6 +282,7 @@ class _AdjustPlanKeys {
   final String headline = 'adjust_plan.headline';
   final String subline = 'adjust_plan.subline';
   final String resets = 'adjust_plan.resets';
+  final String keeps_today = 'adjust_plan.keeps_today';
   final String today_tag = 'adjust_plan.today_tag';
   final String missed_one = 'adjust_plan.missed_one';
   final String missed_many = 'adjust_plan.missed_many';
@@ -336,7 +335,6 @@ class _SettingsKeys {
   final String arabic = 'settings.arabic';
   final String management_section = 'settings.management_section';
   final String no_active_khatmah = 'settings.no_active_khatmah';
-  final String ended_progress = 'settings.ended_progress';
   final String active_progress = 'settings.active_progress';
   final String restart_button = 'settings.restart_button';
   final String new_button = 'settings.new_button';
@@ -520,10 +518,14 @@ class _MushafKeys {
   final String continue_ayah = 'mushaf.continue_ayah';
   final String continue_page = 'mushaf.continue_page';
   final String start_page = 'mushaf.start_page';
+  final String start_ayah = 'mushaf.start_ayah';
   final String reread = 'mushaf.reread';
   final String today_progress = 'mushaf.today_progress';
   final String finish_day = 'mushaf.finish_day';
   final String outside = 'mushaf.outside';
+  final String to_portion = 'mushaf.to_portion';
+  final String portion_pages = 'mushaf.portion_pages';
+  final String outside_page = 'mushaf.outside_page';
   final String back_to_today = 'mushaf.back_to_today';
   final String sitting_done = 'mushaf.sitting_done';
   final String juz = 'mushaf.juz';
@@ -553,9 +555,9 @@ class _WhatsNewKeys {
   const _WhatsNewKeys();
   final String title = 'whats_new.title';
   final String stop = 'whats_new.stop';
-  final String catch_up = 'whats_new.catch_up';
-  final String kahf = 'whats_new.kahf';
-  final String dark = 'whats_new.dark';
+  final String widgets = 'whats_new.widgets';
+  final String map = 'whats_new.map';
+  final String sideways = 'whats_new.sideways';
   final String ok = 'whats_new.ok';
 }
 
@@ -579,8 +581,23 @@ class _ScanKeys {
   final String aim = 'scan.aim';
   final String reading = 'scan.reading';
   final String missed = 'scan.missed';
+  final String aim_pages = 'scan.aim_pages';
+  final String open_page = 'scan.open_page';
+  final String again = 'scan.again';
+  final String start = 'scan.start';
   final String allow = 'scan.allow';
   final String allow_button = 'scan.allow_button';
   final String no_camera = 'scan.no_camera';
   final String light = 'scan.light';
+}
+
+class _WidgetKeys {
+  const _WidgetKeys();
+  final String start = 'widget.start';
+  final String starts_on = 'widget.starts_on';
+  final String day_of = 'widget.day_of';
+  final String today_done = 'widget.today_done';
+  final String next = 'widget.next';
+  final String completed = 'widget.completed';
+  final String map = 'widget.map';
 }

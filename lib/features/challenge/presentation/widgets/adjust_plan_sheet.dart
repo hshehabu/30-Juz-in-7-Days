@@ -125,7 +125,8 @@ class _AdjustPlanSheetState extends State<AdjustPlanSheet> {
     for (var i = 0; i < even.days.length; i++) {
       final day = even.days[i];
       final size = _sizes[i];
-      final start = cursor;
+      // By hand the days follow one another; else each has its own place.
+      final start = even.canCustomize ? cursor : day.after.startPage;
       cursor += size;
       rows.add(_DayRow(
         key: Key('adjust_day_${day.dayNumber}'),
@@ -189,6 +190,15 @@ class _AdjustPlanSheetState extends State<AdjustPlanSheet> {
                 ),
               ),
             ),
+            if (even.keepsToday) ...[
+              const SizedBox(height: 8),
+              Text(
+                LocaleKeys.adjust_plan.keeps_today.tr(),
+                key: const Key('adjust_keeps_today'),
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: AppColors.textMuted),
+              ),
+            ],
             if (current?.clearsProgress ?? false) ...[
               const SizedBox(height: 8),
               Text(

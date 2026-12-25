@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ختمة</string>
-    <string name="widget_name">ختمة</string>
-    <string name="widget_description">صفحات ورد اليوم وموضعك وتسجيل سريع للقراءة</string>
+    <!-- The home screen widgets, as the phone lists them. -->
+    <string name="widget_name">ورد اليوم</string>
+    <string name="widget_description">موضع القراءة ومقدار ما قرأت وعلامة لإتمام الورد</string>
     <string name="widget_open_app">افتح التطبيق لإعداد ختمتك</string>
-    <string name="widget_mark_done">تمت القراءة</string>
-    <string name="widget_preview_range">الصفحات 208–281</string>
-    <string name="widget_preview_detail">اليوم 3 من 7 · يونس ← النحل</string>
+    <string name="widget_sittings_name">مجالس اليوم</string>
+    <string name="widget_sittings_description">علّم على كل مجلس تقرؤه، وسورة الكهف يوم الجمعة</string>
+    <string name="widget_map_name">خريطة القراءة</string>
+    <string name="widget_map_description">الأيام التي قرأت فيها خلال الأسابيع الماضية</string>
 </resources>

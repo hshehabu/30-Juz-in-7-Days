@@ -23,7 +23,6 @@
     "start": "بدء",
     "completed": "مكتمل",
     "completed_check": "مكتمل ✓",
-    "missed": "فائت",
     "adjusted": "معدل",
     "upcoming": "قادم",
     "today": "اليوم",
@@ -123,6 +122,7 @@
     "concluded_title": "انتهت أيام هذه الختمة",
     "concluded_desc": "ابدأ ختمة جديدة متى شئت.",
     "start_new": "بدء ختمة جديدة",
+    "unfinished_desc": "مضت أيامها، فأكملها على مهلك.",
     "portions_completed_count": "قرأت {} من {}",
     "view_journey": "عرض المسيرة",
     "upcoming_title": "ختمتك تبدأ قريباً",
@@ -132,29 +132,25 @@
     "first_portion": "الورد الأول",
     "start_today_instead": "ابدأ اليوم بدلاً من ذلك",
     "continue_from": "تابع من الصفحة {}",
-    "backup_prompt": "احفظ نسخة احتياطية حتى لا تضيع هذه الختمة.",
     "next_starts_tomorrow": "الختمة المتواصلة مفعّلة: تبدأ ختمتك التالية ({}) غدًا بإذن الله.",
     "pages_left_today": "بقي اليوم {} · {}",
     "pages_read_total": "قرأت {} من {} صفحة",
     "today_done": "أتممت ورد اليوم، الحمد لله.",
-    "bookmark_ayah": "توقفت عند {}",
+    "bookmark_ayah": "ستكمل من {}",
     "bookmark_button": "حدّد أين توقفت",
-    "bookmark_title": "أين توقفت؟",
-    "bookmark_saved": "توقفت عند الصفحة {}",
+    "bookmark_title": "اضغط على الآية التي ستكمل منها",
     "all_read": "قرأت كل الصفحات. سجّل إتمام اليوم.",
     "ramadan_title": "ختمتك في رمضان",
     "catch_up_read": "اقرأه الآن",
-    "catch_up_spread": "وزّع الفائت"
+    "catch_up_spread": "وزّع الفائت",
+    "bookmark_change": "تغيير موضع التوقف"
   },
   "progress": {
     "title": "مسار الختمة",
     "overall_progress": "التقدم العام",
-    "days_read": "قرأت {} من {}",
     "days_left": "بقي {}",
     "day_completed": "اكتمل في {}",
     "tap_to_view": "اضغط لعرض تفاصيل الورد والسور",
-    "concluded_banner_title": "انتهت أيام هذه الختمة",
-    "concluded_banner_desc": "المقروء: {} من {}.",
     "monthly_stream_title": "سجل الختمات الشهري",
     "cycle_label": "الختمة {}",
     "cycle_in_progress": "جارية ({} من {})",
@@ -201,11 +197,12 @@
     "stat_avg_days": "متوسط الأيام",
     "reading_time_pages": "{} صفحة • {}",
     "length_days": "ختمة في {}",
-    "past_partial": "{} من {}",
     "all_title": "كل الختمات",
     "not_finished": "لم تكتمل",
     "of_quran": "من القرآن",
     "juz_read": "قُرئ {} من {} جزءًا",
+    "unread": "لم يُقرأ",
+    "unread_yet": "لم يُقرأ بعد",
     "stat_pages": "صفحة مقروءة",
     "restarted_early": "أُعيد بدء {} مبكرًا"
   },
@@ -259,7 +256,8 @@
     "hide_days": "إخفاء الأيام",
     "all_set": "اكتمل التوزيع",
     "left_to_place": "بقي {}",
-    "even_out": "بالتساوي"
+    "even_out": "بالتساوي",
+    "keeps_today": "يبقى ورد اليوم كما هو، مع ما قرأته منه."
   },
   "completion_dialog": {
     "title": "الحمد لله الذي بنعمته تتم الصالحات",
@@ -286,8 +284,7 @@
     "arabic": "العربية",
     "management_section": "الختمة الحالية",
     "no_active_khatmah": "لا توجد ختمة نشطة حالياً",
-    "ended_progress": "انتهت • قرأت {}/{}",
-    "active_progress": "اليوم {} من {} • قرأت {}/{}",
+    "active_progress": "اليوم {} من {} • قُرئ {}%",
     "restart_button": "إعادة بدء الختمة",
     "new_button": "ختمة جديدة",
     "restart_dialog_title": "هل تريد إعادة بدء الختمة؟",
@@ -420,7 +417,7 @@
     "card_body": "اضغط هنا عند إتمام وِرد اليوم.",
     "card_title": "أتممت وِردك؟",
     "bookmark_title": "توقفت في المنتصف؟",
-    "bookmark_body": "اضغط على الآية التي توقفت عندها، وأكمل منها في المرة القادمة.",
+    "bookmark_body": "اضغط على الآية التي ستكمل منها، وتابع منها في المرة القادمة.",
     "journey_title": "رحلتك",
     "journey_body": "كل أيام الخطة، وكم قرأت من القرآن.",
     "settings_title": "على ذوقك",
@@ -441,7 +438,7 @@
     "before": "بين ختمك ورمضان المتوقع: {}."
   },
   "mushaf": {
-    "stopped_at": "توقفت عند {}",
+    "stopped_at": "ستكمل من {}",
     "slide_to_page": "مرّر إلى صفحة",
     "back_to_page": "العودة إلى صفحة {}",
     "sitting_left": "ورد {} · بقي {}",
@@ -453,10 +450,11 @@
     "continue_ayah": "أكمل من {} · صفحة {}",
     "continue_page": "أكمل من صفحة {}",
     "start_page": "تبدأ من صفحة {}",
+    "start_ayah": "ابدأ من {} · صفحة {}",
     "reread": "اقرأه مرة أخرى",
     "today_progress": "صفحة {} من {}",
     "finish_day": "أتممتُ اليوم {}",
-    "outside": "خارج ورد اليوم",
+    "outside": "ليست من وردك",
     "back_to_today": "العودة إلى ورد اليوم",
     "sitting_done": "قُرئ ورد {}",
     "juz": "الجزء {}",
@@ -471,8 +469,11 @@
     "ayahs_found": "الآيات · {}",
     "ayahs_more": "الآيات · +{}",
     "pages_left": "بقي {}",
-    "tap_ayah": "اضغط على الآية",
-    "hold_hint": "اضغط مطولًا على آية لتحديد موضع توقفك"
+    "tap_ayah": "سيُفتح المصحف عندها في المرة القادمة",
+    "hold_hint": "اضغط مطولًا على آية لتكمل منها لاحقًا",
+    "outside_page": "الصفحة {} ليست من وردك",
+    "portion_pages": "وردك من صفحة {} إلى {}",
+    "to_portion": "إلى وردي"
   },
   "update": {
     "available": "إصدار جديد متاح",
@@ -483,10 +484,10 @@
   },
   "whats_new": {
     "title": "ما الجديد",
-    "stop": "حدّد الآية التي توقفت عندها",
-    "catch_up": "تعويض أسهل لما فاتك",
-    "kahf": "سورة الكهف يوم الجمعة",
-    "dark": "المظهر الداكن",
+    "stop": "أكمل من الآية نفسها",
+    "widgets": "أدوات جديدة للشاشة الرئيسية",
+    "map": "خريطة القراءة",
+    "sideways": "المصحف بالعرض",
     "ok": "حسنًا"
   },
   "kahf": {
@@ -509,6 +510,19 @@
     "allow": "اسمح للكاميرا برؤية صفحتك. الصورة لا تغادر هاتفك.",
     "allow_button": "السماح",
     "no_camera": "تعذّر فتح الكاميرا",
-    "light": "الإضاءة"
+    "light": "الإضاءة",
+    "start": "امسح مصحفك الورقي بالكاميرا",
+    "again": "أعد المسح",
+    "open_page": "افتحها",
+    "aim_pages": "وجّه الكاميرا إلى صفحة من {} إلى {}"
+  },
+  "widget": {
+    "start": "ابدأ ختمة",
+    "starts_on": "تبدأ في {}",
+    "day_of": "اليوم {} من {}",
+    "today_done": "قُرئ ورد اليوم",
+    "next": "التالي: {}",
+    "completed": "اكتملت الختمة",
+    "map": "خريطة القراءة"
   }
 }

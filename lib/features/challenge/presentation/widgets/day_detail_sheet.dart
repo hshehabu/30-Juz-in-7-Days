@@ -9,6 +9,7 @@ import '../../domain/entities/day_portion.dart';
 import '../../../../core/widgets/pull_down_sheet.dart';
 import 'portion_route.dart';
 import 'reading_plan.dart';
+import 'unread_day_rows.dart';
 
 class DayDetailSheet extends StatelessWidget {
   final DayPortion portion;
@@ -42,6 +43,9 @@ class DayDetailSheet extends StatelessWidget {
   /// Length of the khatmah, for the "Day N of M" title.
   final int totalDays;
 
+  /// Its khatmah is still the one being read, not one left behind.
+  final bool open;
+
   const DayDetailSheet({
     super.key,
     required this.portion,
@@ -55,6 +59,7 @@ class DayDetailSheet extends StatelessWidget {
     this.readingPlan,
     this.showReadingPlan = true,
     this.totalDays = 7,
+    this.open = true,
   });
 
   static Future<void> show(
@@ -70,6 +75,7 @@ class DayDetailSheet extends StatelessWidget {
     Widget? readingPlan,
     bool showReadingPlan = true,
     int totalDays = 7,
+    bool open = true,
   }) {
     return showPullDownSheet(
       context,
@@ -85,6 +91,7 @@ class DayDetailSheet extends StatelessWidget {
         readingPlan: readingPlan,
         showReadingPlan: showReadingPlan,
         totalDays: totalDays,
+        open: open,
       ),
     );
   }
@@ -132,7 +139,7 @@ class DayDetailSheet extends StatelessWidget {
                 else
                   Text(
                     isMissed
-                        ? LocaleKeys.common.missed.tr()
+                        ? passedDayWord(portion, left: !open)
                         : AppDateUtils.formatShortDate(portionDate, locale),
                     style: TextStyle(
                       fontSize: 12.5,

@@ -33,9 +33,15 @@ class ThemeToggleButton extends ConsumerWidget {
               customBorder: const CircleBorder(),
               onTap: () {
                 HapticFeedback.selectionClick();
+                final button = context.findRenderObject()! as RenderBox;
                 ref
                     .read(themeModeProvider.notifier)
-                    .set(dark ? AppThemeMode.light : AppThemeMode.dark);
+                    .set(
+                      dark ? AppThemeMode.light : AppThemeMode.dark,
+                      from: button.localToGlobal(
+                        button.size.center(Offset.zero),
+                      ),
+                    );
               },
               child: SizedBox(
                 width: 40,

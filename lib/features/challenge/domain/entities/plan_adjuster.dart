@@ -35,6 +35,9 @@ class AdjustProposal {
   /// the new split clears.
   final bool clearsProgress;
 
+  /// Today is partly read and stays as it is: the pages go to later days.
+  final bool keepsToday;
+
   /// Every unread page, which the remaining days share between them.
   final int unreadPages;
 
@@ -49,6 +52,7 @@ class AdjustProposal {
     required this.pagesToSpread,
     required this.days,
     required this.clearsProgress,
+    this.keepsToday = false,
     this.unreadPages = 0,
     this.canCustomize = false,
   });
@@ -63,7 +67,9 @@ class AdjustProposal {
 /// What is left to share out: the days still ahead that are not done (today
 /// included), every unread page, and for missed days the pages already read
 /// from their start (by bookmark or ticked sittings).
+/// [today] is set when it stays as it is.
 typedef _Open = ({
+  DayPortion? today,
   List<DayPortion> openDays,
   List<int> unread,
   Map<int, PageRange> readPrefixes,
@@ -78,8 +84,12 @@ class PlanAdjuster {
 
   /// Null when there is nothing to adjust (not active, or no unfinished day
   /// left to absorb the reading).
-  static AdjustProposal? propose(Challenge challenge) {
-    final open = _openDays(challenge);
+  ///
+  /// Once some of today is read, today stays as it is and only the days after
+  /// it share the pages, so nothing read is asked for again. [keepToday] off
+  /// shares today's out too.
+  static AdjustProposal? propose(Challenge challenge, {bool keepToday = true}) {
+    final open = _openDays(challenge, keepToday: keepToday);
     if (open == null) return null;
     return _build(challenge, open, _split(open.unread, open.openDays.length));
   }
@@ -91,7 +101,7 @@ class PlanAdjuster {
   static AdjustProposal? withSizes(Challenge challenge, List<int> sizes) {
     final open = _openDays(challenge);
     if (open == null) return null;
-    final (:openDays, :unread, readPrefixes: _) = open;
+    final (today: _, :openDays, :unread, readPrefixes: _) = open;
     if (sizes.length != openDays.length ||
         sizes.any((s) => s < 1) ||
         sizes.fold(0, (a, b) => a + b) != unread.length ||
@@ -125,7 +135,7 @@ class PlanAdjuster {
           ].any(done.contains),
     );
     if (!overlaps) return null;
-    return propose(challenge)?.portions;
+    return propose(challenge, keepToday: false)?.portions;
   }
 
   static Set<int> _donePages(Challenge challenge) => {
@@ -138,7 +148,7 @@ class PlanAdjuster {
       pages.isNotEmpty && pages.last - pages.first + 1 == pages.length;
 
   /// Null when there is nothing to adjust.
-  static _Open? _openDays(Challenge challenge) {
+  static _Open? _openDays(Challenge challenge, {bool keepToday = true}) {
     if (!challenge.isActive) return null;
     final today = challenge.currentDayNumber;
     final slots = challenge.slots;
@@ -148,6 +158,13 @@ class PlanAdjuster {
         if (p.dayNumber >= today && !p.isCompleted) p,
     ]..sort((a, b) => a.dayNumber.compareTo(b.dayNumber));
     if (openDays.isEmpty) return null;
+    final first = openDays.first;
+    final started = first.pagesReadHere > 0 || first.validStop != null;
+    // On the last day there is nowhere else for the pages to go.
+    final kept =
+        keepToday && first.dayNumber == today && started && openDays.length > 1
+        ? openDays.removeAt(0)
+        : null;
 
     // Pages a missed day already read from its first page on. Only the run
     // from the start counts: a portion is one range, so pages read past a
@@ -166,6 +183,7 @@ class PlanAdjuster {
     // with just its pages), so count pages, not plan days.
     final alreadyRead = {
       ..._donePages(challenge),
+      if (kept != null) ...Challenge.pagesOf([kept]),
       for (final r in readPrefixes.values)
         for (var page = r.start; page <= r.end; page++) page,
     };
@@ -176,7 +194,12 @@ class PlanAdjuster {
           if (!alreadyRead.contains(p)) p,
     ];
     if (unread.isEmpty) return null;
-    return (openDays: openDays, unread: unread, readPrefixes: readPrefixes);
+    return (
+      today: kept,
+      openDays: openDays,
+      unread: unread,
+      readPrefixes: readPrefixes,
+    );
   }
 
   static AdjustProposal _build(
@@ -184,12 +207,9 @@ class PlanAdjuster {
     _Open open,
     List<PageRange> ranges,
   ) {
-    final (:openDays, :unread, :readPrefixes) = open;
-    final unreadSet = unread.toSet();
+    final (today: kept, :openDays, :unread, :readPrefixes) = open;
     final now = DateTime.now();
-    final today = challenge.currentDayNumber;
     final slots = challenge.slots;
-    final covered = challenge.completedBlockIndices;
     final newByDay = <int, DayPortion>{};
     for (var i = 0; i < openDays.length; i++) {
       final old = openDays[i];
@@ -205,23 +225,12 @@ class PlanAdjuster {
             ).copyWith(partsCustom: old.partsCustom);
     }
 
-    final missed = [
-      for (final p in challenge.portions)
-        if (p.dayNumber < today &&
-            !p.isCompleted &&
-            !challenge.slotsOf(p).every(covered.contains))
-          p.dayNumber,
-    ]..sort();
-
+    final missed = challenge.missedPortions;
     // Pages actually moving forward from missed days.
-    var missedPages = 0;
-    for (final day in missed) {
-      final slot = _defaultSlot(slots, day);
-      if (slot == null) continue;
-      for (var page = slot.start; page <= slot.end; page++) {
-        if (unreadSet.contains(page)) missedPages++;
-      }
-    }
+    final missedPages = Challenge.pagesOf(missed)
+        .intersection(unread.toSet())
+        .difference(Challenge.pagesOf(openDays))
+        .length;
 
     // A partly read missed day closes with the pages it read.
     readPrefixes.forEach((day, range) {
@@ -235,6 +244,8 @@ class PlanAdjuster {
             partsCustom: old.partsCustom,
             isCompleted: true,
             completedAt: now,
+            // Read on its own days, not today.
+            readOn: old.pagesByDate(challenge.dateForDay(day)),
           );
     });
 
@@ -242,7 +253,7 @@ class PlanAdjuster {
       portions: [
         for (final p in challenge.portions) newByDay[p.dayNumber] ?? p,
       ],
-      missedDays: missed,
+      missedDays: [for (final p in missed) p.dayNumber],
       pagesToSpread: missedPages,
       days: [
         for (final old in openDays)
@@ -257,6 +268,7 @@ class PlanAdjuster {
             (p.readParts.isNotEmpty || p.validBookmark != null) &&
             newByDay[p.dayNumber]!.pageRange != p.pageRange,
       ),
+      keepsToday: kept != null,
       unreadPages: unread.length,
       canCustomize: openDays.length > 1 && _isOneRun(unread),
     );

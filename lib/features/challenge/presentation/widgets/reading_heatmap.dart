@@ -691,34 +691,38 @@ class _ReadingHeatmapState extends State<ReadingHeatmap> {
           ),
           child: label == null
               ? null
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: bare ? 12 : 10,
-                        height: 1.1,
-                        fontWeight: pages > 0 ? FontWeight.w600 : FontWeight.w400,
-                        color: isFuture
-                            ? AppColors.mistGray
-                            : pages > 0
-                                ? fg
-                                : AppColors.textMuted,
-                      ),
-                    ),
-                    // Pages read, small, under the date.
-                    if (bare && pages > 0)
+              : FittedBox(
+                  // Large text still fits its day.
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        '$pages',
+                        label,
                         style: TextStyle(
-                          fontSize: 9,
-                          height: 1.2,
-                          fontWeight: FontWeight.w600,
-                          color: fg.withValues(alpha: 0.85),
+                          fontSize: bare ? 12 : 10,
+                          height: 1.1,
+                          fontWeight: pages > 0 ? FontWeight.w600 : FontWeight.w400,
+                          color: isFuture
+                              ? AppColors.mistGray
+                              : pages > 0
+                                  ? fg
+                                  : AppColors.textMuted,
                         ),
                       ),
-                  ],
+                      // Pages read, small, under the date.
+                      if (bare && pages > 0)
+                        Text(
+                          '$pages',
+                          style: TextStyle(
+                            fontSize: 9,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                            color: fg.withValues(alpha: 0.85),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
         ),
       ),

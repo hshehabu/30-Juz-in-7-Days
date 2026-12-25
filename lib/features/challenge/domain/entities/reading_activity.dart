@@ -1,26 +1,30 @@
 import '../../../../core/utils/date_utils.dart';
 import 'challenge.dart';
 
-/// Pages finished per calendar day, across every khatmah. A day's reading
-/// counts on the date it was marked done, so a late check-in or a portion
-/// read ahead lands on the day the reading actually happened.
+/// Pages read per calendar day, across every khatmah and Friday's Al-Kahf.
+/// Pages count on the date they were marked, so a late check-in or a portion
+/// read ahead lands on the day the reading actually happened, and a day read
+/// only in part still counts for what was read.
 class ReadingActivity {
   /// Date-only keys (local midnight) to pages finished that day.
   final Map<DateTime, int> pagesByDay;
 
   const ReadingActivity(this.pagesByDay);
 
-  factory ReadingActivity.from(Iterable<Challenge> challenges) {
-    final byDay = <DateTime, int>{};
+  /// [others] are pages read outside a khatmah (Al-Kahf on Fridays).
+  factory ReadingActivity.from(Iterable<Challenge> challenges, {Map<DateTime, int> others = const {}}) {
+    final byDay = {...others};
+    final today = AppDateUtils.dateOnly(DateTime.now());
     final seen = <String>{};
     for (final c in challenges) {
       // The active khatmah can also sit in history; count it once.
       if (!seen.add(c.id)) continue;
       for (final p in c.portions) {
-        final at = p.completedAt;
-        if (!p.isCompleted || at == null) continue;
-        final day = AppDateUtils.dateOnly(at);
-        byDay[day] = (byDay[day] ?? 0) + p.pageCount;
+        // Read ahead of its day, and never dated: today at the latest.
+        final scheduled = c.dateForDay(p.dayNumber);
+        p.pagesByDate(scheduled.isAfter(today) ? today : scheduled).forEach((day, pages) {
+          byDay[day] = (byDay[day] ?? 0) + pages;
+        });
       }
     }
     return ReadingActivity(byDay);

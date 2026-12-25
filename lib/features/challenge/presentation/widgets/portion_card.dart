@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/quran_data.dart';
-import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/reading_format.dart';
@@ -34,15 +33,15 @@ class PortionCard extends StatelessWidget {
   /// Opens the mushaf to mark the ayah reading stopped at; hidden when null.
   final VoidCallback? onBookmark;
 
+  /// Marks it with the camera on a paper mushaf.
+  final VoidCallback? onScan;
+
   /// Opens the day in the mushaf; the tile is hidden when null.
   final VoidCallback? onRead;
 
   /// Shows where a sitting (its index) or the whole day (null) starts and
   /// ends in the mushaf.
   final ValueChanged<int?>? onPeek;
-
-  /// A reading before the day's own (Al-Kahf on a Friday), as a row.
-  final Widget? first;
 
   /// A quiet word on the day's portion.
   final String? note;
@@ -58,9 +57,9 @@ class PortionCard extends StatelessWidget {
     this.eyebrow,
     this.showCompletionAction = true,
     this.onBookmark,
+    this.onScan,
     this.onRead,
     this.onPeek,
-    this.first,
     this.note,
   });
 
@@ -75,7 +74,9 @@ class PortionCard extends StatelessWidget {
         color: AppColors.paper,
         borderRadius: BorderRadius.circular(AppColors.cardRadius),
         border: Border.all(
-          color: isCompleted ? AppColors.dustyGreen : AppColors.secondaryNeutral,
+          color: isCompleted
+              ? AppColors.dustyGreen
+              : AppColors.secondaryNeutral,
         ),
       ),
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
@@ -86,8 +87,9 @@ class PortionCard extends StatelessWidget {
           Row(
             children: [
               SoftPill(
-                LocaleKeys.common.day_number
-                    .tr(args: [portion.dayNumber.toString()]),
+                LocaleKeys.common.day_number.tr(
+                  args: [portion.dayNumber.toString()],
+                ),
                 strong: !isCompleted,
               ),
               const SizedBox(width: 8),
@@ -119,7 +121,9 @@ class PortionCard extends StatelessWidget {
                     if (Challenge.juzLabelFor(portion) case final juz?)
                       LocaleKeys.common.juz_label.tr(args: [juz]),
                     ReadingFormat.pagesAndTime(
-                        portion.pageCount, portion.estimatedMinutes),
+                      portion.pageCount,
+                      portion.estimatedMinutes,
+                    ),
                   ].join(' • '),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: AppColors.secondaryText,
@@ -152,17 +156,16 @@ class PortionCard extends StatelessWidget {
 
           // Pages to go today and "I stopped at…"
           if (showCompletionAction && !isCompleted) ...[
-            PortionProgress(portion: portion, onBookmark: onBookmark),
+            PortionProgress(
+              portion: portion,
+              onBookmark: onBookmark,
+              onScan: onScan,
+            ),
             const SizedBox(height: 16),
           ],
 
           // Reading plan: five parts that double as the progress tracker. A
           // finished day keeps it, to look at.
-          if (onTogglePart == null && first != null) ...[
-            Divider(height: 1, color: AppColors.secondaryNeutral),
-            first!,
-            const SizedBox(height: 12),
-          ],
           if (onTogglePart != null) ...[
             ReadingPlan(
               portion: portion,
@@ -170,41 +173,39 @@ class PortionCard extends StatelessWidget {
               onCustomize: onCustomizePlan,
               boxed: false,
               onPeek: onPeek,
-              first: first,
             ),
             const SizedBox(height: 16),
           ],
 
           // Action button changes content and color in place without layout shift
           if (showCompletionAction)
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: isCompleted
-                ? OutlinedButton.icon(
-                    onPressed: onUndoCompleted,
-                    icon: Icon(
-                      Icons.check_circle_rounded,
-                      color: AppColors.dustyGreen,
-                      size: 20,
-                    ),
-                    label: Text(
-                      LocaleKeys.home.completed_status.tr(),
-                      style: TextStyle(
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: isCompleted
+                  ? OutlinedButton.icon(
+                      onPressed: onUndoCompleted,
+                      icon: Icon(
+                        Icons.check_circle_rounded,
                         color: AppColors.dustyGreen,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                        size: 20,
                       ),
+                      label: Text(
+                        LocaleKeys.home.completed_status.tr(),
+                        style: TextStyle(
+                          color: AppColors.dustyGreen,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                    )
+                  : ElevatedButton.icon(
+                      key: const ValueKey('mark_completed_button'),
+                      onPressed: onMarkCompleted,
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: Text(LocaleKeys.home.mark_as_completed.tr()),
                     ),
-
-                  )
-                : ElevatedButton.icon(
-                    key: const ValueKey('mark_completed_button'),
-                    onPressed: onMarkCompleted,
-                    icon: const Icon(Icons.check_rounded, size: 18),
-                    label: Text(LocaleKeys.home.mark_as_completed.tr()),
-                  ),
-          ),
+            ),
         ],
       ),
     );
@@ -218,25 +219,21 @@ class PortionProgress extends StatelessWidget {
   final DayPortion portion;
   final VoidCallback? onBookmark;
 
-  const PortionProgress({super.key, required this.portion, this.onBookmark});
+  /// The same with the camera, for a paper mushaf.
+  final VoidCallback? onScan;
 
-  /// "Stopped at Ghafir 45", "Stopped at page 473", or the button's ask.
-  String _stopLabel(BuildContext context, int? bookmark) {
-    final stop = portion.validStop;
-    if (stop != null) {
-      final surah = QuranData.surah(stop ~/ 1000).name(AppLanguage.isArabic(context));
-      return LocaleKeys.home.bookmark_ayah.tr(args: ['$surah ${stop % 1000}']);
-    }
-    return bookmark == null
-        ? LocaleKeys.home.bookmark_button.tr()
-        : LocaleKeys.home.bookmark_saved.tr(args: [bookmark.toString()]);
-  }
+  const PortionProgress({
+    super.key,
+    required this.portion,
+    this.onBookmark,
+    this.onScan,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final started = portion.pagesReadHere > 0;
-    final bookmark = portion.validBookmark;
+    final marked = portion.validBookmark != null || portion.validStop != null;
     if (!started && onBookmark == null) return const SizedBox.shrink();
 
     return Column(
@@ -246,11 +243,14 @@ class PortionProgress extends StatelessWidget {
           Text(
             portion.pagesLeft == 0
                 ? LocaleKeys.home.all_read.tr()
-                : LocaleKeys.home.pages_left_today.tr(args: [
-                    ReadingFormat.pages(portion.pagesLeft),
-                    ReadingFormat.duration(
-                        QuranData.estimatedMinutes(portion.pagesLeft)),
-                  ]),
+                : LocaleKeys.home.pages_left_today.tr(
+                    args: [
+                      ReadingFormat.pages(portion.pagesLeft),
+                      ReadingFormat.duration(
+                        QuranData.estimatedMinutes(portion.pagesLeft),
+                      ),
+                    ],
+                  ),
             key: const ValueKey('pages_left_today'),
             style: theme.textTheme.titleSmall?.copyWith(
               color: AppColors.dustyGreenDark,
@@ -270,46 +270,61 @@ class PortionProgress extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         if (onBookmark != null)
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              key: const ValueKey('bookmark_button'),
-              onPressed: onBookmark,
-              style: OutlinedButton.styleFrom(
-                backgroundColor: AppColors.controlSurface,
-                minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    bookmark == null
-                        ? Icons.bookmark_add_outlined
-                        : Icons.bookmark_rounded,
-                    size: 20,
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey('bookmark_button'),
+                  onPressed: onBookmark,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.controlSurface,
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _stopLabel(context, bookmark),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                  child: Row(
+                    children: [
+                      Icon(
+                        marked
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_add_outlined,
+                        size: 20,
                       ),
-                    ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          marked
+                              ? LocaleKeys.home.bookmark_change.tr()
+                              : LocaleKeys.home.bookmark_button.tr(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      if (onScan == null)
+                        const Icon(Icons.chevron_right_rounded, size: 18),
+                    ],
                   ),
-                  Icon(
-                    bookmark == null
-                        ? Icons.chevron_right_rounded
-                        : Icons.edit_rounded,
-                    size: 18,
-                  ),
-                ],
+                ),
               ),
-            ),
+              if (onScan != null) ...[
+                const SizedBox(width: 8),
+                // Filled, so that it is seen: the quickest way from paper.
+                IconButton.filled(
+                  key: const ValueKey('scan_button'),
+                  tooltip: LocaleKeys.scan.start.tr(),
+                  onPressed: onScan,
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.dustyGreenDark,
+                    foregroundColor: Colors.white,
+                    fixedSize: const Size(52, 48),
+                  ),
+                  icon: const Icon(Icons.document_scanner_outlined, size: 22),
+                ),
+              ],
+            ],
           ),
       ],
     );
   }
 }
-

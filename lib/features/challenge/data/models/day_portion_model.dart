@@ -1,4 +1,16 @@
+import '../../../../core/utils/date_utils.dart';
 import '../../domain/entities/day_portion.dart';
+
+/// Pages by date, with dates as "2026-12-25".
+Map<String, int> pagesByDateToJson(Map<DateTime, int> pages) => {
+  for (final MapEntry(:key, :value) in pages.entries) AppDateUtils.key(key): value,
+};
+
+Map<DateTime, int> pagesByDateFromJson(Object? json) => {
+  if (json is Map)
+    for (final MapEntry(:key, :value) in json.entries)
+      if ((DateTime.tryParse('$key'), value) case (final DateTime day, final int pages) when pages > 0) day: pages,
+};
 
 class DayPortionModel extends DayPortion {
   const DayPortionModel({
@@ -19,6 +31,8 @@ class DayPortionModel extends DayPortion {
     super.bookmarkPage,
     super.stopAyah,
     super.stopPage,
+    super.startAyah,
+    super.readOn = const {},
   });
 
   factory DayPortionModel.fromJson(Map<String, dynamic> json) {
@@ -40,6 +54,8 @@ class DayPortionModel extends DayPortion {
       bookmarkPage: json['bookmarkPage'] as int?,
       stopAyah: json['stopAyah'] as int?,
       stopPage: json['stopPage'] as int?,
+      startAyah: json['startAyah'] as int?,
+      readOn: pagesByDateFromJson(json['readOn']),
     );
   }
 
@@ -62,6 +78,8 @@ class DayPortionModel extends DayPortion {
       if (bookmarkPage != null) 'bookmarkPage': bookmarkPage,
       if (stopAyah != null) 'stopAyah': stopAyah,
       if (stopPage != null) 'stopPage': stopPage,
+      if (startAyah != null) 'startAyah': startAyah,
+      if (readOn.isNotEmpty) 'readOn': pagesByDateToJson(readOn),
     };
   }
 
@@ -84,6 +102,8 @@ class DayPortionModel extends DayPortion {
       bookmarkPage: entity.bookmarkPage,
       stopAyah: entity.stopAyah,
       stopPage: entity.stopPage,
+      startAyah: entity.startAyah,
+      readOn: entity.readOn,
     );
   }
 }

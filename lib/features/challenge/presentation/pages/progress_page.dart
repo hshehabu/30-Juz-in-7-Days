@@ -14,6 +14,7 @@ import '../notifiers/challenge_providers.dart';
 import '../widgets/circular_progress_badge.dart';
 import '../widgets/lifetime_stats_card.dart';
 import '../widgets/portion_actions.dart';
+import '../widgets/unread_day_rows.dart';
 import '../../../../core/widgets/soft_ui.dart';
 
 enum DayStatus { completed, today, upcoming, missed }
@@ -149,10 +150,6 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
 
     final activeCycle = challenge ?? allChallenges.first;
     final currentDay = activeCycle.currentDayNumber;
-    final completedCount = activeCycle.completedPortionsCount;
-    final isFinished =
-        challenge != null &&
-        (challenge.isAllPortionsCompleted || challenge.isExpired);
 
     return PopScope(
       canPop: !widget.isCurrentTab,
@@ -185,19 +182,12 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Concluded / Expired Banner (Preserved for tests & state clarity)
-              if (isFinished) ...[
-                _buildConcludedBanner(context, challenge, completedCount, isAr),
-                const SizedBox(height: 18),
-              ],
-
               // 2-Step Conditional Rendering
               if (_currentStep == JourneyStep.whatDoIDoNow)
                 _buildStep1WhatDoIDoNow(
                   context: context,
                   challenge: activeCycle,
                   currentDay: currentDay,
-                  completedCount: completedCount,
                   notifier: notifier,
                   isAr: isAr,
                   locale: locale,
@@ -208,7 +198,6 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                   challenge: activeCycle,
                   allChallenges: allChallenges,
                   currentDay: currentDay,
-                  completedCount: completedCount,
                   notifier: notifier,
                   isAr: isAr,
                   locale: locale,
@@ -331,18 +320,13 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     required BuildContext context,
     required Challenge challenge,
     required int currentDay,
-    required int completedCount,
     required ChallengeNotifier notifier,
     required bool isAr,
     required String locale,
   }) {
     // Same count as the Today header: days after today.
     final daysRemaining = challenge.daysRemaining;
-    final quranPercent = challenge.isAllPortionsCompleted
-        ? 100
-        : challenge.totalPages == 0
-        ? 0
-        : (challenge.pagesRead * 100 ~/ challenge.totalPages).clamp(0, 99);
+    final quranPercent = challenge.percentRead;
     final daysLeft = daysRemaining > 1
         ? LocaleKeys.progress.days_remaining_count.tr(
             args: [ReadingFormat.days(daysRemaining)],
@@ -350,9 +334,16 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         : daysRemaining == 1
         ? LocaleKeys.progress.day_remaining_single.tr()
         : LocaleKeys.progress.ends_today.tr();
-    final daysRead = LocaleKeys.progress.days_read.tr(
-      args: ['$completedCount', ReadingFormat.days(challenge.totalDays)],
-    );
+    // Pages, not days: a day read in part, or pages shared out again, never
+    // add up to whole days.
+    final standing = challenge.isAllPortionsCompleted
+        ? '${AppDateUtils.formatShortDate(challenge.startDate, locale)} – '
+              '${AppDateUtils.formatShortDate(challenge.endDate, locale)}'
+        : challenge.isExpired
+        ? LocaleKeys.mushaf.pages_left.tr(
+            args: [ReadingFormat.pages(challenge.pagesRemaining)],
+          )
+        : '${LocaleKeys.home.pages_read_total.tr(args: ['${challenge.pagesRead}', '${challenge.totalPages}'])} · $daysLeft';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,9 +410,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          challenge.isAllPortionsCompleted
-                              ? daysRead
-                              : '$daysRead · $daysLeft',
+                          standing,
                           style: TextStyle(
                             fontSize: 12.5,
                             color: AppColors.secondaryText,
@@ -481,6 +470,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                       : challenge.portions[i].dayNumber < currentDay
                       ? DayStatus.missed
                       : DayStatus.upcoming,
+                  movedTo: challenge.rescheduledToDay(challenge.portions[i]),
                   isAr: isAr,
                   locale: locale,
                   onTap: () => _openPortionDetail(
@@ -499,12 +489,13 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
   }
 
   /// One day: a round mark (number, or a check once read), what to read,
-  /// and when. Only today and missed days carry a word.
+  /// and when. Only today and unread days carry a word.
   Widget _buildStep1PortionCard(
     BuildContext context, {
     required DayPortion portion,
     required DateTime portionDate,
     required DayStatus status,
+    int? movedTo,
     required bool isAr,
     required String locale,
     required VoidCallback onTap,
@@ -558,11 +549,15 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
       );
     } else if (isMissed) {
       trailing = Text(
-        LocaleKeys.common.missed.tr(),
+        movedTo != null
+            ? LocaleKeys.day_detail.rescheduled_to.tr(args: ['$movedTo'])
+            : passedDayWord(portion),
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: AppColors.textMuted,
+          color: movedTo == null && portion.pagesReadHere > 0
+              ? AppColors.dustyGreenDark
+              : AppColors.textMuted,
         ),
       );
     }
@@ -594,7 +589,8 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
                   const SizedBox(height: 2),
                   Text(
                     '${AppDateUtils.formatShortDate(portionDate, locale)} • '
-                    '${ReadingFormat.pagesAndTime(portion.pageCount, portion.estimatedMinutes)}',
+                    // Beside a word on how it stands, only its pages.
+                    '${isMissed ? ReadingFormat.pages(portion.pageCount) : ReadingFormat.pagesAndTime(portion.pageCount, portion.estimatedMinutes)}',
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.textMuted,
@@ -619,7 +615,6 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
     required Challenge challenge,
     required List<Challenge> allChallenges,
     required int currentDay,
-    required int completedCount,
     required ChallengeNotifier notifier,
     required bool isAr,
     required String locale,
@@ -791,12 +786,7 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         : LocaleKeys.progress.not_finished.tr();
     final String? count = done || upcoming
         ? null
-        : LocaleKeys.progress.past_partial.tr(
-            args: [
-              '${cycle.completedPortionsCount}',
-              ReadingFormat.days(cycle.totalDays),
-            ],
-          );
+        : '${cycle.percentRead}%';
 
     final Widget mark = done
         ? const RoundMark(icon: Icons.check_rounded, filled: true, size: 34)
@@ -973,19 +963,22 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
       movedTo: status == DayStatus.missed
           ? cycle.rescheduledToDay(portion)
           : null,
+      open: isCurrent,
       isAr: isAr,
       locale: locale,
       onTap: () => _openPortionDetail(context, portion, cycle),
     );
   }
 
-  /// A day inside an opened khatmah: mark, day, surahs and pages.
+  /// A day inside an opened khatmah: mark, day, surahs and pages. [open]: its
+  /// khatmah is still the one being read.
   Widget _buildStep2PortionRow(
     BuildContext context, {
     required DayPortion portion,
     required DateTime portionDate,
     required DayStatus status,
     int? movedTo,
+    required bool open,
     required bool isAr,
     required String locale,
     required VoidCallback onTap,
@@ -1010,6 +1003,8 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
         ? LocaleKeys.common.today.tr()
         : movedTo != null
         ? LocaleKeys.day_detail.rescheduled_to.tr(args: ['$movedTo'])
+        : isMissed
+        ? passedDayWord(portion, left: !open)
         : null;
     final dayLabel = LocaleKeys.common.day_number.tr(
       args: ['${portion.dayNumber}'],
@@ -1073,59 +1068,6 @@ class ProgressPageState extends ConsumerState<ProgressPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // CONCLUDED BANNER
-  // ───────────────────────────────────────────────────────────────────────────
-
-  Widget _buildConcludedBanner(
-    BuildContext context,
-    Challenge challenge,
-    int completedCount,
-    bool isAr,
-  ) {
-    final theme = Theme.of(context);
-
-    return SoftCard(
-      gradient: true,
-      padding: const EdgeInsets.all(22),
-      child: Column(
-        children: [
-          Text(
-            challenge.isAllPortionsCompleted
-                ? LocaleKeys.completion_dialog.title.tr()
-                : LocaleKeys.progress.concluded_banner_title.tr(),
-            style: AppTypography.appBarTitle(AppColors.signalBlack, isAr),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            challenge.isAllPortionsCompleted
-                ? LocaleKeys.completion_dialog.subtitle.tr()
-                : LocaleKeys.progress.concluded_banner_desc.tr(
-                    args: [
-                      completedCount.toString(),
-                      ReadingFormat.days(challenge.totalDays),
-                    ],
-                  ),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.bodyGray,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: widget.onStartNewKhatmah,
-            child: Text(
-              challenge.isAllPortionsCompleted
-                  ? LocaleKeys.completion_dialog.start_another.tr()
-                  : LocaleKeys.home.start_new.tr(),
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -187,21 +187,20 @@ class Mushaf {
     return i < 0 || i == ayahs.length - 1 ? null : ayahs[i + 1];
   }
 
-  /// The first words of [ayah] on [page], for a small preview.
-  String ayahOpening(int page, int ayah, {int words = 5}) => [
-    for (final line in this.page(page).lines)
-      if (line.kind == MushafLineKind.ayah)
-        for (final w in line.words)
-          if (w.ayah == ayah && !w.isAyahEnd) w.text,
-  ].take(words).join(' ');
-
-  /// The first words of [number]'s first ayah line, for a small preview.
-  String opening(int number, {int words = 5}) {
-    final line = page(number).lines.firstWhere(
-      (l) => l.kind == MushafLineKind.ayah,
-      orElse: () => const MushafLine(kind: MushafLineKind.ayah, surah: 0, words: []),
-    );
-    return line.words.where((w) => !w.isAyahEnd).take(words).map((w) => w.text).join(' ');
+  /// The first [words] of page [number], or of ayah [from] on it, for a small
+  /// preview. Short ayahs run on into the next, with their numbers between.
+  String opening(int number, {int? from, int words = 5}) {
+    final out = <String>[];
+    var left = words;
+    for (final line in page(number).lines) {
+      for (final w in line.words) {
+        if (from != null && w.ayah < from) continue;
+        if (left == 0) return out.join(' ');
+        out.add(w.text);
+        if (!w.isAyahEnd) left--;
+      }
+    }
+    return out.join(' ');
   }
 }
 

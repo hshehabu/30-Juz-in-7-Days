@@ -1,13 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/constants/quran_data.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/reading_format.dart';
 import '../../../../core/widgets/soft_ui.dart';
 import '../../domain/entities/day_portion.dart';
-import 'reading_plan.dart';
+import 'unread_day_rows.dart';
 
 /// The days left unread, above today: a few pages are read (or ticked) right
 /// here, more of them can be spread over the days left.
@@ -26,7 +25,9 @@ class BehindScheduleBanner extends StatelessWidget {
 
   /// Opens the mushaf on the first unread page.
   final VoidCallback onRead;
-  final VoidCallback onAdjustPlan;
+
+  /// Null when no day is left to spread them over.
+  final VoidCallback? onAdjustPlan;
 
   /// Folds the card away.
   final VoidCallback onFold;
@@ -42,16 +43,13 @@ class BehindScheduleBanner extends StatelessWidget {
     required this.onFold,
   });
 
-  static const int _shown = 3;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isAr = AppLanguage.isArabic(context);
     final pages = missed.fold(0, (sum, p) => sum + p.pagesLeft);
-    final rest = missed.length - _shown;
     // Few enough to add to today: reading them is the way to go.
-    final few = pages * 2 <= todayPages;
+    final few = onAdjustPlan == null || pages * 2 <= todayPages;
 
     Widget button(String label, VoidCallback onTap, {required bool main}) {
       final child = FittedBox(
@@ -117,55 +115,28 @@ class BehindScheduleBanner extends StatelessWidget {
               ),
             ],
           ),
-          for (final day in missed.take(_shown)) ...[
-            Divider(height: 1, color: AppColors.secondaryNeutral),
-            _row(day, isAr),
-          ],
-          if (rest > 0) ...[
-            Divider(height: 1, color: AppColors.secondaryNeutral),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 42, top: 10),
-              child: Text(
-                '+ ${ReadingFormat.days(rest)}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ),
-          ],
+          UnreadDayRows(
+            days: missed,
+            onTick: onTick,
+            onPeek: onPeek,
+            chipColor: AppColors.paper,
+          ),
           const SizedBox(height: 14),
           Row(
             children: [
               button(LocaleKeys.home.catch_up_read.tr(), onRead, main: few),
-              const SizedBox(width: 10),
-              button(
-                LocaleKeys.home.catch_up_spread.tr(),
-                onAdjustPlan,
-                main: !few,
-              ),
+              if (onAdjustPlan case final onAdjustPlan?) ...[
+                const SizedBox(width: 10),
+                button(
+                  LocaleKeys.home.catch_up_spread.tr(),
+                  onAdjustPlan,
+                  main: !few,
+                ),
+              ],
             ],
           ),
         ],
       ),
-    );
-  }
-
-  Widget _row(DayPortion day, bool isAr) {
-    final from = day.continueFromPage ?? day.startPage;
-    return ReadingRow(
-      key: ValueKey('missed_day_${day.dayNumber}'),
-      label: LocaleKeys.common.day_number.tr(args: ['${day.dayNumber}']),
-      surah: surahSpan(
-        QuranData.surahAtTopOf(from),
-        QuranData.surahAtPage(day.endPage),
-        isAr,
-      ),
-      pages: pageSpan(from, day.endPage),
-      isDone: false,
-      isNext: day == missed.first,
-      chipColor: AppColors.paper,
-      onTap: () => onTick(day),
-      onPeek: () => onPeek(day),
     );
   }
 }

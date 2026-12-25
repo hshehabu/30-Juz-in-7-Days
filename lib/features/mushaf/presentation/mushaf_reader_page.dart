@@ -30,7 +30,7 @@ import 'read_in_mushaf_tile.dart';
 /// The mushaf, opened on a day's portion: where the reader stopped, or its
 /// first page. Reading on from the first unread page moves the day's "I
 /// stopped at" bookmark, so the Today card and the sittings follow by
-/// themselves. Holding an ayah marks it as where reading stopped. The whole
+/// themselves. Holding an ayah marks it as the one to continue from. The whole
 /// mushaf stays one swipe, one slide or one search away.
 class MushafReaderPage extends ConsumerStatefulWidget {
   const MushafReaderPage({
@@ -45,8 +45,8 @@ class MushafReaderPage extends ConsumerStatefulWidget {
   /// A day of the khatmah, or [KahfFriday.dayNumber] for Friday's Al-Kahf.
   final int dayNumber;
 
-  /// Opened to say where reading stopped: one tap on the ayah saves it and
-  /// closes the mushaf again.
+  /// Opened to say where reading stopped: one tap on the ayah to continue from
+  /// saves it and closes the mushaf again.
   final bool marking;
 
   /// The page to open at, instead of where reading continues.
@@ -114,15 +114,14 @@ class MushafReaderPage extends ConsumerStatefulWidget {
     return page == (now.continueFromPage ?? now.startPage) ? page : null;
   }
 
-  /// Where to look for the ayah stopped at: the page already marked, or the
-  /// last page of the next sitting, which is where most readers stop.
+  /// Where to look for the ayah to continue from: the page already marked, or
+  /// the one after the next sitting, which is where most readers stop.
   static int markingPage(DayPortion portion, {required bool planOn}) {
-    if (portion.validStop != null) return portion.stopPage!;
     final parts = portion.parts;
-    if (planOn && parts.length > 1) {
+    if (portion.validStop == null && planOn && parts.length > 1) {
       final read = portion.readPartIndexes;
       for (final part in parts) {
-        if (!read.contains(part.index)) return part.endPage;
+        if (!read.contains(part.index)) return math.min(part.endPage + 1, portion.endPage);
       }
     }
     return resumePage(portion);
@@ -164,6 +163,9 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
   int? _flash;
   Timer? _flashTimer;
   Timer? _closeTimer;
+
+  /// Raised each time an ayah outside the portion is tapped, to stir the word on it.
+  int _nudges = 0;
 
   /// Where reading continues after a stop, softly marked until the reader
   /// moves on from its page.
@@ -262,38 +264,46 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
 
   // ---- Where reading stopped ----
 
-  /// The ayah after the saved stop, and its page, when the stop is mid-page.
-  ({int page, int ayah})? _continueAt(Mushaf mushaf, DayPortion? portion) {
-    final stop = portion?.validStop;
-    final page = portion?.stopPage;
-    if (stop == null || page == null) return null;
-    final next = mushaf.ayahAfter(page, stop);
-    return next == null ? null : (page: page, ayah: next);
-  }
-
   String _ayahName(int key) {
     final ayah = AyahKey(key);
     return '${QuranData.surah(ayah.surah).name(AppLanguage.isArabic(context))} ${ayah.ayah}';
   }
 
-  /// An ayah held (or tapped, when that is what the mushaf was opened for):
-  /// reading stopped there. Saved at once; "Undo" takes it back.
+  /// An ayah held (or tapped, when that is what the mushaf was opened for) is
+  /// the one to continue from: what comes before it is read. The other way
+  /// round, someone who holds the next ayah would never read it. Saved at
+  /// once; "Undo" takes it back.
   Future<void> _mark(Mushaf mushaf, int page, int ayah) async {
     final before = _portion;
     if (before == null || before.isCompleted) return;
     if (page < before.startPage || page > before.endPage) {
-      Haptics.tick().ignore();
-      // While marking, the title says so already.
-      if (!_marking) _showNote(LocaleKeys.mushaf.outside.tr(), icon: Icons.flag_rounded);
+      Haptics.twice().ignore();
+      if (_marking) {
+        setState(() => _nudges++);
+      } else {
+        _showNote(
+          LocaleKeys.mushaf.outside.tr(),
+          icon: Icons.info_outline_rounded,
+          action: LocaleKeys.mushaf.to_portion.tr(),
+          onAction: _toPortion,
+        );
+      }
       return;
     }
     _save?.cancel();
     _pendingBookmark = null;
     Haptics.tap().ignore();
-    final last = mushaf.ayahsOn(page).last == ayah;
+    // Kept as the last ayah read: the one before, or none at the very start.
+    final start = before.startAyah ?? mushaf.ayahsOn(before.startPage).first;
+    final onPage = mushaf.ayahsOn(page);
+    final at = onPage.indexOf(ayah);
+    final (int read, int readPage) = at > 0
+        ? (onPage[at - 1], page)
+        : (page > 1 ? mushaf.ayahsOn(page - 1).last : ayah, page - 1);
+    final last = at <= 0;
     setState(() {
       _flash = ayah;
-      _showContinue = false;
+      _showContinue = true;
     });
     _flashTimer?.cancel();
     _flashTimer = Timer(const Duration(milliseconds: 1300), () {
@@ -312,9 +322,16 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
         onAction: () => _unmark(before),
       );
     }
+    if (ayah <= start) {
+      await _change((p) => p.copyWith(clearBookmark: true, clearStop: true, readParts: const []), (n) async {
+        await n.markUnreadFrom(widget.dayNumber, before.startPage);
+        await n.setBookmark(widget.dayNumber, null);
+      });
+      return;
+    }
     await _change(
-      (p) => stoppedAt(p, ayah: ayah, page: page, lastOnPage: last),
-      (n) => n.setStop(widget.dayNumber, ayah: ayah, page: page, lastOnPage: last),
+      (p) => stoppedAt(p, ayah: read, page: readPage, lastOnPage: last),
+      (n) => n.setStop(widget.dayNumber, ayah: read, page: readPage, lastOnPage: last),
     );
   }
 
@@ -330,19 +347,47 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
 
   void _closeMarking() {
     if (!mounted) return;
-    final all = _portion?.pagesLeft == 0;
     Navigator.of(context).pop();
-    // Stopped at the last ayah of the day: the day is read.
-    if (all) widget.onFinish?.call();
+  }
+
+  /// Back to the pages of the portion, where reading continues.
+  void _toPortion() {
+    final portion = _portion;
+    if (portion == null) return;
+    _noteTimer?.cancel();
+    setState(() => _note = null);
+    final page = _marking ? MushafReaderPage.markingPage(portion, planOn: _planOn) : resumePage(portion);
+    _goTo(page);
   }
 
   /// Finds the reader's page with the camera; the ayah is one tap from there.
   Future<void> _scan() async {
-    final page = await ScanPage.open(context);
+    final portion = _portion;
+    final page = await ScanPage.open(
+      context,
+      within: portion == null ? null : PageRange(portion.startPage, portion.endPage),
+    );
     if (page != null && mounted) _jumpTo(page);
   }
 
   // ---- Bars and notes ----
+
+  /// Reading on down a wide page: the bars step aside.
+  bool _onWideScroll(UserScrollNotification scroll) {
+    if (_bars && !_marking && scroll.metrics.axis == Axis.vertical && scroll.direction != ScrollDirection.idle) {
+      _hideBars?.cancel();
+      setState(() => _bars = false);
+    }
+    return false;
+  }
+
+  /// The surah a page is known by: the one being read, on the page where it
+  /// starts partway down (Al-Kahf's), else the one at its top.
+  SurahInfo _surahOn(int page) {
+    final portion = _saved;
+    final start = page == portion?.startPage ? portion?.startAyah : null;
+    return start == null ? QuranData.surahAtTopOf(page) : QuranData.surah(AyahKey(start).surah);
+  }
 
   void _toggleBars() {
     if (_marking) return;
@@ -406,7 +451,8 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
       _page = index + 1;
       if (_page != previous) {
         // The soft mark where reading continues goes once its page is left.
-        _showContinue = _showContinue && _page == _saved?.stopPage;
+        final day = _saved;
+        _showContinue = _showContinue && day != null && _page == resumePage(day);
         _flash = null;
       }
     });
@@ -569,6 +615,8 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
     final mushaf = ref.watch(mushafProvider);
     final portion = _portion;
     final insets = MediaQuery.paddingOf(context);
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width > size.height;
     WidgetsBinding.instance.addPostFrameCallback((_) => _makeRoom());
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -588,9 +636,10 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
             }
             final open = portion != null && !portion.isCompleted;
             final stop = portion?.validStop;
-            final carry = _continueAt(mushaf, portion);
+            final carry = open ? readingPlace(mushaf, portion) : null;
             final inPortion = portion != null && _page >= portion.startPage && _page <= portion.endPage;
             final canFinish = open && !_marking && _page == portion.endPage;
+            final canScan = ref.read(storageServiceProvider).isScanEnabled && ScanPage.isSupported;
             final finishLabel = _isKahf
                 ? LocaleKeys.kahf.read.tr()
                 : LocaleKeys.mushaf.finish_day.tr(args: ['${widget.dayNumber}']);
@@ -606,26 +655,45 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
                     physics: PageTurnPhysics(_turn, parent: const ClampingScrollPhysics()),
                     itemCount: Mushaf.pageCount,
                     onPageChanged: _onPageChanged,
-                    itemBuilder: (context, index) {
+                    itemBuilder: (_, index) {
                       final number = index + 1;
+                      final here = carry?.page == number
+                          ? carry?.ayah ?? (stop == null ? null : mushaf.ayahsOn(number).first)
+                          : null;
+                      final page = MushafPageView(
+                        mushaf: mushaf,
+                        pageNumber: number,
+                        // A wide page scrolls clear of the bars instead.
+                        room: wide ? null : _room,
+                        stop: stop,
+                        highlight: _flash ?? (_showContinue ? here : null),
+                        onAyahPress: (ayah) => _mark(mushaf, number, ayah),
+                        onAyahTap: _marking ? (ayah) => _mark(mushaf, number, ayah) : null,
+                      );
                       return GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: _toggleBars,
-                        child: _Page(
-                          number: number,
-                          insets: insets,
-                          handle: _scrubHandle,
-                          child: MushafPageView(
-                            mushaf: mushaf,
-                            pageNumber: number,
-                            room: _room,
-                            stop: stop,
-                            highlight:
-                                _flash ?? (!_marking && _showContinue && carry?.page == number ? carry?.ayah : null),
-                            onAyahPress: (ayah) => _mark(mushaf, number, ayah),
-                            onAyahTap: _marking ? (ayah) => _mark(mushaf, number, ayah) : null,
-                          ),
-                        ),
+                        child: wide
+                            ? NotificationListener<UserScrollNotification>(
+                                onNotification: _onWideScroll,
+                                child: _WidePage(
+                                  number: number,
+                                  surah: _surahOn(number),
+                                  insets: insets,
+                                  textDirection: Directionality.of(context),
+                                  bottomBar: _bottomBar,
+                                  topOf: here == null
+                                      ? null
+                                      : (size) => MushafPageView.topOf(mushaf, number, here, size),
+                                  lines: mushaf.page(number).lines.length,
+                                  finish: canFinish && number == _page && !_bars
+                                      ? _FinishButton(label: finishLabel, active: true, onTap: _finish)
+                                      : null,
+                                  handle: _scrubHandle,
+                                  child: page,
+                                ),
+                              )
+                            : _Page(number: number, insets: insets, handle: _scrubHandle, child: page),
                       );
                     },
                   ),
@@ -661,15 +729,12 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
                       },
                       child: _marking
                           ? _MarkingBar(
-                              stoppedAt: stop == null ? null : _ayahName(stop),
-                              outside: !inPortion,
+                              marked: _flash == null ? null : _ayahName(_flash!),
                               onClose: () => Navigator.of(context).maybePop(),
-                              onScan: ref.read(storageServiceProvider).isScanEnabled && ScanPage.isSupported
-                                  ? _scan
-                                  : null,
                             )
                           : _TopBar(
                               page: _page,
+                              surah: _surahOn(_page),
                               onClose: () => Navigator.of(context).maybePop(),
                               onSearch: () => _openIndex(search: true),
                               onIndex: _openIndex,
@@ -692,18 +757,42 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
                       onHeight: (height) {
                         _bottomBar = height;
                         _makeRoom();
+                        if (wide && mounted) setState(() {});
                       },
                       child: portion == null || !open
                           ? const SizedBox(width: double.infinity)
                           : _BottomBar(
                               child: _marking
-                                  ? _MarkingPlaces(
-                                      page: _page,
-                                      portion: portion,
-                                      planOn: _planOn,
-                                      handle: _scrubHandle,
-                                      onPage: _openScrubber,
-                                      onSitting: (part) => _jumpTo(part.endPage),
+                                  ? Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (!inPortion) ...[
+                                          _OutsideCard(
+                                            key: ValueKey('mushaf_outside_$_nudges'),
+                                            page: _page,
+                                            portion: portion,
+                                            stir: _nudges > 0,
+                                            onBack: _toPortion,
+                                          ),
+                                          const SizedBox(height: 10),
+                                        ],
+                                        _MarkingActions(
+                                          wide: wide,
+                                          places: _MarkingPlaces(
+                                            page: _page,
+                                            portion: portion,
+                                            planOn: _planOn,
+                                            handle: _scrubHandle,
+                                            onPage: _openScrubber,
+                                            onSitting: (part) => _jumpTo(part.startPage),
+                                          ),
+                                          action: _page == portion.endPage
+                                              ? _FinishButton(label: finishLabel, active: true, onTap: _finish)
+                                              : canScan
+                                              ? _ScanButton(onTap: _scan)
+                                              : null,
+                                        ),
+                                      ],
                                     )
                                   : canFinish
                                   ? Center(
@@ -756,7 +845,7 @@ class _MushafReaderPageState extends ConsumerState<MushafReaderPage> with Single
                                   _jumpTo(back);
                                 },
                               )
-                            : canFinish
+                            : canFinish && !wide
                             ? _FinishButton(label: finishLabel, active: true, onTap: _finish)
                             : const SizedBox.shrink(),
                       ),
@@ -840,23 +929,126 @@ class _RenderMeasured extends RenderProxyBox {
   }
 }
 
-/// The top bar while marking: what to do, then what was marked, and the
-/// camera for a paper mushaf.
-class _MarkingBar extends StatelessWidget {
-  const _MarkingBar({required this.stoppedAt, required this.outside, required this.onClose, required this.onScan});
+/// The places to choose from while marking, and the one thing to do: under
+/// them, or beside them on a phone on its side, where height is short.
+class _MarkingActions extends StatelessWidget {
+  const _MarkingActions({required this.wide, required this.places, required this.action});
 
-  /// The ayah already marked, by name.
-  final String? stoppedAt;
+  final bool wide;
+  final Widget places;
+  final Widget? action;
 
-  /// The page shown is not in the day's portion.
-  final bool outside;
-  final VoidCallback onClose;
-  final VoidCallback? onScan;
+  @override
+  Widget build(BuildContext context) {
+    final action = this.action;
+    if (action == null) return places;
+    if (wide) {
+      return Row(
+        children: [
+          Expanded(child: places),
+          const SizedBox(width: 12),
+          action,
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        places,
+        const SizedBox(height: 10),
+        if (action is _ScanButton) SizedBox(width: double.infinity, child: action) else action,
+      ],
+    );
+  }
+}
+
+/// While marking: finds the page of a paper mushaf with the camera.
+class _ScanButton extends StatelessWidget {
+  const _ScanButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ElevatedButton.icon(
+    key: const ValueKey('mushaf_scan'),
+    onPressed: onTap,
+    style: ElevatedButton.styleFrom(minimumSize: const Size(0, 46)),
+    icon: const Icon(Icons.document_scanner_outlined, size: 20),
+    label: Text(LocaleKeys.scan.start.tr()),
+  );
+}
+
+/// While marking, on a page the day does not have: which pages it does, and
+/// the way to them. [stir]s when an ayah here was tapped all the same.
+class _OutsideCard extends StatelessWidget {
+  const _OutsideCard({super.key, required this.page, required this.portion, required this.stir, required this.onBack});
+
+  final int page;
+  final DayPortion portion;
+  final bool stir;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final stoppedAt = this.stoppedAt;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: stir ? 0 : 1, end: 1),
+      duration: const Duration(milliseconds: 420),
+      builder: (context, t, child) =>
+          Transform.translate(offset: Offset(math.sin(t * math.pi * 4) * 7 * (1 - t), 0), child: child),
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 10, 10),
+        decoration: BoxDecoration(
+          color: AppColors.warningTint,
+          borderRadius: BorderRadius.circular(AppColors.listRadius),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.info_outline_rounded, size: 20, color: AppColors.terracotta),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    LocaleKeys.mushaf.outside_page.tr(args: ['$page']),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.signalBlack,
+                    ),
+                  ),
+                  Text(
+                    LocaleKeys.mushaf.portion_pages.tr(args: ['${portion.startPage}', '${portion.endPage}']),
+                    style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _SoftChip(
+              key: const ValueKey('mushaf_to_portion'),
+              label: LocaleKeys.mushaf.to_portion.tr(),
+              onTap: onBack,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The top bar while marking: what to do, then what was marked.
+class _MarkingBar extends StatelessWidget {
+  const _MarkingBar({required this.marked, required this.onClose});
+
+  /// The ayah just marked, by name.
+  final String? marked;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final marked = this.marked;
     return ColoredBox(
       color: MushafColors.paper,
       child: SafeArea(
@@ -883,35 +1075,24 @@ class _MarkingBar extends StatelessWidget {
                       layoutBuilder: (current, previous) =>
                           Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
                       child: Text(
-                        stoppedAt == null
+                        marked == null
                             ? LocaleKeys.home.bookmark_title.tr()
-                            : LocaleKeys.mushaf.stopped_at.tr(args: [stoppedAt]),
-                        key: ValueKey(stoppedAt),
-                        maxLines: 1,
+                            : LocaleKeys.mushaf.stopped_at.tr(args: [marked]),
+                        key: ValueKey(marked),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                     Text(
-                      outside ? LocaleKeys.mushaf.outside.tr() : LocaleKeys.mushaf.tap_ayah.tr(),
+                      LocaleKeys.mushaf.tap_ayah.tr(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: outside ? AppColors.terracotta : AppColors.textMuted,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
                     ),
                   ],
                 ),
               ),
-              if (onScan != null) ...[
-                const SizedBox(width: 8),
-                _SoftChip(
-                  key: const ValueKey('mushaf_scan'),
-                  icon: Icons.photo_camera_outlined,
-                  label: LocaleKeys.scan.button.tr(),
-                  onTap: onScan!,
-                ),
-              ],
             ],
           ),
         ),
@@ -921,7 +1102,7 @@ class _MarkingBar extends StatelessWidget {
 }
 
 /// While marking: the page (hold or tap it for the slider), and the day's
-/// sittings, each a tap away at its last page.
+/// sittings, each a tap away at its first page.
 class _MarkingPlaces extends StatefulWidget {
   const _MarkingPlaces({
     required this.page,
@@ -1073,6 +1254,7 @@ class _SoftChip extends StatelessWidget {
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.page,
+    required this.surah,
     required this.onClose,
     required this.onSearch,
     required this.onIndex,
@@ -1080,6 +1262,7 @@ class _TopBar extends StatelessWidget {
   });
 
   final int page;
+  final SurahInfo surah;
 
   /// Makes the title something to hold, for the page slider.
   final Widget Function(Widget child) handle;
@@ -1091,7 +1274,6 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isAr = AppLanguage.isArabic(context);
-    final surah = QuranData.surahAtTopOf(page);
     return ColoredBox(
       color: MushafColors.paper,
       child: SafeArea(
@@ -1158,10 +1340,11 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final insets = MediaQuery.paddingOf(context);
     return ColoredBox(
       color: MushafColors.paper,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(14, 6, 14, MediaQuery.paddingOf(context).bottom + 8),
+        padding: EdgeInsets.fromLTRB(insets.left + 14, 6, insets.right + 14, insets.bottom + 8),
         child: SizedBox(width: double.infinity, child: child),
       ),
     );
@@ -1581,6 +1764,197 @@ const double _footer = 48;
 const double _pageTop = 10;
 const double _pageBottom = 4;
 
+/// The page number, on a faint capsule: it can be held.
+class _PageNumber extends StatelessWidget {
+  const _PageNumber(this.number);
+
+  final int number;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: ValueKey('mushaf_page_number_$number'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.secondaryNeutral.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text('$number', style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.4)),
+    );
+  }
+}
+
+/// The stacked page edges of a mushaf, on the page's outer edge: odd pages sit
+/// on the right of a spread, so theirs is on the right.
+class _PageEdge extends StatelessWidget {
+  const _PageEdge({required this.number, required this.child});
+
+  final int number;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final edge = SizedBox(width: 4, child: CustomPaint(painter: _EdgePainter()));
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (number.isEven) edge,
+          Expanded(child: child),
+          if (number.isOdd) edge,
+        ],
+      ),
+    );
+  }
+}
+
+/// A page with the phone on its side: the text fills the width at a large
+/// size, between calm margins, and scrolls up and down.
+class _WidePage extends StatefulWidget {
+  const _WidePage({
+    required this.number,
+    required this.surah,
+    required this.insets,
+    required this.textDirection,
+    required this.bottomBar,
+    required this.lines,
+    required this.handle,
+    required this.child,
+    this.topOf,
+    this.finish,
+  });
+
+  final int number;
+  final SurahInfo surah;
+  final EdgeInsets insets;
+
+  /// The app's own direction, for the heading: the mushaf is right to left.
+  final TextDirection textDirection;
+
+  /// How tall the bar at the bottom is: the page scrolls clear of it.
+  final double bottomBar;
+
+  /// Lines on the page: the two opening ones have fewer, and end after them.
+  final int lines;
+
+  /// Makes the heading and the page number something to hold.
+  final Widget Function(Widget child) handle;
+
+  /// How far down the page to open it, for the size it is drawn at.
+  final double? Function(Size size)? topOf;
+
+  /// In place of the page number.
+  final Widget? finish;
+  final Widget child;
+
+  @override
+  State<_WidePage> createState() => _WidePageState();
+}
+
+class _WidePageState extends State<_WidePage> {
+  ScrollController? _scroll;
+
+  /// The height of the 15 lines for a text width of 1: just enough that the
+  /// width, not the height, sets the font size.
+  static const _aspect = 1.85;
+
+  /// Under the top bar, which is as tall: the surah, juz and page.
+  static const _heading = 56.0;
+
+  @override
+  void dispose() {
+    _scroll?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final insets = widget.insets;
+    final opening = widget.number <= 2;
+    return _PageEdge(
+      number: widget.number,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final margin = math.max(box.maxWidth * 0.08, math.max(insets.left, insets.right) + 8);
+          final size = Size(box.maxWidth - margin * 2, (box.maxWidth - margin * 2) * _aspect);
+          final line = size.height / Mushaf.linesPerPage;
+          // Where reading goes on, with a line before it.
+          final to = widget.topOf?.call(size);
+          final scroll = _scroll ??= ScrollController(
+            initialScrollOffset: to == null || to < line * 1.5 ? 0 : _heading + to - line,
+          );
+          return SingleChildScrollView(
+            controller: scroll,
+            padding: EdgeInsets.fromLTRB(margin, insets.top, margin, 0),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: _heading,
+                  child: Directionality(
+                    textDirection: widget.textDirection,
+                    child: widget.handle(_Heading(widget.number, widget.surah)),
+                  ),
+                ),
+                ClipRect(
+                  clipBehavior: opening ? Clip.hardEdge : Clip.none,
+                  child: Align(
+                    heightFactor: opening ? (widget.lines + 1) / Mushaf.linesPerPage : 1,
+                    child: SizedBox.fromSize(
+                      size: size,
+                      child: Directionality(textDirection: TextDirection.rtl, child: widget.child),
+                    ),
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: math.max(widget.bottomBar, insets.bottom + _footer + 12)),
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 10, bottom: insets.bottom),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      heightFactor: 1,
+                      child: widget.finish ?? widget.handle(_PageNumber(widget.number)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The surah at one end, the juz and page at the other, over a wide page.
+class _Heading extends StatelessWidget {
+  const _Heading(this.page, this.surah);
+
+  final int page;
+  final SurahInfo surah;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = TextStyle(fontSize: 13, height: 1.3, color: AppColors.textMuted);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            surah.name(AppLanguage.isArabic(context)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: muted.copyWith(fontSize: 14.5, fontWeight: FontWeight.w700),
+          ),
+        ),
+        Text(
+          '${LocaleKeys.mushaf.juz.tr(args: ['${juzAt(page)}'])} · ${LocaleKeys.common.page_number.tr(args: ['$page'])}',
+          style: muted,
+        ),
+      ],
+    );
+  }
+}
+
 /// A page with its margins, its page number and the stacked edges of a mushaf.
 class _Page extends StatelessWidget {
   const _Page({required this.number, required this.insets, required this.handle, required this.child});
@@ -1594,49 +1968,22 @@ class _Page extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Odd pages sit on the right of a spread: their outer edge is on the right.
-    final edgeOnLeft = number.isEven;
-    final edge = SizedBox(width: 4, child: CustomPaint(painter: _EdgePainter()));
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (edgeOnLeft) edge,
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(6, insets.top + _pageTop, 6, insets.bottom + _pageBottom),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Directionality(textDirection: TextDirection.rtl, child: child),
-                  ),
-                  // Room for the page number, or the finish pill in its place.
-                  SizedBox(
-                    height: _footer,
-                    child: Center(
-                      child: handle(
-                        Container(
-                          key: ValueKey('mushaf_page_number_$number'),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondaryNeutral.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '$number',
-                            style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.4),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    return _PageEdge(
+      number: number,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(6, insets.top + _pageTop, 6, insets.bottom + _pageBottom),
+        child: Column(
+          children: [
+            Expanded(
+              child: Directionality(textDirection: TextDirection.rtl, child: child),
             ),
-          ),
-          if (!edgeOnLeft) edge,
-        ],
+            // Room for the page number, or the finish pill in its place.
+            SizedBox(
+              height: _footer,
+              child: Center(child: handle(_PageNumber(number))),
+            ),
+          ],
+        ),
       ),
     );
   }

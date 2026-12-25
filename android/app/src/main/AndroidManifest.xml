@@ -63,7 +63,7 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
-        <!-- Home-screen widget -->
+        <!-- Home screen widgets -->
         <receiver
             android:name=".KhatmahWidgetProvider"
             android:label="@string/widget_name"
@@ -75,8 +75,39 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/khatmah_widget_info" />
         </receiver>
-        <!-- Handles the widget's "Mark done" button in the background.
-             Not exported: only our own PendingIntent may trigger it. -->
+        <receiver
+            android:name=".SittingsWidgetProvider"
+            android:label="@string/widget_sittings_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sittings_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MapWidgetProvider"
+            android:label="@string/widget_map_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/map_widget_info" />
+        </receiver>
+        <!-- A tick on a widget: shown at once, then saved by the app in the
+             background. Not exported: only our own PendingIntents trigger them.
+             A new date or time zone also changes what is for today. -->
+        <receiver
+            android:name=".WidgetTapReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver"
             android:exported="false">

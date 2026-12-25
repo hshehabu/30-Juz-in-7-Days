@@ -11,9 +11,11 @@ import '../../../../core/widgets/soft_ui.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/utils/reading_format.dart';
 import '../../../backup/backup_actions.dart';
-import '../../../kahf/kahf_sitting.dart';
+import '../../../kahf/kahf_card.dart';
+import '../../../kahf/kahf_friday.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
+import '../../domain/entities/plan_adjuster.dart';
 import '../../domain/entities/reading_activity.dart';
 import '../notifiers/challenge_providers.dart';
 import '../notifiers/challenge_state.dart';
@@ -25,6 +27,7 @@ import '../widgets/portion_card.dart';
 import '../widgets/reading_heatmap.dart';
 import '../widgets/reading_plan_picker.dart';
 import '../widgets/share_actions.dart';
+import '../widgets/unfinished_card.dart';
 import '../../../updates/update_card.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -205,10 +208,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     // Header subtitle based on lifecycle state
     String subtitleText;
     if (isAllCompleted) {
-      subtitleText = '${LocaleKeys.completion_dialog.title.tr()} 🎉';
+      subtitleText = LocaleKeys.common.completed.tr();
     } else if (isExpired) {
-      subtitleText =
-          '${LocaleKeys.home.concluded_title.tr()} • ${challenge.completedPortionsCount}/${challenge.totalDays}';
+      subtitleText = LocaleKeys.home.concluded_title.tr();
     } else if (isUpcoming) {
       subtitleText = _startsInText(challenge.daysUntilStart);
     } else {
@@ -276,9 +278,8 @@ class _HomePageState extends ConsumerState<HomePage> {
             children: [
               // A new version from Play, when there is one.
               const UpdateCard(),
-              // Friday's Al-Kahf, on days without a portion to put it in.
-              if (kahf == KahfToday.own && !hasToday) ...[
-                const SoftGroup(children: [KahfSitting(horizontalPadding: 14)]),
+              if (kahf == KahfToday.own) ...[
+                const KahfCard(),
                 const SizedBox(height: 16),
               ],
               // 1. All portions completed
@@ -286,9 +287,17 @@ class _HomePageState extends ConsumerState<HomePage> {
                 _buildCompletedCard(context, challenge, isAr, locale),
                 const SizedBox(height: 20),
               ]
-              // 2. Period ended without completing all portions
+              // 2. Its days have passed with pages still to read
               else if (isExpired) ...[
-                _buildExpiredCard(context, challenge, isAr),
+                UnfinishedCard(
+                  challenge: challenge,
+                  onRead: (day) =>
+                      PortionActions.read(context, ref, day.dayNumber),
+                  onTick: (day) =>
+                      PortionActions.markCompleted(context, ref, day.dayNumber),
+                  onPeek: (day) => PortionActions.peek(context, ref, day),
+                  onStartNew: widget.onStartNewKhatmah,
+                ),
                 const SizedBox(height: 20),
               ]
               // 3. Scheduled to start on a future date
@@ -323,7 +332,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ref,
                       challenge.missedPortions.first.dayNumber,
                     ),
-                    onAdjustPlan: () => _openAdjustPlan(challenge),
+                    onAdjustPlan: PlanAdjuster.propose(challenge) == null
+                        ? null
+                        : () => _openAdjustPlan(challenge),
                     // Folds the banner away; the slim bar keeps it one tap
                     // away, so no confirmation or undo is needed.
                     onFold: () {
@@ -355,6 +366,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ReadingPlanPicker.showForDay(context, ref, todayPortion),
                   onBookmark: () =>
                       PortionActions.markStop(context, ref, todayPortion),
+                  onScan: PortionActions.canScan(ref)
+                      ? () => PortionActions.markStop(
+                          context,
+                          ref,
+                          todayPortion,
+                          scan: true,
+                        )
+                      : null,
                   onRead: () => PortionActions.read(
                     context,
                     ref,
@@ -366,7 +385,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                     todayPortion,
                     part: part,
                   ),
-                  first: kahf == KahfToday.own ? const KahfSitting() : null,
                   note: kahf == KahfToday.inPortion
                       ? LocaleKeys.kahf.in_today.tr()
                       : null,
@@ -385,7 +403,10 @@ class _HomePageState extends ConsumerState<HomePage> {
               ],
 
               ReadingHeatmap(
-                activity: ReadingActivity.from([challenge, ...state.history]),
+                activity: ReadingActivity.from([
+                  challenge,
+                  ...state.history,
+                ], others: ref.watch(kahfFridayProvider.select((k) => k.readOn))),
               ),
               const SizedBox(height: 28),
             ],
@@ -468,6 +489,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
+  /// All read: a quiet check, thanks, and what may come next.
   Widget _buildCompletedCard(
     BuildContext context,
     Challenge challenge,
@@ -475,19 +497,25 @@ class _HomePageState extends ConsumerState<HomePage> {
     String locale,
   ) {
     final theme = Theme.of(context);
+    final quiet = theme.textTheme.bodySmall?.copyWith(
+      color: AppColors.textMuted,
+    );
     return SoftCard(
       gradient: true,
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.stars_rounded, color: AppColors.ink, size: 38),
-          const SizedBox(height: 12),
+          const Center(
+            child: RoundMark(icon: Icons.check_rounded, filled: true, size: 52),
+          ),
+          const SizedBox(height: 14),
           Text(
             LocaleKeys.completion_dialog.title.tr(),
             style: AppTypography.appBarTitle(AppColors.signalBlack, isAr),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             LocaleKeys.completion_dialog.subtitle.tr(),
             style: theme.textTheme.bodyMedium?.copyWith(
@@ -495,12 +523,11 @@ class _HomePageState extends ConsumerState<HomePage> {
             ),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             '${AppDateUtils.formatDate(challenge.startDate, locale)} – ${AppDateUtils.formatDate(challenge.endDate, locale)}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.textMuted,
-            ),
+            style: quiet,
+            textAlign: TextAlign.center,
           ),
           if (_nextKhatmahNote() case final note?) ...[
             const SizedBox(height: 12),
@@ -514,90 +541,36 @@ class _HomePageState extends ConsumerState<HomePage> {
               textAlign: TextAlign.center,
             ),
           ],
-          const SizedBox(height: 18),
-          ElevatedButton.icon(
+          const SizedBox(height: 20),
+          ElevatedButton(
             onPressed: widget.onStartNewKhatmah,
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: Text(LocaleKeys.completion_dialog.start_another.tr()),
+            style: ElevatedButton.styleFrom(minimumSize: const Size(0, 48)),
+            child: Text(LocaleKeys.completion_dialog.start_another.tr()),
           ),
-          const SizedBox(height: 8),
-          Builder(
-            builder: (buttonContext) => TextButton.icon(
-              onPressed: () =>
-                  ShareActions.shareCompletion(buttonContext, challenge),
-              icon: const Icon(Icons.share_rounded, size: 18),
-              label: Text(LocaleKeys.share.button.tr()),
-            ),
-          ),
-          if (_needsBackupPrompt(challenge)) ...[
-            const Divider(height: 24),
-            Text(
-              LocaleKeys.home.backup_prompt.tr(),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.textMuted,
+          const SizedBox(height: 4),
+          // Sharing it, and keeping it safe until a backup is saved.
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              Builder(
+                builder: (buttonContext) => TextButton.icon(
+                  onPressed: () =>
+                      ShareActions.shareCompletion(buttonContext, challenge),
+                  icon: const Icon(Icons.share_rounded, size: 18),
+                  label: Text(LocaleKeys.share.button.tr()),
+                ),
               ),
-              textAlign: TextAlign.center,
-            ),
-            Builder(
-              builder: (buttonContext) => TextButton.icon(
-                key: const Key('home_backup_prompt'),
-                onPressed: () =>
-                    BackupActions.saveBackupFile(buttonContext, ref),
-                icon: const Icon(Icons.save_alt_rounded, size: 18),
-                label: Text(LocaleKeys.settings.save_backup_file.tr()),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildExpiredCard(
-    BuildContext context,
-    Challenge challenge,
-    bool isAr,
-  ) {
-    final theme = Theme.of(context);
-    return SoftCard(
-      gradient: true,
-      padding: const EdgeInsets.all(22),
-      child: Column(
-        children: [
-          Icon(Icons.history_edu_rounded, color: AppColors.ink, size: 36),
-          const SizedBox(height: 12),
-          Text(
-            LocaleKeys.home.concluded_title.tr(),
-            style: AppTypography.appBarTitle(AppColors.signalBlack, isAr),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            LocaleKeys.home.concluded_desc.tr(),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.bodyGray,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            LocaleKeys.home.pages_read_total.tr(
-              args: [
-                challenge.pagesRead.toString(),
-                challenge.totalPages.toString(),
-              ],
-            ),
-            key: const Key('home_expired_pages_read'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.textMuted,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 18),
-          ElevatedButton.icon(
-            onPressed: widget.onStartNewKhatmah,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: Text(LocaleKeys.home.start_new.tr()),
+              if (_needsBackupPrompt(challenge))
+                Builder(
+                  builder: (buttonContext) => TextButton.icon(
+                    key: const Key('home_backup_prompt'),
+                    onPressed: () =>
+                        BackupActions.saveBackupFile(buttonContext, ref),
+                    icon: const Icon(Icons.save_alt_rounded, size: 18),
+                    label: Text(LocaleKeys.settings.save_backup_file.tr()),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -626,13 +599,17 @@ class _HomePageState extends ConsumerState<HomePage> {
               ),
             ),
           ),
-          TextButton(
-            onPressed: () => _openAdjustPlan(challenge),
-            child: Text(
-              LocaleKeys.home.adjust_plan.tr(),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          if (PlanAdjuster.propose(challenge) != null)
+            TextButton(
+              onPressed: () => _openAdjustPlan(challenge),
+              child: Text(
+                LocaleKeys.home.adjust_plan.tr(),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-          ),
           IconButton(
             icon: const Icon(Icons.unfold_more_rounded, size: 18),
             tooltip: LocaleKeys.confirmation.show_banner.tr(),

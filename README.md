@@ -17,7 +17,7 @@ companion, not a Qur'an reader.
 - "Catch up on missed days": spreads missed pages evenly over the days left and
   shows each day's new reading before you apply it; late check-in for missed days
 - Optional continuous mode, backup file and restore
-- Android home-screen widget with a "Mark done" button; share a completed khatmah
+- Three Android home-screen widgets (today's place in the mushaf, the day's sittings, a reading map), ticked without opening the app; share a completed khatmah
 - No account, no network access, all data stays on the device
 
 See [docs/FEATURE_REPORT.md](docs/FEATURE_REPORT.md) for the full feature list.

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,81 +18,94 @@ import 'mushaf_page_view.dart';
 /// of another.
 @immutable
 class PeekReading {
-  const PeekReading({required this.title, required this.from, required this.to, this.fromAyah});
+  const PeekReading({required this.title, required this.from, required this.to, this.stopAyah, this.startAyah});
 
   final String title;
   final int from;
   final int to;
 
-  /// The ayah it starts at, when that is not the first of page [from].
-  final int? fromAyah;
+  /// The ayah stopped at on page [from], when reading goes on after it.
+  final int? stopAyah;
+
+  /// Where the reading starts, when that is not the first ayah of [from].
+  final int? startAyah;
 
   /// What is left of pages [first]–[last] of [day]; all of it once read.
   factory PeekReading.of(DayPortion day, {required String title, required int first, required int last}) {
     final stop = day.validStop == null ? null : day.stopPage;
     final next = day.continueFromPage ?? first;
     final from = next >= first && next <= last ? next : first;
-    return PeekReading(title: title, from: from, to: last, fromAyah: stop == from ? day.validStop : null);
+    return PeekReading(
+      title: title,
+      from: from,
+      to: last,
+      stopAyah: stop == from ? day.validStop : null,
+      startAyah: from == day.startPage ? day.startAyah : null,
+    );
   }
 
-  static PeekReading day(DayPortion day, {String? title}) => PeekReading.of(
+  factory PeekReading.day(DayPortion day, {String? title}) => PeekReading.of(
     day,
     title: title ?? LocaleKeys.common.day_number.tr(args: ['${day.dayNumber}']),
     first: day.startPage,
     last: day.endPage,
   );
 
-  static List<PeekReading> sittings(DayPortion day) => [
-    for (final part in day.parts)
-      PeekReading.of(
-        day,
-        title: ReadingPlan.labelFor(part.index, day.parts.length),
-        first: part.startPage,
-        last: part.endPage,
-      ),
-  ];
+  /// The sitting [index] of [day].
+  factory PeekReading.sitting(DayPortion day, int index) => PeekReading.of(
+    day,
+    title: ReadingPlan.labelFor(index, day.parts.length),
+    first: day.parts[index].startPage,
+    last: day.parts[index].endPage,
+  );
+
+  /// The exact first and last ayah to read.
+  (int, int) ayahs(Mushaf mushaf) {
+    final next = stopAyah == null ? null : mushaf.ayahAfter(from, stopAyah!);
+    final top = mushaf.ayahsOn(from).first;
+    return (math.max(next ?? top, startAyah ?? top), mushaf.ayahsOn(to).last);
+  }
 }
 
-/// A quick look at where a reading starts and ends, in the lines of the
-/// mushaf itself: to know the place before reading from a paper one. A swipe
-/// goes to the next sitting.
+/// A quick look at where a reading starts and ends: the two pages of the
+/// mushaf whole, with what is not part of it paler. To know the place before
+/// reading from a paper one.
 class PortionPeek extends ConsumerStatefulWidget {
-  const PortionPeek({super.key, required this.readings, this.index = 0, this.onRead});
+  const PortionPeek({super.key, required this.reading, this.onRead});
 
-  final List<PeekReading> readings;
-  final int index;
+  final PeekReading reading;
 
-  /// Opens the mushaf at the start of a reading.
-  final ValueChanged<PeekReading>? onRead;
+  /// Opens the mushaf where the reading starts.
+  final VoidCallback? onRead;
 
-  static Future<void> show(
-    BuildContext context, {
-    required List<PeekReading> readings,
-    int index = 0,
-    ValueChanged<PeekReading>? onRead,
-  }) => showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black.withValues(alpha: AppColors.isDark ? 0.55 : 0.28),
-    transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (_, _, _) => PortionPeek(readings: readings, index: index, onRead: onRead),
-    transitionBuilder: (_, animation, _, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeIn);
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(scale: Tween(begin: 0.95, end: 1.0).animate(curved), child: child),
+  static Future<void> show(BuildContext context, {required PeekReading reading, VoidCallback? onRead}) =>
+      showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        barrierColor: Colors.black.withValues(alpha: AppColors.isDark ? 0.55 : 0.28),
+        transitionDuration: const Duration(milliseconds: 260),
+        pageBuilder: (_, _, _) => PortionPeek(reading: reading, onRead: onRead),
+        transitionBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeIn);
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(scale: Tween(begin: 0.95, end: 1.0).animate(curved), child: child),
+          );
+        },
       );
-    },
-  );
 
   @override
   ConsumerState<PortionPeek> createState() => _PortionPeekState();
 }
 
 class _PortionPeekState extends ConsumerState<PortionPeek> {
-  late final _pages = PageController(initialPage: widget.index);
-  late int _index = widget.index;
+  /// The other page shows at the side, so it is plainly one swipe away.
+  final _pages = PageController(viewportFraction: 0.88);
+  int _index = 0;
+
+  /// A page's height for a width of 1, with its lines comfortably apart.
+  static const _tall = 1.72;
 
   @override
   void dispose() {
@@ -98,227 +113,274 @@ class _PortionPeekState extends ConsumerState<PortionPeek> {
     super.dispose();
   }
 
+  void _show(int index) =>
+      _pages.animateToPage(index, duration: const Duration(milliseconds: 360), curve: Curves.easeOutCubic);
+
   @override
   Widget build(BuildContext context) {
     final mushaf = ref.watch(mushafProvider).value;
     if (mushaf != null) MushafPageView.measure(mushaf);
-    final readings = widget.readings;
+    final reading = widget.reading;
+    final span = mushaf == null ? null : reading.ayahs(mushaf);
+    final numbers = {reading.from, reading.to}.toList();
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width > size.height;
+
+    Widget page(int number) => DecoratedBox(
+      key: ValueKey('peek_page_$number'),
+      decoration: BoxDecoration(
+        color: MushafColors.paper,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: MushafColors.edge),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+        child: mushaf == null
+            ? const SizedBox.expand()
+            : IgnorePointer(
+                child: MushafPageView(
+                  mushaf: mushaf,
+                  pageNumber: number,
+                  span: span,
+                  // Where to start, when it is not simply the top of the page.
+                  highlight: number == reading.from && span!.$1 != mushaf.ayahsOn(number).first ? span.$1 : null,
+                  stop: number == reading.to ? span!.$2 : null,
+                ),
+              ),
+      ),
+    );
+
+    Widget end(int index) => _End(
+      key: ValueKey('peek_end_$index'),
+      word: index == 0 ? LocaleKeys.common.from.tr() : LocaleKeys.common.to.tr(),
+      ayah: index == 0 ? span?.$1 : span?.$2,
+      page: index == 0 ? reading.from : reading.to,
+      // Side by side, both pages are in view.
+      selected: numbers.length > 1 && !wide && _index == index,
+      onTap: numbers.length > 1 && !wide ? () => _show(index) : null,
+    );
+
+    final title = _Title(reading, onClose: () => Navigator.of(context).pop());
     final onRead = widget.onRead;
-    return SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Material(
-              color: MushafColors.paper,
-              borderRadius: BorderRadius.circular(26),
-              clipBehavior: Clip.antiAlias,
-              // Room for the lines even at the phone's largest font.
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Stack(
-                        children: [
-                          // As tall as a reading is; the swipe is on top.
-                          Visibility(
-                            visible: false,
-                            maintainState: true,
-                            maintainAnimation: true,
-                            maintainSize: true,
-                            child: _Reading(readings[_index], mushaf: mushaf),
-                          ),
-                          Positioned.fill(
-                            child: PageView.builder(
-                              controller: _pages,
-                              itemCount: readings.length,
-                              onPageChanged: (i) => setState(() => _index = i),
-                              itemBuilder: (_, i) => _Reading(readings[i], mushaf: mushaf),
-                            ),
-                          ),
-                          PositionedDirectional(
-                            top: 8,
-                            end: 8,
-                            child: IconButton(
-                              key: const ValueKey('peek_close'),
-                              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                              onPressed: () => Navigator.of(context).pop(),
-                              icon: Icon(Icons.close_rounded, size: 21, color: AppColors.textMuted),
-                            ),
-                          ),
-                        ],
+    final read = onRead == null
+        ? null
+        : TextButton.icon(
+            key: const ValueKey('peek_read'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size.fromHeight(46),
+              backgroundColor: AppColors.softMark,
+              foregroundColor: AppColors.dustyGreenDark,
+              shape: const StadiumBorder(),
+            ),
+            onPressed: () {
+              Navigator.of(context).pop();
+              onRead();
+            },
+            icon: const Icon(Icons.menu_book_rounded, size: 18),
+            label: Text(LocaleKeys.mushaf.read.tr()),
+          );
+
+    final Widget content;
+    if (wide) {
+      // Like an open mushaf, the first page on the right.
+      content = Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 5,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [title, const SizedBox(height: 6), end(0), end(1), const SizedBox(height: 10), ?read],
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 9,
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (final number in numbers)
+                      Flexible(
+                        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: page(number)),
                       ),
-                      if (readings.length > 1) _Dots(count: readings.length, index: _index),
-                      if (onRead != null)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-                          child: TextButton.icon(
-                            key: const ValueKey('peek_read'),
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size.fromHeight(46),
-                              backgroundColor: AppColors.softMark,
-                              foregroundColor: AppColors.dustyGreenDark,
-                              shape: const StadiumBorder(),
-                            ),
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              onRead(readings[_index]);
-                            },
-                            icon: const Icon(Icons.menu_book_rounded, size: 18),
-                            label: Text(LocaleKeys.mushaf.read.tr()),
-                          ),
-                        )
-                      else
-                        const SizedBox(height: 18),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(padding: const EdgeInsetsDirectional.fromSTEB(20, 10, 8, 0), child: title),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+            child: Row(
+              // Each over its own page: in the mushaf the later one is on the
+              // left, also when the app is in English.
+              textDirection: TextDirection.rtl,
+              children: [
+                Expanded(child: end(0)),
+                const SizedBox(width: 6),
+                Expanded(child: end(1)),
+              ],
+            ),
+          ),
+          Flexible(
+            child: LayoutBuilder(
+              builder: (context, box) => SizedBox(
+                height: math.min(box.maxHeight, box.maxWidth * _pages.viewportFraction * _tall),
+                // Right to left, as the mushaf is.
+                child: Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: PageView(
+                    controller: _pages,
+                    onPageChanged: (i) => setState(() => _index = i),
+                    children: [
+                      for (final number in numbers)
+                        Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: page(number)),
                     ],
                   ),
                 ),
               ),
             ),
           ),
+          if (read != null) Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 16), child: read)
+          else const SizedBox(height: 16),
+        ],
+      );
+    }
+
+    return SafeArea(
+      minimum: const EdgeInsets.symmetric(vertical: 12),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: wide ? 860 : 480),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Material(
+              color: MushafColors.paper,
+              borderRadius: BorderRadius.circular(26),
+              clipBehavior: Clip.antiAlias,
+              // Room for the pages even at the phone's largest font.
+              child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: content),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _Reading extends StatelessWidget {
-  const _Reading(this.reading, {required this.mushaf});
+class _Title extends StatelessWidget {
+  const _Title(this.reading, {required this.onClose});
 
   final PeekReading reading;
-  final Mushaf? mushaf;
-
-  static const _lines = 3;
+  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isAr = AppLanguage.isArabic(context);
-    final mushaf = this.mushaf;
-    var from = reading.from;
-    var line = 0;
-    int? first, last;
-    if (mushaf != null) {
-      // The ayah after the one stopped at.
-      final next = reading.fromAyah == null ? null : mushaf.ayahAfter(from, reading.fromAyah!);
-      first = next ?? mushaf.ayahsOn(from).first;
-      last = mushaf.ayahsOn(reading.to).last;
-      if (next != null) {
-        line = mushaf.page(from).lines.indexWhere((l) => l.words.any((w) => w.ayah == next));
-      }
-    }
-
-    String place(int? ayah, int page) => [
-      if (ayah != null) '${QuranData.surah(ayah ~/ 1000).name(isAr)} ${ayah % 1000}',
-      LocaleKeys.common.page_number.tr(args: ['$page']),
-    ].join(' · ');
-
-    Widget edge(String word, String place, {required bool start, required Widget lines}) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final pages = reading.to - reading.from + 1;
+    return Row(
       children: [
-        Text(word, style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted)),
-        Text(
-          place,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: AppColors.dustyGreenDark),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                reading.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                ReadingFormat.pagesAndTime(pages, QuranData.estimatedMinutes(pages)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 4),
-        // The reading goes on past the lines shown.
-        ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (box) => LinearGradient(
-            begin: start ? Alignment.topCenter : Alignment.bottomCenter,
-            end: start ? Alignment.bottomCenter : Alignment.topCenter,
-            colors: const [Colors.black, Colors.black, Colors.transparent],
-            stops: const [0, 0.55, 1],
-          ).createShader(box),
-          child: lines,
+        IconButton(
+          key: const ValueKey('peek_close'),
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          onPressed: onClose,
+          icon: Icon(Icons.close_rounded, size: 21, color: AppColors.textMuted),
         ),
       ],
-    );
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 40),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  reading.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  ReadingFormat.pagesAndTime(
-                    reading.to - reading.from + 1,
-                    QuranData.estimatedMinutes(reading.to - reading.from + 1),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          edge(
-            LocaleKeys.common.from.tr(),
-            place(first, from),
-            start: true,
-            lines: mushaf == null
-                ? const SizedBox(height: 120)
-                : MushafLines(mushaf: mushaf, pageNumber: from, from: line, count: _lines),
-          ),
-          const SizedBox(height: 10),
-          edge(
-            LocaleKeys.common.to.tr(),
-            place(last, reading.to),
-            start: false,
-            lines: mushaf == null
-                ? const SizedBox(height: 120)
-                : MushafLines(mushaf: mushaf, pageNumber: reading.to, count: _lines, stop: last),
-          ),
-        ],
-      ),
     );
   }
 }
 
-class _Dots extends StatelessWidget {
-  const _Dots({required this.count, required this.index});
+/// One end of the reading: its ayah and page. A tap brings its page.
+class _End extends StatelessWidget {
+  const _End({
+    super.key,
+    required this.word,
+    required this.ayah,
+    required this.page,
+    required this.selected,
+    required this.onTap,
+  });
 
-  final int count;
-  final int index;
+  final String word;
+  final int? ayah;
+  final int page;
+  final bool selected;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 8),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < count; i++)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            width: i == index ? 16 : 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: i == index ? AppColors.dustyGreen : AppColors.mistGray,
-              borderRadius: BorderRadius.circular(3),
-            ),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ayah = this.ayah;
+    return Semantics(
+      button: onTap != null,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.softMark : AppColors.softMark.withValues(alpha: 0),
+            borderRadius: BorderRadius.circular(14),
           ),
-      ],
-    ),
-  );
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$word · ${LocaleKeys.common.page_number.tr(args: ['$page'])}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+              ),
+              Text(
+                ayah == null
+                    ? ''
+                    : '${QuranData.surah(AyahKey(ayah).surah).name(AppLanguage.isArabic(context))} ${AyahKey(ayah).ayah}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.dustyGreenDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

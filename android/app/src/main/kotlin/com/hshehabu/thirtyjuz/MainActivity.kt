@@ -1,6 +1,7 @@
 package com.hshehabu.thirtyjuz
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -17,6 +18,9 @@ class MainActivity : FlutterActivity() {
     private var camera: PageCamera? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Back from the recent apps is not a new tap on a widget's place.
+        val again = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (again || savedInstanceState != null) intent.data = null
         super.onCreate(savedInstanceState)
         // Ask for the screen's fastest refresh rate (90 or 120 Hz where there
         // is one), so scrolling and page turns are as smooth as the phone allows.

@@ -17,6 +17,7 @@ import 'core/theme/app_typography.dart';
 import 'features/challenge/presentation/notifiers/challenge_providers.dart';
 import 'features/challenge/presentation/notifiers/challenge_state.dart';
 import 'features/home_widget/home_widget_service.dart';
+import 'features/kahf/kahf_friday.dart';
 import 'features/navigation/main_navigation_shell.dart';
 import 'features/onboarding/presentation/pages/onboarding_flow_page.dart';
 import 'core/widgets/app_logo.dart';
@@ -87,6 +88,9 @@ class ThirtyJuzApp extends ConsumerStatefulWidget {
 class _ThirtyJuzAppState extends ConsumerState<ThirtyJuzApp>
     with WidgetsBindingObserver {
   Timer? _midnightTimer;
+  Timer? _widgetTimer;
+  VoidCallback? _stopWidgetTaps;
+  Future<void>? _resuming;
   String? _syncedLanguageCode;
   bool _startupRefreshDone = false;
 
@@ -96,27 +100,55 @@ class _ThirtyJuzAppState extends ConsumerState<ThirtyJuzApp>
     WidgetsBinding.instance.addObserver(this);
     _scheduleMidnightRefresh();
     HomeWidgetService.registerCallback();
+    // A place tapped on a widget opens the mushaf there, once what was ticked
+    // on the widgets meanwhile is known.
+    HomeWidgetService.onRead((day) async {
+      if (ref.read(challengeStateProvider).isInitialized) await _refresh();
+      if (mounted) {
+        ref.read(notificationServiceProvider).readRequest.value = day;
+      }
+    }).then((stop) => mounted ? _stopWidgetTaps = stop : stop?.call());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _midnightTimer?.cancel();
+    _widgetTimer?.cancel();
+    _stopWidgetTaps?.call();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _onResumed();
+      _refresh();
+    } else if (_widgetTimer?.isActive ?? false) {
+      // The home screen is about to show.
+      _updateWidgets();
     }
   }
+
+  /// Every page read changes the widgets: a moment later, once for many.
+  void _updateWidgetsSoon() {
+    _widgetTimer?.cancel();
+    _widgetTimer = Timer(const Duration(seconds: 2), _updateWidgets);
+  }
+
+  void _updateWidgets() {
+    _widgetTimer?.cancel();
+    HomeWidgetService.update(ref.read(storageServiceProvider));
+  }
+
+  Future<void> _refresh() =>
+      _resuming ??= _onResumed().whenComplete(() => _resuming = null);
 
   Future<void> _onResumed() async {
     // Pick up travel / DST changes, progress written from a notification
     // action in the background, and the current calendar day.
     await ref.read(notificationServiceProvider).syncTimeZone();
     await ref.read(challengeStateProvider.notifier).refreshFromDisk();
+    ref.read(kahfFridayProvider.notifier).reload();
     _scheduleMidnightRefresh();
   }
 
@@ -144,12 +176,7 @@ class _ThirtyJuzAppState extends ConsumerState<ThirtyJuzApp>
       final changed = storage.languageCode != languageCode;
       if (changed) await storage.setLanguageCode(languageCode);
       await notifications.setLanguage(languageCode);
-      if (changed) {
-        await HomeWidgetService.update(
-          ref.read(challengeStateProvider).challenge,
-          languageCode,
-        );
-      }
+      if (changed) _updateWidgetsSoon();
       if (changed || (isFirstSync && !_startupRefreshDone)) {
         _startupRefreshDone = true;
         await ref.read(challengeStateProvider.notifier).refreshReminders();
@@ -189,11 +216,14 @@ class _ThirtyJuzAppState extends ConsumerState<ThirtyJuzApp>
               : LocaleKeys.settings.auto_continue_started.tr(),
         );
       }
-      // Keep the home-screen widget in sync with every progress change.
-      if (next.isInitialized && !identical(prev?.challenge, next.challenge)) {
-        HomeWidgetService.update(next.challenge, context.locale.languageCode);
+      // Keep the home screen widgets in sync with every progress change.
+      if (next.isInitialized &&
+          (!identical(prev?.challenge, next.challenge) ||
+              prev?.readingPlanParts != next.readingPlanParts)) {
+        _updateWidgetsSoon();
       }
     });
+    ref.listen(kahfFridayProvider, (_, _) => _updateWidgetsSoon());
 
     // Light or dark: every color reads the palette, so a change rebuilds
     // all widgets under the app.
@@ -212,7 +242,7 @@ class _ThirtyJuzAppState extends ConsumerState<ThirtyJuzApp>
               systemNavigationBarColor: AppColors.paper,
             );
 
-    return ThemeFade(
+    return ThemeWave(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: overlay,
         child: MaterialApp(

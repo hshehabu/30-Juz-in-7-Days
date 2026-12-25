@@ -44,6 +44,7 @@ class MushafPageView extends StatefulWidget {
     this.highlight,
     this.stop,
     this.room,
+    this.span,
     this.onAyahPress,
     this.onAyahTap,
   });
@@ -61,6 +62,9 @@ class MushafPageView extends StatefulWidget {
   /// draw closer together, so no bar ever covers one. Only repaints.
   final ValueListenable<EdgeInsets>? room;
 
+  /// The first and last ayah of a reading: the rest of the page is paler.
+  final (int, int)? span;
+
   /// A long press on an ayah, with its [AyahKey] value.
   final ValueChanged<int>? onAyahPress;
 
@@ -72,6 +76,11 @@ class MushafPageView extends StatefulWidget {
   static void measure(Mushaf mushaf) => _FontScale.measure([
     for (final n in const [50, 150, 300, 450, 580]) mushaf.page(n),
   ]);
+
+  /// How far down page [pageNumber], drawn at [size], the line [ayah] starts
+  /// on is.
+  static double? topOf(Mushaf mushaf, int pageNumber, int ayah, Size size) =>
+      _Fit(_LayoutCache.of(mushaf, pageNumber, size), EdgeInsets.zero).topOf(ayah);
 
   @override
   State<MushafPageView> createState() => _MushafPageViewState();
@@ -118,14 +127,20 @@ class _MushafPageViewState extends State<MushafPageView> with SingleTickerProvid
       builder: (context, box) {
         final size = box.biggest;
         final page = widget.pageNumber;
-        final layout =
-            _LayoutCache.get(page, size) ?? _LayoutCache.put(page, size, _PageLayout(widget.mushaf.page(page), size));
+        final layout = _LayoutCache.of(widget.mushaf, page, size);
         _prepareNeighbours(size);
         final press = widget.onAyahPress;
         final tap = widget.onAyahTap;
         Widget drawn = CustomPaint(
           size: size,
-          painter: _PagePainter(layout, band: _band, banded: _banded, stop: widget.stop, room: widget.room),
+          painter: _PagePainter(
+            layout,
+            band: _band,
+            banded: _banded,
+            stop: widget.stop,
+            room: widget.room,
+            span: widget.span,
+          ),
         );
         if (press != null || tap != null) {
           int? at(Offset point) => _Fit(layout, widget.room?.value ?? EdgeInsets.zero).ayahAt(point);
@@ -187,6 +202,9 @@ abstract final class _LayoutCache {
     if (layout != null) _entries[key] = layout;
     return layout;
   }
+
+  static _PageLayout of(Mushaf mushaf, int page, Size size) =>
+      get(page, size) ?? put(page, size, _PageLayout(mushaf.page(page), size));
 
   static _PageLayout put(int page, Size size, _PageLayout layout) {
     _entries[_key(page, size)] = layout;
@@ -254,7 +272,7 @@ class _PageLayout {
           decorations.add(_title(y, line.surah));
         case MushafLineKind.basmala:
           decorations.add(
-            _Decoration(y, [
+            _Decoration(y, line.surah, [
               _fitted('﷽', MushafFonts.common, maxWidth: size.width * 0.5, maxHeight: lineHeight * 0.72),
             ]),
           );
@@ -310,7 +328,7 @@ class _PageLayout {
       maxHeight: frame.height * 0.62,
       direction: TextDirection.ltr,
     );
-    return _Decoration(y, [frame, name]);
+    return _Decoration(y, surah, [frame, name]);
   }
 
   /// [text] in [family], as large as fits in [maxWidth] x [maxHeight].
@@ -423,9 +441,12 @@ class _PlacedWord {
 }
 
 class _Decoration {
-  _Decoration(this.y, this.layers);
+  _Decoration(this.y, int surah, this.layers) : ayah = surah * 1000 + 1;
 
   final double y;
+
+  /// The ayah it introduces: the first of its surah.
+  final int ayah;
   final List<TextPainter> layers;
 }
 
@@ -451,6 +472,12 @@ class _Fit {
   /// The middle of the line whose top is laid out at [top].
   double middle(double top) => room.top + (top + layout.lineHeight / 2) * _closer;
 
+  /// The top of the line [ayah] starts on, or null when it is not here.
+  double? topOf(int ayah) {
+    final first = layout.linesOf(ayah).firstOrNull;
+    return first == null ? null : middle(first.top) - lineHeight / 2;
+  }
+
   int? ayahAt(Offset point) => _closer <= 0
       ? null
       : layout.ayahAt(
@@ -459,7 +486,7 @@ class _Fit {
 }
 
 class _PagePainter extends CustomPainter {
-  _PagePainter(this.layout, {this.band, this.banded, this.stop, this.room})
+  _PagePainter(this.layout, {this.band, this.banded, this.stop, this.room, this.span})
     : super(repaint: Listenable.merge([band, room]));
 
   final _PageLayout layout;
@@ -467,14 +494,26 @@ class _PagePainter extends CustomPainter {
   final int? banded;
   final int? stop;
   final ValueListenable<EdgeInsets>? room;
+  final (int, int)? span;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final span = this.span;
+    if (span == null) return _draw(canvas, size, (_) => true);
+    bool inside(int ayah) => ayah >= span.$1 && ayah <= span.$2;
+    canvas.saveLayer(null, Paint()..color = Colors.black.withValues(alpha: 0.28));
+    _draw(canvas, size, (ayah) => !inside(ayah));
+    canvas.restore();
+    _draw(canvas, size, inside);
+  }
+
+  /// The words and titles of the ayahs [of] picks.
+  void _draw(Canvas canvas, Size size, bool Function(int ayah) of) {
     final fit = _Fit(layout, room?.value ?? EdgeInsets.zero);
     final s = fit.scale, lh = fit.lineHeight;
     final shown = band?.value ?? 0;
     final ayah = banded;
-    if (ayah != null && shown > 0) {
+    if (ayah != null && shown > 0 && of(ayah)) {
       final color = MushafColors.band;
       final paint = Paint()..color = color.withValues(alpha: color.a * shown);
       for (final r in layout.linesOf(ayah)) {
@@ -492,6 +531,7 @@ class _PagePainter extends CustomPainter {
       }
     }
     for (final w in layout.words) {
+      if (!of(w.ayah)) continue;
       final p = w.painter;
       final y = fit.middle(w.rect.top);
       if (w.isAyahEnd && w.ayah == stop) {
@@ -511,6 +551,7 @@ class _PagePainter extends CustomPainter {
     // Titles fill their line, so they follow it more closely than the letters.
     final title = math.min(1.0, lh / layout.lineHeight);
     for (final d in layout.decorations) {
+      if (!of(d.ayah)) continue;
       final y = fit.middle(d.y);
       for (final p in d.layers) {
         canvas
@@ -524,56 +565,7 @@ class _PagePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PagePainter old) => old.layout != layout || old.banded != banded || old.stop != stop;
-}
-
-/// A few lines of a page as the mushaf prints them, for a quick look at where
-/// a portion starts ([from] a line) or ends ([from] null: the page's last lines).
-class MushafLines extends StatelessWidget {
-  const MushafLines({super.key, required this.mushaf, required this.pageNumber, this.from, this.count = 3, this.stop});
-
-  final Mushaf mushaf;
-  final int pageNumber;
-  final int? from;
-  final int count;
-  final int? stop;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) {
-        // The lines of a page this wide, comfortably apart.
-        final size = Size(
-          box.maxWidth,
-          box.maxWidth * _larger / _FontScale.typicalLinePerFontPx * 1.95 * Mushaf.linesPerPage,
-        );
-        final layout =
-            _LayoutCache.get(pageNumber, size) ??
-            _LayoutCache.put(pageNumber, size, _PageLayout(mushaf.page(pageNumber), size));
-        final lines = layout.page.lines.length;
-        final shown = math.min(count, lines);
-        final first = (from ?? lines - shown).clamp(0, lines - shown);
-        return SizedBox(
-          width: size.width,
-          height: shown * layout.lineHeight,
-          child: ClipRect(
-            child: OverflowBox(
-              alignment: Alignment.topCenter,
-              minHeight: size.height,
-              maxHeight: size.height,
-              child: Transform.translate(
-                offset: Offset(0, -layout.top - first * layout.lineHeight),
-                child: CustomPaint(
-                  size: size,
-                  painter: _PagePainter(layout, stop: stop),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
+  bool shouldRepaint(_PagePainter old) => old.layout != layout || old.banded != banded || old.stop != stop || old.span != span;
 }
 
 /// Lines closer than this many letter sizes would touch.

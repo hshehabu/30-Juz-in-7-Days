@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The home-screen widget, in the app's own soft colours. -->
-    <color name="widget_start">#F1F7F3</color>
-    <color name="widget_end">#FAF7EF</color>
+    <!-- The home screen widgets, in the app's own colours (AppColors). -->
+    <color name="widget_paper">#FFFFFF</color>
+    <color name="widget_soft_start">#EFF6F2</color>
+    <color name="widget_soft_end">#F8F5EC</color>
     <color name="widget_title">#1E2B25</color>
     <color name="widget_muted">#566A61</color>
     <color name="widget_accent">#2E4B3E</color>
-    <color name="widget_on_accent">#FFFFFF</color>
-    <color name="widget_pill">#DFEAE3</color>
-    <color name="widget_track">#DCE7E1</color>
+    <color name="widget_accent_text">#2E4B3E</color>
+    <color name="widget_map">#35694F</color>
+    <color name="widget_track">#E4ECE7</color>
+    <color name="widget_edge">#BCCDC5</color>
 </resources>

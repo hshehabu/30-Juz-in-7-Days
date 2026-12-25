@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/khatmah_plan.dart';
 import '../../../core/constants/quran_data.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/localization/locale_keys.g.dart';
@@ -40,15 +41,21 @@ final pageCameraProvider = Provider<PageCamera>((ref) => PageCamera());
 /// for certain the mushaf opens there by itself. The button takes a sharp
 /// photo, for a page the live picture is not clear enough for.
 class ScanPage extends ConsumerStatefulWidget {
-  const ScanPage({super.key});
+  const ScanPage({super.key, this.within});
 
-  static bool get isSupported => !kIsWeb && Platform.isAndroid;
+  /// The pages being read: any other page found is asked about first.
+  final PageRange? within;
+
+  static bool get isSupported => debugSupported ?? (!kIsWeb && Platform.isAndroid);
+
+  @visibleForTesting
+  static bool? debugSupported;
 
   /// The page found, or null when the reader went back.
-  static Future<int?> open(BuildContext context) => Navigator.of(context).push<int>(
+  static Future<int?> open(BuildContext context, {PageRange? within}) => Navigator.of(context).push<int>(
     PageRouteBuilder(
       transitionDuration: const Duration(milliseconds: 300),
-      pageBuilder: (_, _, _) => const ScanPage(),
+      pageBuilder: (_, _, _) => ScanPage(within: within),
       transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
     ),
   );
@@ -71,6 +78,15 @@ class _ScanPageState extends ConsumerState<ScanPage> {
   /// What the last look found, and the page being opened.
   Glimpse _seen = Glimpse.nothing;
   ScannedPage? _found;
+
+  /// A page outside the portion the reader chose not to open: the live
+  /// picture does not bring it up again.
+  int? _passedOver;
+
+  bool get _outside => switch ((_found, widget.within)) {
+    (final found?, final within?) => found.page < within.start || found.page > within.end,
+    _ => false,
+  };
 
   /// Which opening is current: an answer to an earlier one is ignored.
   int _turn = 0;
@@ -153,7 +169,7 @@ class _ScanPageState extends ConsumerState<ScanPage> {
           if (!live()) return;
           if (!_taking) {
             setState(() => _seen = seen);
-            if (seen.page case final page?) return _goTo(page);
+            if (seen.page case final page? when page.page != _passedOver) return _goTo(page);
           }
         } catch (e) {
           debugPrint('scan: no look at the camera: $e');
@@ -165,13 +181,30 @@ class _ScanPageState extends ConsumerState<ScanPage> {
     }
   }
 
-  /// The page is certain: shown for a moment, then opened.
+  /// The page is certain: shown for a moment, then opened. One outside the
+  /// portion waits for the reader to say so.
   Future<void> _goTo(ScannedPage page) async {
     if (_found != null) return;
     Haptics.tap().ignore();
-    setState(() => _found = page);
+    setState(() => (_found = page, _taking = false));
+    if (_outside) {
+      Haptics.twice().ignore();
+      return;
+    }
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (mounted) Navigator.of(context).pop(page.page);
+  }
+
+  /// Leaves the page found, to look for another.
+  void _again() {
+    setState(() {
+      _passedOver = _found?.page;
+      _found = null;
+      _seen = Glimpse.nothing;
+      _missed = false;
+    });
+    _quietly(_camera.resume());
+    if (_picture?.hasFrames ?? false) unawaited(_watch(++_turn));
   }
 
   Future<void> _take() async {
@@ -243,7 +276,10 @@ class _ScanPageState extends ConsumerState<ScanPage> {
     }
     if (_taking) return LocaleKeys.scan.reading.tr();
     if (_missed) return LocaleKeys.scan.missed.tr();
-    return LocaleKeys.scan.aim.tr();
+    final within = widget.within;
+    return _passedOver != null && within != null
+        ? LocaleKeys.scan.aim_pages.tr(args: ['${within.start}', '${within.end}'])
+        : LocaleKeys.scan.aim.tr();
   }
 
   @override
@@ -278,8 +314,10 @@ class _ScanPageState extends ConsumerState<ScanPage> {
                             tween: Tween(end: found ? 1 : 0),
                             duration: const Duration(milliseconds: 360),
                             curve: Curves.easeInOutCubic,
-                            builder: (context, t, _) =>
-                                CustomPaint(size: box.biggest, painter: _FramePainter(area!, t)),
+                            builder: (context, t, _) => CustomPaint(
+                              size: box.biggest,
+                              painter: _FramePainter(area!, t, warn: _outside),
+                            ),
                           ),
                         ),
                       ),
@@ -317,7 +355,20 @@ class _ScanPageState extends ConsumerState<ScanPage> {
                   ),
                 ),
               ),
-            if (picture != null)
+            if (_outside)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: SafeArea(
+                  minimum: const EdgeInsets.all(14),
+                  child: _OutsidePanel(
+                    page: _found!.page,
+                    within: widget.within!,
+                    onAgain: _again,
+                    onOpen: () => Navigator.of(context).pop(_found!.page),
+                  ),
+                ),
+              )
+            else if (picture != null)
               Align(
                 alignment: Alignment.bottomCenter,
                 child: SafeArea(
@@ -359,6 +410,73 @@ class _ScanPageState extends ConsumerState<ScanPage> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The page found is not in the portion: which pages are, and what to do.
+class _OutsidePanel extends StatelessWidget {
+  const _OutsidePanel({required this.page, required this.within, required this.onAgain, required this.onOpen});
+
+  final int page;
+  final PageRange within;
+  final VoidCallback onAgain;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: const ValueKey('scan_outside'),
+      constraints: const BoxConstraints(maxWidth: 460),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(AppColors.cardRadius)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.info_outline_rounded, size: 22, color: AppColors.terracotta),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  LocaleKeys.mushaf.outside_page.tr(args: ['$page']),
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 32),
+            child: Text(
+              LocaleKeys.mushaf.portion_pages.tr(args: ['${within.start}', '${within.end}']),
+              style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey('scan_open_outside'),
+                  onPressed: onOpen,
+                  child: Text(LocaleKeys.scan.open_page.tr()),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  key: const ValueKey('scan_again'),
+                  onPressed: onAgain,
+                  child: Text(LocaleKeys.scan.again.tr()),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -480,12 +598,16 @@ class _CameraNote extends StatelessWidget {
 /// Four soft corners around [area], a share of the picture. As [found] goes to
 /// 1 they meet in one line around the page, and everything else dims.
 class _FramePainter extends CustomPainter {
-  const _FramePainter(this.area, this.found);
+  const _FramePainter(this.area, this.found, {this.warn = false});
 
   final Rect area;
   final double found;
 
+  /// The page found is not one of those being read.
+  final bool warn;
+
   static const _green = Color(0xFF7FB89C);
+  static const _amber = Color(0xFFE0A15E);
 
   /// Where to fit the page before any is seen: shaped like one, in the middle.
   static Rect resting(Size size) {
@@ -526,7 +648,7 @@ class _FramePainter extends CustomPainter {
     // A light line on a shadow shows on paper and on a dark table alike.
     for (final (color, width) in [
       (Colors.black.withValues(alpha: 0.22), 6.0),
-      (Color.lerp(Colors.white, _green, found)!, 3.0 + found),
+      (Color.lerp(Colors.white, warn ? _amber : _green, found)!, 3.0 + found),
     ]) {
       final pen = Paint()
         ..style = PaintingStyle.stroke
@@ -550,5 +672,5 @@ class _FramePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FramePainter old) => old.area != area || old.found != found;
+  bool shouldRepaint(_FramePainter old) => old.area != area || old.found != found || old.warn != warn;
 }

@@ -32,9 +32,11 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     // If a later portion was adjusted (isAdjusted == true) and encompasses earlier
     // portions' blocks, those earlier portions were missed and rescheduled.
     // They must remain as missed historical records (isCompleted: false, completedAt: null).
+    // That code marked them together with the later day. A day marked at another
+    // moment was read, also when a later day has to run across its pages.
     bool needsSanitize = false;
     final sanitizedPortions = challenge.portions.map((p) {
-      if (challenge.rescheduledToDay(p) != null && (p.isCompleted || p.completedAt != null)) {
+      if ((p.isCompleted || p.completedAt != null) && _markedWithLaterDay(challenge, p)) {
         needsSanitize = true;
         return p.copyWith(isCompleted: false, clearCompletedAt: true);
       }
@@ -50,6 +52,15 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     }
 
     return challenge;
+  }
+
+  static bool _markedWithLaterDay(Challenge challenge, DayPortion p) {
+    final to = challenge.rescheduledToDay(p);
+    if (to == null) return false;
+    final later = challenge.portions.firstWhere((q) => q.dayNumber == to);
+    final at = p.completedAt, laterAt = later.completedAt;
+    if (!later.isAdjusted || !later.isCompleted) return false;
+    return at == null || laterAt == null || at.difference(laterAt).abs() < const Duration(seconds: 1);
   }
 
   // Decoded history, rebuilt only when storage reports a change.
@@ -206,11 +217,12 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
       throw StateError('No active challenge found');
     }
 
+    final now = DateTime.now();
     final updatedPortions = current.portions.map((p) {
       if (p.dayNumber == dayNumber) {
         final count = p.parts.length;
         final cleaned = readParts.where((i) => i >= 0 && i < count).toSet().toList()..sort();
-        return p.copyWith(readParts: cleaned);
+        return p.copyWith(readParts: cleaned).readingLogged(p, now);
       }
       return p;
     }).toList();
@@ -228,13 +240,15 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     if (current == null) {
       throw StateError('No active challenge found');
     }
+    final now = DateTime.now();
     final updatedChallenge = current.copyWithModel(
       portions: [
         for (final p in current.portions)
           if (p.dayNumber == dayNumber && !p.isCompleted)
-            page == null
-                ? p.copyWith(clearBookmark: true, clearStop: true)
-                : p.copyWith(bookmarkPage: page.clamp(p.startPage, p.endPage), clearStop: true)
+            (page == null
+                    ? p.copyWith(clearBookmark: true, clearStop: true)
+                    : p.copyWith(bookmarkPage: page.clamp(p.startPage, p.endPage), clearStop: true))
+                .readingLogged(p, now)
           else
             p,
       ],
@@ -250,11 +264,12 @@ class ChallengeRepositoryImpl implements ChallengeRepository {
     if (current == null) {
       throw StateError('No active challenge found');
     }
+    final now = DateTime.now();
     final updatedChallenge = current.copyWithModel(
       portions: [
         for (final p in current.portions)
           if (p.dayNumber == dayNumber && !p.isCompleted)
-            stoppedAt(p, ayah: ayah, page: page, lastOnPage: lastOnPage)
+            stoppedAt(p, ayah: ayah, page: page, lastOnPage: lastOnPage).readingLogged(p, now)
           else
             p,
       ],

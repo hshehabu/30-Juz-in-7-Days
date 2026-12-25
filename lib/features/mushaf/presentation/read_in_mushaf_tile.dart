@@ -18,6 +18,25 @@ int resumePage(DayPortion portion) {
   return portion.continueFromPage ?? portion.startPage;
 }
 
+/// The exact place a day's reading goes on: its page, and the ayah when that
+/// is not simply the first on the page: after the one stopped at, or where a
+/// reading starts partway down (Friday's Al-Kahf).
+({int page, int? ayah}) readingPlace(Mushaf? mushaf, DayPortion portion) {
+  final page = resumePage(portion);
+  final start = page == portion.startPage ? portion.startAyah : null;
+  final stop = portion.stopPage == page ? portion.validStop : null;
+  final next = stop == null ? null : mushaf?.ayahAfter(page, stop);
+  if (next == null) return (page: page, ayah: start);
+  return (page: page, ayah: start != null && start > next ? start : next);
+}
+
+/// The ayah a day's reading goes on from, by name: "An-Naml 5".
+String? readingPlaceName(Mushaf mushaf, DayPortion portion, {required bool isAr}) {
+  final (:page, :ayah) = readingPlace(mushaf, portion);
+  final at = ayah ?? mushaf.ayahsOn(page).firstOrNull;
+  return at == null ? null : '${QuranData.surah(AyahKey(at).surah).name(isAr)} ${AyahKey(at).ayah}';
+}
+
 /// "Read in the mushaf": a soft tile on the day's card, with the first words
 /// of where the reading continues, in the mushaf's own script.
 class ReadInMushafTile extends ConsumerWidget {
@@ -29,22 +48,21 @@ class ReadInMushafTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final page = resumePage(portion);
     final mushaf = ref.watch(mushafProvider).whenOrNull(data: (m) => m);
-    // Stopped mid-page: the ayah to continue from, by name and first words.
-    final stop = portion.validStop;
-    final next = stop == null || portion.stopPage != page ? null : mushaf?.ayahAfter(page, stop);
-    final preview = next != null ? mushaf!.ayahOpening(page, next) : mushaf?.opening(page);
+    // Partway down a page: the ayah to read from, by name and first words.
+    final (:page, ayah: next) = readingPlace(mushaf, portion);
+    final started = portion.pagesReadHere > 0 || portion.validStop != null;
+    final preview = mushaf?.opening(page, from: next);
     final subtitle = portion.isCompleted
         ? LocaleKeys.mushaf.reread.tr()
         : next != null
-        ? LocaleKeys.mushaf.continue_ayah.tr(
+        ? (started ? LocaleKeys.mushaf.continue_ayah : LocaleKeys.mushaf.start_ayah).tr(
             args: [
               '${QuranData.surah(AyahKey(next).surah).name(AppLanguage.isArabic(context))} ${AyahKey(next).ayah}',
               '$page',
             ],
           )
-        : portion.pagesReadHere > 0
+        : started
         ? LocaleKeys.mushaf.continue_page.tr(args: ['$page'])
         : LocaleKeys.mushaf.start_page.tr(args: ['$page']);
     final radius = BorderRadius.circular(AppColors.listRadius);
@@ -101,8 +119,9 @@ class ReadInMushafTile extends ConsumerWidget {
                   ).createShader(rect),
                   child: Text(
                     preview,
+                    // The whole words that fit: unwrapped, a longer line would
+                    // lose its beginning.
                     maxLines: 1,
-                    softWrap: false,
                     overflow: TextOverflow.clip,
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.right,

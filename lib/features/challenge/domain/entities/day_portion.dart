@@ -1,6 +1,7 @@
 import '../../../../core/constants/khatmah_constants.dart';
 import '../../../../core/constants/khatmah_plan.dart';
 import '../../../../core/constants/quran_data.dart';
+import '../../../../core/utils/date_utils.dart';
 
 class DayPortion {
   final int dayNumber;
@@ -44,7 +45,17 @@ class DayPortion {
   final int? stopAyah;
   final int? stopPage;
 
+  /// The ayah it starts at, when that is not the first of its first page:
+  /// Friday's Al-Kahf starts partway down a page.
+  final int? startAyah;
+
+  /// Pages read on each date (at midnight), as they were marked. What this
+  /// leaves out was read when the day was marked done (see [pagesByDate]).
+  final Map<DateTime, int> readOn;
+
   const DayPortion({
+    this.startAyah,
+    this.readOn = const {},
     this.fromPage,
     this.toPage,
     this.bookmarkPage,
@@ -223,6 +234,52 @@ class DayPortion {
     return (pagesReadHere / pageCount).clamp(0.0, 1.0);
   }
 
+  /// When its pages were read: as they were marked, and the rest on the day
+  /// it was marked done or, for an unfinished day, on [scheduled].
+  Map<DateTime, int> pagesByDate(DateTime scheduled) {
+    final read = pagesReadHere;
+    if (read == 0) return const {};
+    final out = {...readOn};
+    final rest = read - out.values.fold<int>(0, (sum, n) => sum + n);
+    if (rest > 0) {
+      final at = isCompleted ? completedAt : scheduled;
+      if (at == null) return out;
+      final day = AppDateUtils.dateOnly(at);
+      out[day] = (out[day] ?? 0) + rest;
+    }
+    return _withoutLatest(out, -rest);
+  }
+
+  /// This day with what changed since [before] counted as read (or taken
+  /// back) on [now]. Marking a whole day done needs no note: [completedAt]
+  /// says when.
+  DayPortion readingLogged(DayPortion before, DateTime now) {
+    if (isCompleted) return this;
+    final read = pagesReadHere;
+    final change = read - before.pagesReadHere;
+    if (change == 0 || before.isCompleted) return this;
+    if (read == 0) return copyWith(readOn: const {});
+    final day = AppDateUtils.dateOnly(now);
+    return copyWith(
+      readOn: change > 0
+          ? {...readOn, day: (readOn[day] ?? 0) + change}
+          : _withoutLatest(readOn, -change),
+    );
+  }
+
+  /// [log] with [pages] taken off, from the latest date back.
+  static Map<DateTime, int> _withoutLatest(Map<DateTime, int> log, int pages) {
+    if (pages <= 0) return log;
+    final out = {...log};
+    for (final day in log.keys.toList()..sort((a, b) => b.compareTo(a))) {
+      if (pages <= 0) break;
+      final n = out[day]!;
+      n > pages ? out[day] = n - pages : out.remove(day);
+      pages -= n;
+    }
+    return out;
+  }
+
   /// What a reminder about this day says: its pages, and once started, what
   /// is left of it.
   DefaultPortionData get reminderData => DefaultPortionData(
@@ -294,6 +351,8 @@ class DayPortion {
     int? stopAyah,
     int? stopPage,
     bool clearStop = false,
+    int? startAyah,
+    Map<DateTime, int>? readOn,
   }) {
     final nextIsCompleted = isCompleted ?? this.isCompleted;
     final DateTime? nextCompletedAt;
@@ -321,6 +380,8 @@ class DayPortion {
       bookmarkPage: clearBookmark ? null : (bookmarkPage ?? this.bookmarkPage),
       stopAyah: clearStop ? null : (stopAyah ?? this.stopAyah),
       stopPage: clearStop ? null : (stopPage ?? this.stopPage),
+      startAyah: startAyah ?? this.startAyah,
+      readOn: readOn ?? this.readOn,
     );
   }
 }

@@ -26,9 +26,6 @@ class ReadingPlan extends StatelessWidget {
   /// Shows where a part starts and ends; its pages are plain text when null.
   final ValueChanged<int>? onPeek;
 
-  /// A reading that comes before the parts (Al-Kahf on a Friday).
-  final Widget? first;
-
   const ReadingPlan({
     super.key,
     required this.portion,
@@ -36,7 +33,6 @@ class ReadingPlan extends StatelessWidget {
     this.onCustomize,
     this.boxed = true,
     this.onPeek,
-    this.first,
   });
 
   /// Prayer names for the five-part plan, numbered sittings otherwise.
@@ -131,13 +127,8 @@ class ReadingPlan extends StatelessWidget {
           clipBehavior: boxed ? Clip.antiAlias : Clip.none,
           child: Column(
             children: [
-              if (first case final first?) ...[
-                if (!boxed)
-                  Divider(height: 1, color: AppColors.secondaryNeutral),
-                first,
-              ],
               for (final part in parts) ...[
-                if (part.index > 0 || first != null || !boxed)
+                if (part.index > 0 || !boxed)
                   Divider(height: 1, color: AppColors.secondaryNeutral),
                 ReadingRow(
                   key: ValueKey('reading_part_${part.index}'),

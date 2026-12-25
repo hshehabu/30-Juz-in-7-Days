@@ -80,7 +80,7 @@ void main() {
   });
 
   testWidgets(
-      'ProgressPage displays 7-Day Khatmah Period Ended when expired with incomplete portions',
+      'Journey tells what is left once the days have passed',
       (tester) async {
     final start = DateTime.now().subtract(const Duration(days: 9)); // Day 10 (expired)
     final challenge = Challenge(
@@ -118,10 +118,11 @@ void main() {
     // Must NOT say "Challenge Completed" when 0 completed
     expect(find.text('Challenge Completed'), findsNothing);
 
-    // Says the period has ended and how much was read
-    expect(find.text("This khatmah's days have ended"), findsOneWidget);
-    expect(find.text('Read: 0 of 7 days.'), findsOneWidget);
-    expect(find.text('Start New Khatmah'), findsOneWidget);
+    // How much is left, and no day called missed: it can still be read.
+    expect(find.text('604 pages left'), findsOneWidget);
+    expect(find.textContaining('days read'), findsNothing);
+    expect(find.text('Missed'), findsNothing);
+    expect(find.text('Not read yet'), findsWidgets);
   });
 }
 

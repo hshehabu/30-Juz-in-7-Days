@@ -312,6 +312,11 @@ class StorageService {
 
   Future<bool> setKahfFridayJson(String json) => _prefs.setString('kahf_friday', json);
 
+  /// Pages of Al-Kahf read on each Friday, by date, as JSON.
+  String? get kahfReadJson => _prefs.getString('kahf_read_on');
+
+  Future<bool> setKahfReadJson(String json) => _prefs.setString('kahf_read_on', json);
+
   /// Whether the mushaf has said that an ayah can be held.
   bool get isHoldHintSeen => _prefs.getBool('hold_hint_seen') ?? false;
 
@@ -413,6 +418,7 @@ class StorageService {
         'scanEnabled': isScanEnabled,
       },
       'series': khatmahSeriesJson == null ? null : jsonDecode(khatmahSeriesJson!),
+      'kahfRead': kahfReadJson == null ? null : jsonDecode(kahfReadJson!),
     });
   }
 
@@ -481,6 +487,8 @@ class StorageService {
       // A backup without a series (older, or a single khatmah) clears it.
       final series = decoded['series'];
       await setKhatmahSeriesJson(series is Map ? jsonEncode(series) : null);
+      final kahfRead = decoded['kahfRead'];
+      if (kahfRead is Map) await setKahfReadJson(jsonEncode(kahfRead));
       return true;
     } catch (_) {
       return false;

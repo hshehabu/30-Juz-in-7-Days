@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,11 +8,13 @@ import 'package:thirty_juz_in_7_days/core/constants/khatmah_plan.dart';
 import 'package:thirty_juz_in_7_days/core/constants/quran_data.dart';
 import 'package:thirty_juz_in_7_days/core/services/storage_service.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/data/models/challenge_model.dart';
+import 'package:thirty_juz_in_7_days/features/challenge/data/models/day_portion_model.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/challenge.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/day_portion.dart';
+import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/reading_activity.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/presentation/notifiers/challenge_providers.dart';
 import 'package:thirty_juz_in_7_days/features/kahf/kahf_friday.dart';
-import 'package:thirty_juz_in_7_days/features/kahf/kahf_sitting.dart';
+import 'package:thirty_juz_in_7_days/features/kahf/kahf_card.dart';
 import 'test_helper.dart';
 
 void main() {
@@ -96,10 +100,7 @@ void main() {
       storage = StorageService(await SharedPreferences.getInstance());
       now = at;
       container = ProviderContainer(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storage),
-          clockProvider.overrideWithValue(() => now),
-        ],
+        overrides: [storageServiceProvider.overrideWithValue(storage), clockProvider.overrideWithValue(() => now)],
       );
       addTearDown(container.dispose);
     }
@@ -120,6 +121,35 @@ void main() {
       expect(kahf.portion.pagesLeft, 12);
     });
 
+    test('the reading map has it, on its Friday, until it is taken back', () async {
+      await set(on: true, at: friday);
+      final kahf = container.read(kahfFridayProvider.notifier);
+      ReadingActivity map() => ReadingActivity.from(const [], others: container.read(kahfFridayProvider).readOn);
+      expect(map().pagesOn(friday), 0);
+      await kahf.setRead(true);
+      expect(map().pagesOn(friday), 12);
+      now = friday.add(const Duration(days: 7));
+      await kahf.save(kahf.portion.copyWith(bookmarkPage: 298));
+      expect(map().pagesOn(friday), 12);
+      expect(map().pagesOn(now), 6);
+      await kahf.setRead(false);
+      expect(map().pagesOn(now), 0);
+      expect(KahfFriday.from(storage).readOn, {DateTime(2026, 12, 25): 12});
+    });
+
+    test('ticked before its Fridays were kept: still on the map', () async {
+      await set(on: true, at: friday);
+      final done = KahfFriday.marked(container.read(kahfFridayProvider.notifier).portion, read: true, now: friday);
+      await storage.setKahfFridayJson(
+        jsonEncode({
+          'day': DateTime(2026, 12, 25).toIso8601String(),
+          'portion': DayPortionModel.fromEntity(done).toJson(),
+        }),
+      );
+      expect(storage.kahfReadJson, isNull);
+      expect(KahfFriday.from(storage).readOn, {DateTime(2026, 12, 25): 12});
+    });
+
     Future<KahfToday> today(WidgetTester tester, {DayPortion? portion}) async {
       late KahfToday found;
       await tester.pumpWidget(
@@ -129,7 +159,7 @@ void main() {
             Consumer(
               builder: (context, ref, _) {
                 found = KahfToday.of(ref, today: portion);
-                return Scaffold(body: found == KahfToday.own ? const KahfSitting() : const SizedBox());
+                return Scaffold(body: found == KahfToday.own ? const KahfCard() : const SizedBox());
               },
             ),
           ),
@@ -156,10 +186,12 @@ void main() {
       await today(tester);
       expect(find.text('Surah Al-Kahf'), findsOneWidget);
       expect(find.text('p. 293–304'), findsOneWidget);
+      expect(find.text('Read in the mushaf'), findsOneWidget);
       final kahf = container.read(kahfFridayProvider.notifier);
       await tester.tap(find.text('Surah Al-Kahf'));
       await tester.pumpAndSettle();
       expect(kahf.portion.isCompleted, isTrue);
+      expect(find.text('Read in the mushaf'), findsNothing);
       await tester.tap(find.text('Surah Al-Kahf'));
       await tester.pumpAndSettle();
       expect(kahf.portion.isCompleted, isFalse);

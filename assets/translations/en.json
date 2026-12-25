@@ -23,7 +23,6 @@
     "start": "Start",
     "completed": "Completed",
     "completed_check": "Completed ✓",
-    "missed": "Missed",
     "adjusted": "Adjusted",
     "upcoming": "Upcoming",
     "today": "Today",
@@ -123,6 +122,7 @@
     "concluded_title": "This khatmah's days have ended",
     "concluded_desc": "Start a new khatmah whenever you're ready.",
     "start_new": "Start New Khatmah",
+    "unfinished_desc": "Its days have passed. Finish at your own pace.",
     "portions_completed_count": "{} of {} read",
     "view_journey": "View Journey",
     "upcoming_title": "Your khatmah begins soon",
@@ -132,29 +132,25 @@
     "first_portion": "FIRST PORTION",
     "start_today_instead": "Start today instead",
     "continue_from": "Continue from page {}",
-    "backup_prompt": "Save a backup file so this khatmah isn't lost.",
     "next_starts_tomorrow": "Continuous khatmah is on: the next khatmah ({}) begins tomorrow.",
     "pages_left_today": "{} left today · {}",
     "pages_read_total": "{} of {} pages read",
     "today_done": "Today's portion is done. Alhamdulillah.",
-    "bookmark_ayah": "Stopped at {}",
+    "bookmark_ayah": "Continue from {}",
     "bookmark_button": "Mark where I stopped",
-    "bookmark_title": "Where did you stop?",
-    "bookmark_saved": "Stopped at page {}",
+    "bookmark_title": "Tap the ayah you'll continue from",
     "all_read": "All pages read. Mark the day as completed.",
     "ramadan_title": "Your Ramadan khatmah",
     "catch_up_read": "Read them now",
-    "catch_up_spread": "Spread them"
+    "catch_up_spread": "Spread them",
+    "bookmark_change": "Change where I stopped"
   },
   "progress": {
     "title": "Your Journey",
     "overall_progress": "OVERALL PROGRESS",
-    "days_read": "{} of {} read",
     "days_left": "{} left",
     "day_completed": "Completed on {}",
     "tap_to_view": "Tap to view portion details",
-    "concluded_banner_title": "This khatmah's days have ended",
-    "concluded_banner_desc": "Read: {} of {}.",
     "monthly_stream_title": "MONTHLY KHATMAH STREAM",
     "cycle_label": "Khatmah {}",
     "cycle_in_progress": "In progress ({} of {})",
@@ -201,11 +197,12 @@
     "stat_avg_days": "Avg. days",
     "reading_time_pages": "{} pages • {}",
     "length_days": "Khatmah in {}",
-    "past_partial": "{} of {}",
     "all_title": "All khatmahs",
     "not_finished": "Not finished",
     "of_quran": "of the Quran",
     "juz_read": "{} of {} juz read",
+    "unread": "Not read",
+    "unread_yet": "Not read yet",
     "stat_pages": "Pages read",
     "restarted_early": "{} restarted early"
   },
@@ -259,7 +256,8 @@
     "hide_days": "Hide the days",
     "all_set": "All set",
     "left_to_place": "{} left",
-    "even_out": "Even out"
+    "even_out": "Even out",
+    "keeps_today": "Today stays as it is, with what you read."
   },
   "completion_dialog": {
     "title": "Alhamdulillah",
@@ -286,8 +284,7 @@
     "arabic": "العربية (Arabic)",
     "management_section": "CURRENT KHATMAH",
     "no_active_khatmah": "No active khatmah in progress",
-    "ended_progress": "Ended • {}/{} read",
-    "active_progress": "Day {} of {} • {}/{} read",
+    "active_progress": "Day {} of {} • {}% read",
     "restart_button": "Restart Khatmah",
     "new_button": "New Khatmah",
     "restart_dialog_title": "Restart your khatmah?",
@@ -420,7 +417,7 @@
     "card_body": "Tap here when you finish today's portion.",
     "card_title": "Done for today?",
     "bookmark_title": "Stopped midway?",
-    "bookmark_body": "Tap the ayah you stopped at, and carry on from there next time.",
+    "bookmark_body": "Tap the ayah you'll continue from, and carry on there next time.",
     "journey_title": "Your journey",
     "journey_body": "Every day of the plan, and how much of the Quran you have read.",
     "settings_title": "Make it yours",
@@ -441,7 +438,7 @@
     "before": "You finish {} before Ramadan is expected."
   },
   "mushaf": {
-    "stopped_at": "Stopped at {}",
+    "stopped_at": "Continue from {}",
     "slide_to_page": "Slide to a page",
     "back_to_page": "Back to page {}",
     "sitting_left": "{} · {} left",
@@ -453,10 +450,11 @@
     "continue_ayah": "Continue from {} · page {}",
     "continue_page": "Continue from page {}",
     "start_page": "Starts on page {}",
+    "start_ayah": "Start from {} · page {}",
     "reread": "Read it again",
     "today_progress": "Page {} of {}",
     "finish_day": "Finish day {}",
-    "outside": "Outside today's portion",
+    "outside": "Not in your portion",
     "back_to_today": "Back to today",
     "sitting_done": "{} read",
     "juz": "Juz {}",
@@ -471,8 +469,11 @@
     "ayahs_found": "Ayahs · {}",
     "ayahs_more": "Ayahs · {}+",
     "pages_left": "{} left",
-    "tap_ayah": "Tap the ayah",
-    "hold_hint": "Hold an ayah to mark where you stop"
+    "tap_ayah": "It opens there next time",
+    "hold_hint": "Hold an ayah to continue from it later",
+    "outside_page": "Page {} is not in your portion",
+    "portion_pages": "Your portion is pages {}–{}",
+    "to_portion": "Go to my portion"
   },
   "update": {
     "available": "A new version is ready",
@@ -483,10 +484,10 @@
   },
   "whats_new": {
     "title": "What's new",
-    "stop": "Mark the ayah you stopped at",
-    "catch_up": "Easier catch-up",
-    "kahf": "Al-Kahf on Fridays",
-    "dark": "Dark mode",
+    "stop": "Continue from the exact ayah",
+    "widgets": "New home screen widgets",
+    "map": "A map of your reading",
+    "sideways": "The mushaf sideways",
     "ok": "Got it"
   },
   "kahf": {
@@ -509,6 +510,19 @@
     "allow": "Allow the camera to see your page. The picture never leaves your phone.",
     "allow_button": "Allow",
     "no_camera": "The camera could not open",
-    "light": "Light"
+    "light": "Light",
+    "start": "Scan my printed mushaf",
+    "again": "Scan again",
+    "open_page": "Open it",
+    "aim_pages": "Point at a page from {} to {}"
+  },
+  "widget": {
+    "start": "Start a khatmah",
+    "starts_on": "Starts {}",
+    "day_of": "Day {} of {}",
+    "today_done": "Today's portion is read",
+    "next": "Next: {}",
+    "completed": "Khatmah completed",
+    "map": "Reading map"
   }
 }

@@ -10,6 +10,7 @@ import '../updates/whats_new_sheet.dart';
 import '../challenge/presentation/pages/home_page.dart';
 import '../challenge/presentation/pages/progress_page.dart';
 import '../challenge/presentation/widgets/portion_actions.dart';
+import '../kahf/kahf_friday.dart';
 import '../mushaf/presentation/mushaf_reader_page.dart';
 import '../onboarding/presentation/pages/onboarding_flow_page.dart';
 import '../settings/presentation/pages/settings_page.dart';
@@ -89,11 +90,18 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
     _openRequested();
   }
 
-  /// Opens the mushaf on the day whose reminder said "Read now".
+  /// Opens the mushaf on the day asked for: a reminder's "Read now", or a
+  /// widget's place to read from (also Friday's Al-Kahf).
   void _openRequested() {
     final day = _readRequest?.value;
     if (day == null || !mounted) return;
     _readRequest!.value = null;
+    if (day == KahfFriday.dayNumber) {
+      if (!ref.read(kahfFridayProvider).isOn(ref.read(clockProvider)())) return;
+      _showTab(0);
+      MushafReaderPage.open(context, dayNumber: day);
+      return;
+    }
     final portions = ref.read(challengeStateProvider).challenge?.portions;
     if (portions == null || !portions.any((p) => p.dayNumber == day)) return;
     _showTab(0);

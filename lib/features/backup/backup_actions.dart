@@ -8,6 +8,7 @@ import '../../core/localization/locale_keys.g.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/soft_ui.dart';
 import '../challenge/presentation/notifiers/challenge_providers.dart';
+import '../kahf/kahf_friday.dart';
 
 /// Manual backup: save progress as a small JSON file through the system share
 /// sheet (Drive, Telegram, email, Files…) and restore it from a file or text.
@@ -155,6 +156,7 @@ class BackupActions {
   ) async {
     final ok =
         await ref.read(challengeStateProvider.notifier).importBackup(raw);
+    if (ok) ref.read(kahfFridayProvider.notifier).reload();
     if (!context.mounted) return;
     _snack(
       context,

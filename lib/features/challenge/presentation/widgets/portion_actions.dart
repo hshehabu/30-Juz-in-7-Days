@@ -1,13 +1,16 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/constants/quran_data.dart';
+import '../../../../core/constants/khatmah_plan.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../core/localization/locale_keys.g.dart';
 import '../../../../core/widgets/app_confirmation_sheet.dart';
 import '../../../../core/widgets/countdown_undo_toast.dart';
+import '../../../mushaf/data/mushaf.dart';
 import '../../../mushaf/presentation/mushaf_reader_page.dart';
 import '../../../mushaf/presentation/portion_peek.dart';
+import '../../../mushaf/presentation/read_in_mushaf_tile.dart';
+import '../../../scan/presentation/scan_page.dart';
 import '../../domain/entities/challenge.dart';
 import '../../domain/entities/day_portion.dart';
 import '../notifiers/challenge_providers.dart';
@@ -37,19 +40,26 @@ class PortionActions {
   }
 
   /// "Mark where I stopped": the mushaf opens where that likely is, and a
-  /// tap on the ayah marks it. The last ayah of the day completes the day;
-  /// either way with undo.
+  /// tap on the ayah to continue from marks it, with undo. With [scan] the
+  /// camera finds the page of a paper mushaf first; closing it ends there.
   static Future<void> markStop(
     BuildContext context,
     WidgetRef ref,
     DayPortion portion, {
     BuildContext? sheetContext,
+    bool scan = false,
   }) async {
+    int? page;
+    if (scan) {
+      page = await ScanPage.open(context, within: PageRange(portion.startPage, portion.endPage));
+      if (page == null || !context.mounted) return;
+    }
     DayPortion? before;
     await MushafReaderPage.open(
       context,
       dayNumber: portion.dayNumber,
       marking: true,
+      page: page,
       onMarked: (day) => before ??= day,
       onFinish: () {
         before = null;
@@ -59,7 +69,7 @@ class PortionActions {
     );
     final was = before;
     if (was == null || !context.mounted) return;
-    final label = _stoppedAt(context, dayOf(ref, portion.dayNumber));
+    final label = _continueFrom(context, ref, dayOf(ref, portion.dayNumber));
     if (label == null) return;
     CountdownUndoToast.show(
       context,
@@ -69,11 +79,22 @@ class PortionActions {
     );
   }
 
-  static String? _stoppedAt(BuildContext context, DayPortion? portion) {
-    final stop = portion?.validStop;
-    if (stop == null) return null;
-    final surah = QuranData.surah(stop ~/ 1000).name(AppLanguage.isArabic(context));
-    return LocaleKeys.home.bookmark_ayah.tr(args: ['$surah ${stop % 1000}']);
+  /// "Continue from An-Naml 5".
+  static String? _continueFrom(BuildContext context, WidgetRef ref, DayPortion? portion) {
+    final mushaf = ref.read(mushafProvider).value;
+    if (portion == null || mushaf == null) return null;
+    final place = readingPlaceName(mushaf, portion, isAr: AppLanguage.isArabic(context));
+    return place == null ? null : LocaleKeys.home.bookmark_ayah.tr(args: [place]);
+  }
+
+  /// Whether a paper mushaf can be scanned: the phone can, and it is wanted.
+  static bool canScan(WidgetRef ref) {
+    if (!ScanPage.isSupported) return false;
+    try {
+      return ref.read(storageServiceProvider).isScanEnabled;
+    } catch (_) {
+      return false; // No storage (tests).
+    }
   }
 
   /// A day of the khatmah as it is now.
@@ -94,12 +115,14 @@ class PortionActions {
 
   /// A quick look at where a sitting ([part]), or the whole day, starts and
   /// ends in the mushaf.
-  static Future<void> peek(BuildContext context, WidgetRef ref, DayPortion portion, {int? part}) => PortionPeek.show(
-    context,
-    readings: part == null ? [PeekReading.day(portion)] : PeekReading.sittings(portion),
-    index: part ?? 0,
-    onRead: (reading) => read(context, ref, portion.dayNumber, page: reading.from),
-  );
+  static Future<void> peek(BuildContext context, WidgetRef ref, DayPortion portion, {int? part}) {
+    final reading = part == null ? PeekReading.day(portion) : PeekReading.sitting(portion, part);
+    return PortionPeek.show(
+      context,
+      reading: reading,
+      onRead: () => read(context, ref, portion.dayNumber, page: reading.from),
+    );
+  }
 
   /// Asks for confirmation, then undoes a completed portion.
   static Future<void> confirmUndo(BuildContext context, WidgetRef ref, int dayNumber) async {
@@ -176,19 +199,20 @@ class PortionActions {
     final active = ref.read(challengeStateProvider).challenge;
     final editable = active != null && active.id == challenge.id;
     final day = challenge.currentDayNumber;
-    final displayDay = challenge.isActive ? day : (challenge.isUpcoming ? 0 : 99);
+    final displayDay = challenge.isActive ? day : (challenge.isUpcoming ? 0 : challenge.totalDays + 1);
     final canTrack = editable && challenge.canMarkCompleted(portion);
     final planOn = ref.read(challengeStateProvider).isReadingPlanOn;
 
     return DayDetailSheet.show(
       totalDays: challenge.totalDays,
+      open: editable,
       context,
       portion: portion,
       portionDate: challenge.dateForDay(portion.dayNumber),
       currentDayNumber: displayDay,
       canMarkToday: editable && challenge.canMarkCompleted(portion),
       allowLateCheckIn: editable && challenge.canLateCheckIn(portion),
-      allowUndo: editable && portion.isCompleted && day <= challenge.totalDays,
+      allowUndo: editable && portion.isCompleted && (day <= challenge.totalDays || challenge.isOpen),
       rescheduledToDay: challenge.rescheduledToDay(portion),
       // When tracking, the progress + bookmark block shows even with the
       // reading plan turned off.
@@ -210,6 +234,9 @@ class PortionActions {
                     PortionProgress(
                       portion: live,
                       onBookmark: () => markStop(context, ref, live, sheetContext: sheetContext),
+                      onScan: canScan(ref)
+                          ? () => markStop(context, ref, live, sheetContext: sheetContext, scan: true)
+                          : null,
                     ),
                     if (planVisible) ...[
                       const SizedBox(height: 16),

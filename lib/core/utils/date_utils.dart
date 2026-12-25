@@ -78,6 +78,10 @@ class AppDateUtils {
     return DateTime(dt.year, dt.month, dt.day);
   }
 
+  /// "2026-12-25", for saving a date.
+  static String key(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
   /// Calculates which day of the challenge today is (1-indexed).
   /// If today is before startDate, returns 0.
   /// If today is startDate, returns 1.

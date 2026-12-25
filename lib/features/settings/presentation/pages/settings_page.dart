@@ -458,8 +458,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   Widget _khatmahCard(Challenge? challenge, ThemeData theme, String locale) {
     String standing(Challenge c) {
       if (c.isExpired) {
-        return LocaleKeys.settings.ended_progress.tr(
-          args: ['${c.completedPortionsCount}', '${c.totalDays}'],
+        return LocaleKeys.home.pages_read_total.tr(
+          args: ['${c.pagesRead}', '${c.totalPages}'],
         );
       }
       if (c.isUpcoming) {
@@ -471,8 +471,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
         args: [
           '${c.displayDayNumber}',
           '${c.totalDays}',
-          '${c.completedPortionsCount}',
-          '${c.totalDays}',
+          '${c.percentRead}',
         ],
       );
     }

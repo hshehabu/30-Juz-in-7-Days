@@ -19,7 +19,6 @@ import 'package:thirty_juz_in_7_days/features/challenge/presentation/notifiers/c
 import 'package:thirty_juz_in_7_days/features/challenge/presentation/notifiers/challenge_providers.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/presentation/notifiers/challenge_state.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/presentation/pages/home_page.dart';
-import 'package:thirty_juz_in_7_days/features/home_widget/home_widget_service.dart';
 import 'test_helper.dart';
 
 class _RecordingNotifications extends NotificationService {
@@ -359,39 +358,13 @@ void main() {
 
       expect(find.byKey(const ValueKey('pages_left_today')), findsOneWidget);
       expect(find.textContaining('85 pages left today'), findsOneWidget);
-      final stopAt = withBookmark.portions.first.bookmarkPage;
-      expect(find.text('Stopped at page $stopAt'), findsOneWidget);
+      final stopAt = withBookmark.portions.first.bookmarkPage!;
+      expect(find.text('Continue from page ${stopAt + 1}'), findsOneWidget);
+      expect(find.text('Change where I stopped'), findsOneWidget);
     });
   });
 
   reopenTests();
-
-  group('Widget payload for other lengths', () {
-    test(
-      '30-day khatmah: header names the length, bar shows pages read',
-      () async {
-        final c = _plan(30, startedDaysAgo: 14, completed: 14);
-        final payload = await HomeWidgetService.buildPayload(c, 'en');
-        final dates = payload['dates'] as Map<String, dynamic>;
-        expect(dates, hasLength(30));
-        final now = DateTime.now();
-        final key =
-            '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-        final today = dates[key] as Map<String, dynamic>;
-        expect(today['header'], 'Day 15 of 30');
-        expect(today['range'], startsWith('Pages '));
-        // 14 of 30 days read: just under half the pages.
-        expect(today['progress'], inInclusiveRange(40, 50));
-      },
-    );
-
-    test('3-day khatmah names its length', () async {
-      final payload = await HomeWidgetService.buildPayload(_plan(3), 'en');
-      final first =
-          (payload['dates'] as Map<String, dynamic>).values.first as Map;
-      expect(first['detail'], startsWith('Day 1 of 3 · '));
-    });
-  });
 }
 
 /// Whole days between two dates.

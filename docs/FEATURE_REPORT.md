@@ -32,7 +32,7 @@
 - **Storage resilience**: the last 3 good versions of the active khatmah are kept as rolling snapshots with automatic recovery; every saved record carries a schema version with a tested upgrade path; decoded history is cached until it changes.
 - **Reminder health**: Settings warns when notifications are blocked or exact alarms are not allowed, with a Fix button; exact-alarm access is explained before it is requested.
 - **Reliability**: failed saves are reported instead of silently ignored; Restart keeps the previous attempt in history; the Android back button exits from Home; the Settings countdown only ticks while visible and shows the reminder that is actually scheduled.
-- **Home-screen widget** (Android): today's portion, overall progress and a "Mark done" button that works without opening the app. Content is pre-computed per date so it rolls over at midnight on its own.
+- **Home-screen widgets** (Android): **Today** has the khatmah's progress, the exact ayah to read from with its first words in the mushaf's script, and a tick for the day; **Sittings** has each sitting to tick, with Al-Kahf on Fridays; **Reading map** has the days read over the last weeks. A tick shows at once and is saved in the background; a tap on a place opens the mushaf there. Content is written ahead per date, so the day changes at midnight on its own. The pictures in the widget picker are drawn with `WidgetShots` (test copy only).
 - **Share**: share a "khatmah completed" message from the celebration dialog or the completed card.
 - **Release identity**: application ID `com.hshehabu.thirtyjuz`, release signing via `android/key.properties`, `INTERNET` and `USE_EXACT_ALARM` permissions removed.
 

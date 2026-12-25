@@ -71,7 +71,7 @@ void main() {
       expect(find.text('Khatmah in 7 days'), findsOneWidget);
       expect(find.text('Assalamu Alaikum'), findsNothing);
 
-      // Summary card: the Quran actually read, and days done.
+      // Summary card: the Quran actually read.
       expect(find.text('This khatmah'), findsOneWidget);
       expect(find.text('In Progress'), findsNothing);
       expect(
@@ -79,7 +79,8 @@ void main() {
         findsOneWidget,
       ); // the ring holds only the share
       expect(find.textContaining('of 30 juz read'), findsOneWidget);
-      expect(find.textContaining('2 of 7 days read · '), findsOneWidget);
+      expect(find.textContaining('pages read · '), findsOneWidget);
+      expect(find.textContaining('days read'), findsNothing);
 
       // Day by day, without the subtitle.
       expect(find.text('Day by day'), findsOneWidget);

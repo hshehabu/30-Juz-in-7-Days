@@ -120,7 +120,7 @@ void main() {
   });
 
   testWidgets(
-      'Missed past day portion has no "Mark as Completed" button rendered',
+      'Unread past day portion has no "Mark as Completed" button rendered',
       (tester) async {
     await tester.pumpWidget(
       wrapWithLocalization(
@@ -134,7 +134,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Missed'), findsOneWidget);
+    expect(find.text('Missed'), findsNothing);
+    expect(find.text('Not read yet'), findsOneWidget);
     // Button should be completely removed, not rendered
     expect(find.text('Mark as Completed'), findsNothing);
     expect(find.byType(ElevatedButton), findsNothing);
