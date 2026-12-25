@@ -147,13 +147,20 @@ class _HomePageState extends ConsumerState<HomePage> {
           setState(() {
             _setBannerDismissed(challenge, false);
           });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(LocaleKeys.confirmation.apply_plan_toast.tr()),
-              duration: const Duration(seconds: 3),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                duration: const Duration(seconds: 3),
+                content: Row(
+                  children: [
+                    Icon(Icons.check_circle_rounded, color: AppColors.dustyGreen, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(LocaleKeys.confirmation.apply_plan_toast.tr())),
+                  ],
+                ),
+              ),
+            );
         }
       },
     );

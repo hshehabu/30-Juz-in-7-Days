@@ -119,6 +119,24 @@ class AppTheme {
         ),
       ),
 
+      // Short messages: the same soft dark card as the toast with Undo
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.forestCharcoal,
+        elevation: 3,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppColors.standardRadius),
+          side: BorderSide(color: AppColors.dustyGreen.withValues(alpha: 0.35)),
+        ),
+        contentTextStyle: GoogleFonts.plusJakartaSans(
+          color: Colors.white,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.1,
+        ),
+      ),
+
       // Bottom sheets: rounded, borderless
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: AppColors.paper,

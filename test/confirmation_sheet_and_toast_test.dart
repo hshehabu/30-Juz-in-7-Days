@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:thirty_juz_in_7_days/core/theme/app_colors.dart';
+import 'package:thirty_juz_in_7_days/core/theme/app_theme.dart';
 import 'package:thirty_juz_in_7_days/core/widgets/app_confirmation_sheet.dart';
 import 'package:thirty_juz_in_7_days/core/widgets/countdown_undo_toast.dart';
 import 'package:thirty_juz_in_7_days/features/challenge/domain/entities/challenge.dart';
@@ -375,6 +377,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Catch up'), findsNothing);
       expect(find.text('Apply Adjusted Plan?'), findsNothing);
+      // Said in the app's own soft toast, with its check mark.
+      final toast = find.byType(SnackBar);
+      expect(find.descendant(of: toast, matching: find.text('Plan adjusted')), findsOneWidget);
+      expect(find.descendant(of: toast, matching: find.byIcon(Icons.check_circle_rounded)), findsOneWidget);
+    });
+
+    test('short messages share the toast\'s look, not a plain black box', () {
+      final style = AppTheme.lightTheme.snackBarTheme;
+      expect(style.backgroundColor, AppColors.forestCharcoal);
+      expect(style.behavior, SnackBarBehavior.floating);
+      expect((style.shape! as RoundedRectangleBorder).borderRadius, BorderRadius.circular(AppColors.standardRadius));
     });
 
     testWidgets('Multi-block adjusted portion (Baqarah - Tawbah) counts as 2 completed portions and resolves catch-up', (tester) async {

@@ -20,6 +20,8 @@ class CountdownUndoToast {
         behavior: SnackBarBehavior.floating,
         backgroundColor: Colors.transparent,
         elevation: 0,
+        // The card inside has its own edge.
+        shape: const RoundedRectangleBorder(),
         padding: EdgeInsets.zero,
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         content: _CountdownToastContent(
